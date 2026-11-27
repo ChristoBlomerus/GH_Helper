@@ -1,0 +1,37 @@
+# Raw game logs: they contain player names, platform IDs and a backend secret. Never commit them.
+# Redacted excerpts for tests go in tests/**/Fixtures instead.
+captures/raw/
+
+# The game's own data export (Modding > Export YML) is game content. It is read from the gaming PC; never commit it.
+ModdingExport/
+
+# Decompiled game assemblies (ILSpy output) are the game's code, for local reference only. Never commit or share them.
+decompiled/
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+coverage/
+
+# Node / Electron
+node_modules/
+dist/
+out/
+playwright-report/
+test-results/
+.eslintcache
+
+# The host published for packaging (milestone M1/M6) and the staged game-mod bundle: build output, never committed.
+overlay/resources/host/
+overlay/resources/game-mod/
+
+# Local secrets and machine-specific settings
+.env
+.env.*
+.claude/settings.local.json
+
+# Downloaded build inputs (pinned and SHA-256 checked by scripts/build-installer.ps1)
+.cache/

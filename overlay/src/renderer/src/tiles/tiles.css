@@ -1,0 +1,43 @@
+.tile {
+  box-sizing: border-box;
+  border: 1px solid var(--slate-edge);
+  background: var(--slate);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+}
+
+.tile--editable {
+  cursor: move;
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+.tile__body {
+  height: 100%;
+  padding: 12px 16px;
+  box-sizing: border-box;
+}
+
+.tile__title {
+  margin: 0 0 4px;
+  font: 600 15px/1.2 var(--font-title);
+  letter-spacing: 0.04em;
+  color: var(--brass);
+}
+
+.tile__tick {
+  margin: 0;
+  font-size: 36px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.tile__line {
+  margin: 4px 0 0;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.tile__line--small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}

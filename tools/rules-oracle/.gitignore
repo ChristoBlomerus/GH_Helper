@@ -1,0 +1,8 @@
+# Game files and anything built from them never go in the repo.
+libs/
+real/
+export/
+bin/
+obj/
+stub/bin/
+stub/obj/

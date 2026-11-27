@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>GhCoach.Contracts</RootNamespace>
+    <Description>Shared by the game plugin (net472) and the .NET 10 host: turns game events into journal lines and writes them without blocking.</Description>
+  </PropertyGroup>
+
+</Project>

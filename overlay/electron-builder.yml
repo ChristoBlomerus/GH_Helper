@@ -1,0 +1,49 @@
+appId: com.ghcoach.overlay
+productName: GhCoach
+directories:
+  buildResources: build
+files:
+  - '!**/.vscode/*'
+  - '!{src,e2e,coverage,test-results,playwright-report}/**'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!{vitest.config.mts,playwright.config.ts,tsconfig.e2e.json}'
+  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
+  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  # The host and the game-mod bundle are staged by scripts/build-installer.ps1 and shipped as extraResources below, not inside the asar.
+  - '!resources/{host,game-mod}/**'
+asarUnpack:
+  - resources/**
+# Lands in <install>/resources/host and <install>/resources/game-mod; the host finds the bundle at ../game-mod.
+extraResources:
+  - from: resources/host
+    to: host
+  - from: resources/game-mod
+    to: game-mod
+win:
+  executableName: GhCoach
+  target:
+    - target: nsis
+      arch: x64
+nsis:
+  # One click, per user, no admin rights: installs to %LOCALAPPDATA%\Programs\GhCoach (docs/phase-1-plan.md §3.4).
+  oneClick: true
+  perMachine: false
+  artifactName: GhCoach-Setup-${version}.${ext}
+  shortcutName: GhCoach
+  uninstallDisplayName: GhCoach
+  createDesktopShortcut: false
+  runAfterFinish: true
+  # Installs the game plugin after the files are copied and removes it on uninstall (docs/phase-1-plan.md §3.4).
+  include: build/installer.nsh
+# Electron fuses (docs/phase-1-plan.md §3.3): the packaged app can't be turned into a plain Node, or opened to a debugger or NODE_OPTIONS.
+electronFuses:
+  runAsNode: false
+  enableNodeCliInspectArguments: false
+  enableNodeOptionsEnvironmentVariable: false
+  # Only app.asar is loaded (a folder named `app` beside it is ignored) and its contents are checked against a hash in the exe.
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  # grantFileProtocolExtraPrivileges stays at its default (on): turned off, the page loaded from file:// cannot load its own scripts
+  # (the packaged page stayed blank; checked 2026-11-19). Revisit if the page is ever served from a custom protocol.
+npmRebuild: false

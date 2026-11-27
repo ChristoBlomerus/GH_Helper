@@ -1,0 +1,439 @@
+/*
+ * The inside of the five tiles: ledger tables on the slate panel. Brass for headings, parchment for text, and one colour per
+ * meaning (see the tokens in main.css). View mode has no mouse and no motion: figures change, nothing else does.
+ */
+.t-shell {
+  font-size: 13px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.t-title {
+  margin: 0 0 6px;
+  font: 600 14px/1.2 var(--font-title);
+  letter-spacing: 0.06em;
+  color: var(--brass);
+}
+
+/* Edit mode has the frame's own title bar, which says the same. */
+.tile-frame--editable .t-title {
+  display: none;
+}
+
+.t-note {
+  margin: 4px 0;
+  color: var(--ash);
+}
+
+.t-note--warn {
+  color: var(--blood);
+}
+
+.t-sub {
+  display: block;
+  margin: 0;
+  font-size: 11px;
+  color: var(--ash);
+}
+
+.t-foot {
+  margin: 6px 0 0;
+  font-size: 11px;
+}
+
+.t-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Tables */
+.t-table,
+.t-odds {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.t-table th,
+.t-table td,
+.t-odds th,
+.t-odds td {
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: baseline;
+}
+
+.t-table thead th,
+.t-odds thead th {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--ash);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.t-table thead th:first-child,
+.t-odds thead th:first-child {
+  text-align: left;
+}
+
+.t-name {
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.t-tag {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--rule);
+  font: 400 10px/1.5 var(--font-body);
+  color: var(--ash);
+}
+
+.t-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.t-big {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.t-amber {
+  color: var(--ember);
+}
+
+.t-steel {
+  color: var(--steel);
+}
+
+.t-moss {
+  color: var(--moss);
+}
+
+.t-rose {
+  color: var(--rose);
+}
+
+.t-blood {
+  color: var(--blood);
+}
+
+.t-muted {
+  color: var(--ash);
+}
+
+/* The Cards tile: words, not figures, so its cells (headings too) read from the left and line up at the top. */
+.t-table.t-cards th,
+.t-table.t-cards td {
+  text-align: left;
+  vertical-align: top;
+}
+
+/* Damage: a bar per character, effective damage in amber and the overkill that was wasted striped and muted after it. */
+.t-col-bar {
+  width: 32%;
+  min-width: 70px;
+}
+
+.t-bar {
+  display: flex;
+  height: 8px;
+  background: var(--rule);
+}
+
+.t-bar__fill {
+  background: var(--ember);
+}
+
+.t-bar__over {
+  background: repeating-linear-gradient(135deg, var(--ash) 0 2px, transparent 2px 4px);
+}
+
+/* Win chance: the figure large beside its history, the objectives as ledger rows with a bar, and one sentence of reasons. */
+.t-win-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.t-win-chance {
+  font: 600 30px/1.1 var(--font-title);
+}
+
+.t-bar__fill--done {
+  background: var(--moss);
+}
+
+.t-objective--unmodelled .t-name {
+  color: var(--ash);
+}
+
+.t-win-drivers {
+  margin: 8px 0 0;
+}
+
+/* Sparkline */
+.t-spark-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--ash);
+}
+
+.t-spark {
+  display: block;
+}
+
+.t-spark__area {
+  fill: rgb(240 180 60 / 0.18);
+}
+
+.t-spark__line {
+  fill: none;
+  stroke: var(--ember);
+  stroke-width: 1.5;
+}
+
+.t-spark__now {
+  fill: var(--ember);
+}
+
+/* Pace: hand, discard and lost as one strip, with the three counts above it. */
+.t-piles {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.t-pile--hand {
+  color: var(--moss);
+}
+
+.t-pile--discard {
+  color: var(--ink);
+}
+
+.t-pile--lost {
+  color: var(--blood);
+}
+
+/* Cards on the board (persistent bonuses): brass while they are out and will return, striped blood when they will be lost. */
+.t-pile--active {
+  color: var(--brass);
+}
+
+.t-pending {
+  margin-left: 2px;
+  font-size: 11px;
+  color: var(--blood);
+}
+
+.t-back {
+  color: var(--brass);
+}
+
+.t-burnt {
+  color: var(--blood);
+}
+
+.t-strip {
+  display: flex;
+  height: 5px;
+  margin-top: 3px;
+  background: var(--rule);
+}
+
+.t-strip__hand {
+  background: var(--moss);
+}
+
+.t-strip__discard {
+  background: var(--ash);
+}
+
+.t-strip__lost {
+  background: var(--blood);
+}
+
+.t-strip__active {
+  background: var(--brass);
+}
+
+.t-strip__pending {
+  background: repeating-linear-gradient(135deg, var(--blood) 0 2px, transparent 2px 4px);
+}
+
+.t-lowest {
+  color: var(--blood);
+}
+
+.t-legend {
+  display: flex;
+  gap: 12px;
+  margin: 6px 0 0;
+  font-size: 11px;
+}
+
+/* Deck */
+.t-deck {
+  padding: 4px 0 8px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.t-deck__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.t-deck__head .t-name {
+  margin: 0;
+  font-size: 13px;
+}
+
+.t-badge {
+  padding: 0 6px;
+  border: 1px solid var(--brass);
+  font-size: 11px;
+  color: var(--brass);
+}
+
+.t-deck__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 4px 0;
+}
+
+.t-odds {
+  margin-bottom: 2px;
+}
+
+.t-odds th[scope='row'] {
+  font-weight: 400;
+  text-align: left;
+  color: var(--ash);
+}
+
+/* The base 1 to 6 table needs height; it appears when the tile is tall enough and not before. */
+.t-odds--all {
+  display: none;
+}
+
+@container tile (min-height: 340px) {
+  .t-odds--all {
+    display: block;
+  }
+}
+
+/* Board */
+.t-scenario {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.t-round {
+  margin: 0;
+  color: var(--ash);
+}
+
+.t-round__num {
+  font: 600 40px/1 var(--font-title);
+  color: var(--ink);
+}
+
+.t-scenario__side p {
+  margin: 0;
+}
+
+.t-phase {
+  color: var(--brass);
+}
+
+.t-monsters {
+  margin-bottom: 6px;
+}
+
+.t-elements {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-bottom: 6px;
+}
+
+.t-elements__group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.t-elem {
+  padding: 0 6px;
+  border: 1px solid currentcolor;
+  font-size: 12px;
+}
+
+.t-elem--fire {
+  color: var(--elem-fire);
+}
+
+.t-elem--ice {
+  color: var(--elem-ice);
+}
+
+.t-elem--air {
+  color: var(--elem-air);
+}
+
+.t-elem--earth {
+  color: var(--elem-earth);
+}
+
+.t-elem--light {
+  color: var(--elem-light);
+}
+
+.t-elem--dark {
+  color: var(--elem-dark);
+}
+
+.t-status {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--ash);
+}
+
+.t-status--warn {
+  color: var(--blood);
+}
+
+.t-luck {
+  display: block;
+}
+
+.t-assist-shield,
+.t-assist-heal,
+.t-assist-cleanse {
+  display: inline-block;
+  min-width: 14px;
+  margin-left: 6px;
+  font-weight: 600;
+}
+
+/* Three figures in one cell: the first needs no gap of its own, which keeps the column about as narrow as two were. */
+.t-assist-shield {
+  margin-left: 0;
+}

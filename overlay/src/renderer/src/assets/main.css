@@ -1,0 +1,62 @@
+/* The window is transparent: only tiles and the edit-mode dimming draw anything. */
+:root {
+  --ink: #efe6d2; /* parchment text */
+  --brass: #c9a25a; /* headings, numbers that matter */
+  --slate: rgb(
+    21 26 34 / 0.92
+  ); /* panels are semi-opaque: backdrop blur can't see through a transparent window */
+  --slate-see-through: rgb(
+    21 26 34 / 0.84
+  ); /* a tile's full view: lets the board show through, still 4.5:1 for muted text over white (pages.css) */
+  --slate-edge: rgb(201 162 90 / 0.45);
+  --dim: rgb(6 8 12 / 0.38);
+  --font-title: 'Palatino Linotype', Palatino, Georgia, serif;
+  --font-body: 'Segoe UI', system-ui, sans-serif;
+
+  /* Colour carries meaning, and every one of these is at least 4.5:1 on the slate panel, even over a white game screen
+     (the panel is 92% opaque). The words say the same thing. */
+  --ember: #f0b43c; /* effective damage, the figure that matters */
+  --steel: #7fb0e0; /* shielded */
+  --moss: #7fc47f; /* healed, bless */
+  --rose: #f59ac8; /* cleansed */
+  --blood: #f2857a; /* danger: curse, the fewest turns left, warnings */
+  --ash: #b8b09c; /* muted: zeroes, units, the overkill that was wasted */
+  --rule: rgb(239 230 210 / 0.14); /* hairlines between rows */
+  --elem-fire: #f28c5c;
+  --elem-ice: #7cc4e8;
+  --elem-air: #c5d0d8;
+  --elem-earth: #8dbd5c;
+  --elem-light: #f2dd6b;
+  --elem-dark: #b6a1f2;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-body);
+  user-select: none;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+}
+
+/* Edit mode dims the game a little so tiles read as movable, and the window catches the mouse. */
+.overlay--edit {
+  background: var(--dim);
+  outline: 2px dashed var(--slate-edge);
+  outline-offset: -6px;
+}
+
+/* View mode: nothing is clickable. (The window also ignores the mouse; this keeps hover styles off.) */
+.overlay--view,
+.overlay--hidden {
+  pointer-events: none;
+}

@@ -1,0 +1,15 @@
+<Project>
+  <!-- Shared settings for the .NET 10 projects. The BepInEx plugin (net472) will override TargetFramework. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Deterministic>true</Deterministic>
+    <!-- One version for the app, host, plugin and installer. scripts/build-installer.ps1 passes -p:Version from overlay/package.json. -->
+    <Version>0.2.0</Version>
+  </PropertyGroup>
+</Project>

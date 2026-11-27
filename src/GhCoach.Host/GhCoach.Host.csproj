@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>GhCoach.Host</RootNamespace>
+    <Description>Sidecar of the overlay: follows the plugin journal and sends tile state as NDJSON on stdout (docs/phase-1-plan.md §3.1).</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GhCoach.Engine\GhCoach.Engine.csproj" />
+    <ProjectReference Include="..\GhCoach.Setup\GhCoach.Setup.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="GhCoach.Host.Tests" />
+  </ItemGroup>
+
+</Project>

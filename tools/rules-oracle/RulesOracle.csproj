@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Scratch harness for the oracle spike: loads the game's rules assemblies (copied from the share) outside Unity. Not part of the repo. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>$(NoWarn);CS8981;SYSLIB0011;CS0618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="stub\**" />
+    <None Remove="stub\**" />
+    <Reference Include="ScenarioRuleLibrary"><HintPath>libs\ScenarioRuleLibrary.dll</HintPath></Reference>
+    <Reference Include="MapRuleLibrary"><HintPath>libs\MapRuleLibrary.dll</HintPath></Reference>
+    <Reference Include="SharedLibrary"><HintPath>libs\SharedLibrary.dll</HintPath></Reference>
+    <Reference Include="Utilities"><HintPath>libs\Utilities.dll</HintPath></Reference>
+    <Reference Include="SM.Utils"><HintPath>libs\SM.Utils.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>libs\UnityEngine.CoreModule.dll</HintPath></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>libs\Newtonsoft.Json.dll</HintPath></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GhCoach.Engine\GhCoach.Engine.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>GhCoach.Cli</RootNamespace>
+    <Description>Command-line tools for the engine: replay a plugin journal into per-actor stats.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GhCoach.Engine\GhCoach.Engine.csproj" />
+  </ItemGroup>
+
+</Project>

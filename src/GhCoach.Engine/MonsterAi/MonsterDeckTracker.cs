@@ -1,0 +1,79 @@
+using System.Collections.Immutable;
+using GhCoach.Engine.Journal;
+using GhCoach.Engine.RulesData;
+
+namespace GhCoach.Engine.MonsterAi;
+
+/// <summary>Where one monster ability deck stands.</summary>
+/// <param name="Remaining">The cards that may still be drawn: the deck less what was drawn since its last reshuffle. When this round's card is known it is among them.</param>
+/// <param name="DrawnThisRound">The card the deck's monsters are playing this round, once one of them has acted; otherwise null.</param>
+public sealed record MonsterDeckState(ImmutableArray<int> Remaining, int? DrawnThisRound);
+
+/// <summary>
+/// Which cards of each monster ability deck are still to come. The game never shows the next card, but the card a class played each round
+/// is in the events, so the cards drawn since the last reshuffle can be taken off its deck. A deck reshuffles at the end of a round in which a
+/// card with the shuffle mark was drawn, or the last card was. Normal and elite monsters of a kind share one deck, so a draw by either counts.
+/// A journal that starts in the middle of a scenario has no earlier draws, so its decks look fuller than they are until they reshuffle.
+/// </summary>
+public sealed class MonsterDeckTracker
+{
+    private const string MonsterCardType = "MonsterAbility";
+
+    private readonly ImmutableDictionary<string, MonsterDeckState> _byClass;
+
+    private MonsterDeckTracker(ImmutableDictionary<string, MonsterDeckState> byClass) => _byClass = byClass;
+
+    /// <summary>The deck a monster class draws from, or null when the rules have no such monster or it has no deck.</summary>
+    public MonsterDeckState? StateOf(string classId) => _byClass.GetValueOrDefault(classId);
+
+    /// <param name="round">The round now under way; its draw, if any, is "this round's".</param>
+    public static MonsterDeckTracker From(RulesDatabase rules, IReadOnlyList<JournalEvent> events, int round)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(events);
+
+        var drawsByDeck = DrawsByDeck(rules, events);
+        var states = ImmutableDictionary.CreateBuilder<string, MonsterDeckState>(StringComparer.Ordinal);
+        foreach (var monster in rules.Monsters.Values.Where(m => !m.AbilityCardIds.IsDefaultOrEmpty))
+        {
+            var deckKey = monster.NonEliteVariantId ?? monster.Id;
+            drawsByDeck.TryGetValue(deckKey, out var draws);
+            states[monster.Id] = StateOf(rules, monster.AbilityCardIds, draws ?? [], round);
+        }
+        return new MonsterDeckTracker(states.ToImmutable());
+    }
+
+    /// <summary>The first card each deck showed in each round, in round order.</summary>
+    private static Dictionary<string, SortedDictionary<int, int>> DrawsByDeck(RulesDatabase rules, IReadOnlyList<JournalEvent> events)
+    {
+        var draws = new Dictionary<string, SortedDictionary<int, int>>(StringComparer.Ordinal);
+        foreach (var entry in events)
+        {
+            if (entry.Kind != JournalKind.Event || entry.Str("CardType") != MonsterCardType
+                || entry.Str("ActorClassID") is not { Length: > 0 } classId
+                || !rules.Monsters.TryGetValue(classId, out var monster))
+                continue;
+
+            var deckKey = monster.NonEliteVariantId ?? monster.Id;
+            if (!draws.TryGetValue(deckKey, out var byRound))
+                draws[deckKey] = byRound = [];
+            byRound.TryAdd(entry.Round, entry.Int("CardID"));
+        }
+        return draws;
+    }
+
+    private static MonsterDeckState StateOf(RulesDatabase rules, ImmutableArray<int> deck, SortedDictionary<int, int> draws, int round)
+    {
+        var drawn = new HashSet<int>();
+        foreach (var (_, card) in draws.Where(pair => pair.Key < round))
+        {
+            drawn.Add(card);
+            var shuffles = rules.MonsterCards.TryGetValue(card, out var known) && known.Shuffle;
+            if (shuffles || drawn.Count >= deck.Length)
+                drawn.Clear();
+        }
+
+        int? thisRound = draws.TryGetValue(round, out var current) ? current : null;
+        return new MonsterDeckState([.. deck.Where(card => !drawn.Contains(card))], thisRound);
+    }
+}

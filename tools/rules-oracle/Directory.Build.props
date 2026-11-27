@@ -1,0 +1,3 @@
+<Project>
+  <!-- Stops the repo-wide settings (warnings as errors, nullable) applying to this scratch-quality tool. -->
+</Project>

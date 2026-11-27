@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <RootNamespace>GhCoach.Bridge</RootNamespace>
+    <AssemblyName>GhCoach.Bridge</AssemblyName>
+    <Description>Read-only BepInEx 5 plugin: journals the game's typed events and phase changes. Never changes game state.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GhCoach.Contracts\GhCoach.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Compile-time only: the game ships BepInEx, HarmonyX and Unity. The install is BepInEx 5.4.23 and Unity 2021.3.5; the
+         closest packages are 5.4.21 and 2021.3.33, and the plugin only uses APIs that are the same across them. -->
+    <PackageReference Include="BepInEx.Core" Version="5.4.21" PrivateAssets="all" />
+    <PackageReference Include="UnityEngine.Modules" Version="2021.3.33" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- [BepInPlugin] needs a compile-time constant, so the build writes $(Version) into one. The plugin then reports the version it was built as. -->
+  <Target Name="GenerateBuildInfo" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <BuildInfoFile>$(IntermediateOutputPath)BuildInfo.g.cs</BuildInfoFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(BuildInfoFile)" Lines="namespace GhCoach.Bridge%3B internal static class BuildInfo { public const string Version = &quot;$(Version)&quot;%3B }" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(BuildInfoFile)" />
+      <FileWrites Include="$(BuildInfoFile)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

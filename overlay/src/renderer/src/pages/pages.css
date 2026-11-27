@@ -1,0 +1,134 @@
+/* Shift+F9's pages: the toolbar down the left edge, and a tile's full view filling the rest. Same slate and brass as the tiles. */
+:root {
+  --toolbar-width: 168px;
+  --page-margin: 16px;
+}
+
+.toolbar {
+  position: absolute;
+  top: var(--page-margin);
+  bottom: var(--page-margin);
+  left: var(--page-margin);
+  z-index: 2;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: var(--toolbar-width);
+  padding: 8px;
+  border: 1px solid var(--slate-edge);
+  background: var(--slate);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+  font-size: 14px;
+  /* Like the edit bar, only the buttons take the mouse, so a tile dragged under the toolbar's empty space can still be grabbed. */
+  pointer-events: none;
+}
+
+.toolbar__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Home is a different kind of page from the tiles' full views, so a rule sets it apart. */
+.toolbar__item:first-child {
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.toolbar__button {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.toolbar__button:hover,
+.toolbar__button:focus-visible {
+  border-color: var(--slate-edge);
+  background: rgb(201 162 90 / 0.18);
+}
+
+.toolbar__button[aria-current='page'] {
+  border-color: var(--brass);
+  color: var(--brass);
+  font-family: var(--font-title);
+  font-weight: 600;
+}
+
+.toolbar__hint {
+  margin: auto 0 0;
+  padding: 8px 10px 2px;
+  border-top: 1px solid var(--rule);
+  font-size: 12px;
+  color: var(--ash);
+  text-wrap: balance;
+}
+
+/* A tile's full view: see-through, so the board shows behind it; the panel's opacity is the lowest that keeps the muted text at
+   4.5:1 over a white game screen (84%: ash on the blend is 4.9:1, parchment 8.6:1). The tray's opacity setting dims it further. */
+.full-page {
+  position: absolute;
+  top: var(--page-margin);
+  right: var(--page-margin);
+  bottom: var(--page-margin);
+  left: calc(var(--toolbar-width) + 2 * var(--page-margin));
+  box-sizing: border-box;
+  padding: 14px 20px;
+  border: 1px solid var(--slate-edge);
+  background: var(--slate-see-through);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--brass) transparent;
+  /* The tiles ask their container how big they are (the Deck tile shows more when taller); the full view is that container here. */
+  container: tile / size;
+}
+
+/* A full view is for stopping to read, not for a glance: everything a quarter larger than on Home (the tiles size in px). */
+.full-page__content {
+  max-width: 1120px;
+  zoom: 1.25;
+}
+
+/* The page's title outranks the headings inside it (the Cards view's character names). */
+.full-page .t-title {
+  margin-bottom: 10px;
+  font-size: 20px;
+}
+
+/* The Cards full view: one block per character, every card with both halves. */
+.cards-full__character + .cards-full__character {
+  margin-top: 18px;
+}
+
+.cards-full__name {
+  margin: 0 0 6px;
+  font: 600 16px/1.3 var(--font-title);
+  color: var(--brass);
+}
+
+/* Words, so the cells and their headings read from the left; only the initiative is a figure. */
+.t-table.cards-full__table th,
+.t-table.cards-full__table td {
+  text-align: left;
+  vertical-align: top;
+}
+
+.t-table.cards-full__table .t-num {
+  text-align: right;
+}
+
+.cards-full__table tbody th {
+  font-weight: 600;
+}

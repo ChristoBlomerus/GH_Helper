@@ -1,0 +1,326 @@
+import { describe, expect, it } from 'vitest'
+import {
+  MAX_DISPLAYS,
+  TILE_IDS,
+  type DisplayLayout,
+  type LayoutFile,
+  type TileRect
+} from '../../../shared/layout'
+import {
+  SCREEN_MARGIN,
+  SNAP,
+  TILE_GAP,
+  TILE_SPECS,
+  defaultLayout,
+  hiddenTileIds,
+  hideTile,
+  normalizeLayout,
+  setTileRect,
+  showTile,
+  visibleTiles,
+  withDisplay
+} from './layout'
+
+const DISPLAYS = [
+  { width: 2560, height: 1440 },
+  { width: 1920, height: 1080 },
+  { width: 1366, height: 768 },
+  { width: 1280, height: 720 }
+]
+const BIG = DISPLAYS[0]
+
+function rectOf(layout: DisplayLayout, id: TileRect['id']): TileRect {
+  const rect = layout.tiles.find((tile) => tile.id === id)
+  if (rect === undefined) throw new Error(`no tile ${id}`)
+  return rect
+}
+
+function overlap(a: TileRect, b: TileRect): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+}
+
+describe('tile specs', () => {
+  it('has one for every tile, with sizes on the snap grid and defaults at least the minimum', () => {
+    for (const id of TILE_IDS) {
+      const spec = TILE_SPECS[id]
+      expect(spec.id).toBe(id)
+      for (const value of [spec.width, spec.height, spec.minWidth, spec.minHeight]) {
+        expect(value % SNAP).toBe(0)
+      }
+      expect(spec.width).toBeGreaterThanOrEqual(spec.minWidth)
+      expect(spec.height).toBeGreaterThanOrEqual(spec.minHeight)
+    }
+  })
+})
+
+describe('defaultLayout', () => {
+  it('stacks the tiles in a column at the right edge with 16 px margins, in the planned order, and starts a second column when the first is full', () => {
+    const layout = defaultLayout(BIG)
+
+    expect(layout.tiles.map((tile) => tile.id)).toEqual([
+      'board',
+      'pace',
+      'damage',
+      'support',
+      'deck',
+      'threat',
+      'win',
+      'cards',
+      'ask'
+    ])
+    expect(layout.hidden).toEqual([])
+    const firstColumn = layout.tiles.slice(0, 5)
+    let expectedY = SCREEN_MARGIN
+    for (const tile of firstColumn) {
+      expect(tile.x + tile.w).toBe(BIG.width - SCREEN_MARGIN)
+      expect(tile.y).toBe(expectedY)
+      expectedY += tile.h + TILE_GAP
+    }
+    const columnLeft = Math.min(...firstColumn.map((tile) => tile.x))
+    const threat = rectOf(layout, 'threat')
+    expect(threat.y).toBe(SCREEN_MARGIN)
+    expect(threat.x + threat.w).toBe(columnLeft - TILE_GAP)
+    const win = rectOf(layout, 'win')
+    expect(win.x + win.w).toBe(threat.x + threat.w)
+    expect(win.y).toBe(threat.y + threat.h + TILE_GAP)
+    const cards = rectOf(layout, 'cards')
+    expect(cards.x + cards.w).toBe(win.x + win.w)
+    expect(cards.y).toBe(win.y + win.h + TILE_GAP)
+  })
+
+  it.each(DISPLAYS)('keeps every tile on a $width x $height display, on the grid', (display) => {
+    const layout = defaultLayout(display)
+
+    for (const tile of layout.tiles) {
+      expect(tile.x).toBeGreaterThanOrEqual(0)
+      expect(tile.y).toBeGreaterThanOrEqual(0)
+      expect(tile.x + tile.w).toBeLessThanOrEqual(display.width)
+      expect(tile.y + tile.h).toBeLessThanOrEqual(display.height)
+      for (const value of [tile.x, tile.y, tile.w, tile.h]) expect(value % SNAP).toBe(0)
+    }
+  })
+
+  // The tiles are sized to show real data without cutting anything off, which takes three columns' worth of width on a 720p screen:
+  // there the defaults may overlap, and the user moves or hides a tile in edit mode.
+  it.each(DISPLAYS.filter((display) => display.height >= 1080))(
+    'starts with no tile overlapping another on a $width x $height display',
+    (display) => {
+      const layout = defaultLayout(display)
+
+      for (const a of layout.tiles) {
+        for (const b of layout.tiles) if (a.id !== b.id) expect(overlap(a, b)).toBe(false)
+      }
+    }
+  )
+
+  it('starts a second column to the left when the first is full', () => {
+    const layout = defaultLayout({ width: 1366, height: 600 })
+
+    const xs = new Set(layout.tiles.map((tile) => tile.x))
+    expect(xs.size).toBeGreaterThan(1)
+  })
+})
+
+describe('setTileRect', () => {
+  const start = defaultLayout(BIG)
+
+  it('moves and resizes one tile and leaves the others as they were', () => {
+    const next = setTileRect(start, 'damage', { x: 400, y: 200, w: 400, h: 240 }, BIG)
+
+    expect(rectOf(next, 'damage')).toEqual({ id: 'damage', x: 400, y: 200, w: 400, h: 240 })
+    for (const id of ['board', 'pace', 'support', 'deck'] as const) {
+      expect(rectOf(next, id)).toEqual(rectOf(start, id))
+    }
+  })
+
+  it('does not change the layout it was given', () => {
+    const before = JSON.stringify(start)
+
+    setTileRect(start, 'board', { x: 8, y: 8, w: 400, h: 200 }, BIG)
+
+    expect(JSON.stringify(start)).toBe(before)
+  })
+
+  it('snaps to the 8 px grid', () => {
+    const next = setTileRect(start, 'board', { x: 203, y: 197, w: 333, h: 131 }, BIG)
+
+    expect(rectOf(next, 'board')).toEqual({ id: 'board', x: 200, y: 200, w: 336, h: 128 })
+  })
+
+  it('does not let a tile get smaller than its minimum', () => {
+    const next = setTileRect(start, 'deck', { x: 100, y: 100, w: 8, h: 8 }, BIG)
+
+    const spec = TILE_SPECS.deck
+    expect(rectOf(next, 'deck')).toMatchObject({ w: spec.minWidth, h: spec.minHeight })
+  })
+
+  it('keeps a tile on the screen, moving it back rather than shrinking it when it fits', () => {
+    const next = setTileRect(start, 'board', { x: 5000, y: -300, w: 336, h: 128 }, BIG)
+
+    expect(rectOf(next, 'board')).toEqual({
+      id: 'board',
+      x: BIG.width - 336,
+      y: 0,
+      w: 336,
+      h: 128
+    })
+  })
+
+  it('shrinks a tile that is larger than the screen', () => {
+    const small = { width: 400, height: 300 }
+
+    const next = setTileRect(defaultLayout(small), 'deck', { x: 0, y: 0, w: 2000, h: 2000 }, small)
+
+    expect(rectOf(next, 'deck')).toMatchObject({ x: 0, y: 0, w: 400, h: 296 })
+  })
+
+  it('ignores a tile that is not in the layout', () => {
+    const without: DisplayLayout = {
+      tiles: start.tiles.filter((tile) => tile.id !== 'deck'),
+      hidden: []
+    }
+
+    expect(setTileRect(without, 'deck', { x: 0, y: 0, w: 400, h: 200 }, BIG)).toEqual(without)
+  })
+})
+
+describe('hideTile and showTile', () => {
+  it('hides a tile but remembers where it was, and shows it there again', () => {
+    const start = setTileRect(
+      defaultLayout(BIG),
+      'support',
+      { x: 640, y: 320, w: 336, h: 176 },
+      BIG
+    )
+
+    const hidden = hideTile(start, 'support')
+    expect(hidden.hidden).toEqual(['support'])
+    expect(visibleTiles(hidden).map((tile) => tile.id)).not.toContain('support')
+    expect(hiddenTileIds(hidden)).toEqual(['support'])
+
+    const shown = showTile(hidden, 'support', BIG)
+    expect(shown.hidden).toEqual([])
+    expect(rectOf(shown, 'support')).toEqual(rectOf(start, 'support'))
+  })
+
+  it('does not list a tile twice when it is hidden twice, and ignores showing one that is not hidden', () => {
+    const once = hideTile(defaultLayout(BIG), 'deck')
+
+    expect(hideTile(once, 'deck').hidden).toEqual(['deck'])
+    expect(showTile(defaultLayout(BIG), 'deck', BIG)).toEqual(defaultLayout(BIG))
+  })
+
+  it('puts a tile back on the screen if the display got smaller while it was hidden', () => {
+    const wide = hideTile(
+      setTileRect(defaultLayout(BIG), 'board', { x: 2000, y: 1000, w: 336, h: 128 }, BIG),
+      'board'
+    )
+    const small = { width: 800, height: 600 }
+
+    const shown = showTile(wide, 'board', small)
+
+    const rect = rectOf(shown, 'board')
+    expect(rect.x + rect.w).toBeLessThanOrEqual(small.width)
+    expect(rect.y + rect.h).toBeLessThanOrEqual(small.height)
+  })
+
+  it('does not change the layout it was given', () => {
+    const start = defaultLayout(BIG)
+    const before = JSON.stringify(start)
+
+    hideTile(start, 'board')
+
+    expect(JSON.stringify(start)).toBe(before)
+  })
+})
+
+describe('withDisplay', () => {
+  it('stores a display layout under its key and keeps the other displays', () => {
+    const other = defaultLayout(DISPLAYS[1])
+    const file: LayoutFile = { v: 1, displays: { a: other } }
+    const mine = hideTile(defaultLayout(BIG), 'deck')
+
+    const next = withDisplay(file, 'b', mine)
+
+    expect(next.displays).toEqual({ a: other, b: mine })
+    expect(file.displays).toEqual({ a: other })
+  })
+
+  it('replaces the layout already stored under that key', () => {
+    const file: LayoutFile = { v: 1, displays: { a: defaultLayout(BIG) } }
+    const changed = hideTile(defaultLayout(BIG), 'board')
+
+    expect(withDisplay(file, 'a', changed).displays).toEqual({ a: changed })
+  })
+
+  it('forgets the oldest display when a new one would pass the limit', () => {
+    const displays = Object.fromEntries(
+      Array.from({ length: MAX_DISPLAYS }, (_, index) => [`d${index}`, defaultLayout(BIG)])
+    )
+
+    const next = withDisplay({ v: 1, displays }, 'new', defaultLayout(BIG))
+
+    const keys = Object.keys(next.displays)
+    expect(keys).toHaveLength(MAX_DISPLAYS)
+    expect(keys).not.toContain('d0')
+    expect(keys[keys.length - 1]).toBe('new')
+  })
+})
+
+describe('normalizeLayout', () => {
+  it('gives the default layout when there is none saved', () => {
+    expect(normalizeLayout(undefined, BIG)).toEqual(defaultLayout(BIG))
+  })
+
+  it('keeps a good saved layout as it is', () => {
+    const saved = hideTile(
+      setTileRect(defaultLayout(BIG), 'pace', { x: 800, y: 400, w: 360, h: 200 }, BIG),
+      'deck'
+    )
+
+    expect(normalizeLayout(saved, BIG)).toEqual(saved)
+  })
+
+  it('adds a tile the saved layout lacks (an older version) at its default place', () => {
+    const saved: DisplayLayout = {
+      tiles: defaultLayout(BIG).tiles.filter((tile) => tile.id !== 'deck'),
+      hidden: []
+    }
+
+    const result = normalizeLayout(saved, BIG)
+
+    expect(result.tiles.map((tile) => tile.id).sort()).toEqual([...TILE_IDS].sort())
+    expect(rectOf(result, 'deck')).toEqual(rectOf(defaultLayout(BIG), 'deck'))
+  })
+
+  it('keeps the first of a tile that appears twice, and a hidden id only once', () => {
+    const base = defaultLayout(BIG)
+    const saved: DisplayLayout = {
+      tiles: [...base.tiles, { id: 'board', x: 0, y: 0, w: 400, h: 200 }],
+      hidden: ['deck', 'deck']
+    }
+
+    const result = normalizeLayout(saved, BIG)
+
+    expect(result.tiles.filter((tile) => tile.id === 'board')).toHaveLength(1)
+    expect(rectOf(result, 'board')).toEqual(rectOf(base, 'board'))
+    expect(result.hidden).toEqual(['deck'])
+  })
+
+  it('brings tiles that are off the screen or below their minimum size back into range', () => {
+    const base = defaultLayout(BIG)
+    const saved: DisplayLayout = {
+      tiles: base.tiles.map((tile) =>
+        tile.id === 'pace' ? { ...tile, x: 99_999, y: -50, w: 8, h: 8 } : tile
+      ),
+      hidden: []
+    }
+
+    const rect = rectOf(normalizeLayout(saved, BIG), 'pace')
+
+    expect(rect.w).toBe(TILE_SPECS.pace.minWidth)
+    expect(rect.h).toBe(TILE_SPECS.pace.minHeight)
+    expect(rect.x + rect.w).toBeLessThanOrEqual(BIG.width)
+    expect(rect.y).toBe(0)
+  })
+})

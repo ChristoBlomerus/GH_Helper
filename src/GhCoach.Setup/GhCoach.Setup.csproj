@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>GhCoach.Setup</RootNamespace>
+    <Description>Finds the Steam copy of Gloomhaven and installs or removes the GhCoach plugin (and BepInEx when missing) with a manifest, so removal is exact (docs/phase-1-plan.md §3.4).</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ValveKeyValue" Version="0.80.0.542" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="GhCoach.Setup.Tests" />
+  </ItemGroup>
+
+</Project>

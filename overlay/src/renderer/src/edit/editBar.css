@@ -1,0 +1,75 @@
+/* The edit-mode bar: bottom centre, the same slate and brass as the tiles. */
+.edit-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 32px;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  max-width: min(760px, calc(100vw - 64px));
+  padding: 10px 16px 8px;
+  border: 1px solid var(--slate-edge);
+  background: var(--slate);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+  font-size: 14px;
+  /* The bar sits over the tiles and cannot be moved, so only its buttons take the mouse: a tile dragged under the bar's text
+     can still be grabbed by its title bar, its corner or its ✕. */
+  pointer-events: none;
+}
+
+.edit-bar__button {
+  pointer-events: auto;
+}
+
+.edit-bar p {
+  margin: 0;
+}
+
+.edit-bar__hint {
+  color: var(--ink);
+}
+
+.edit-bar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.edit-bar__palette {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1;
+  gap: 8px;
+}
+
+.edit-bar__none {
+  opacity: 0.6;
+}
+
+.edit-bar__button {
+  padding: 5px 12px;
+  border: 1px solid var(--slate-edge);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.edit-bar__button:hover,
+.edit-bar__button:focus-visible {
+  border-color: var(--brass);
+  background: rgb(201 162 90 / 0.25);
+}
+
+.edit-bar__button--undo {
+  border-color: var(--brass);
+  color: var(--brass);
+}
+
+.edit-bar__diagnostic {
+  margin-top: 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}

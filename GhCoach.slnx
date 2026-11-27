@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GhCoach.Bridge/GhCoach.Bridge.csproj" />
+    <Project Path="src/GhCoach.Cli/GhCoach.Cli.csproj" />
+    <Project Path="src/GhCoach.Contracts/GhCoach.Contracts.csproj" />
+    <Project Path="src/GhCoach.Engine/GhCoach.Engine.csproj" />
+    <Project Path="src/GhCoach.Host/GhCoach.Host.csproj" />
+    <Project Path="src/GhCoach.Setup/GhCoach.Setup.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GhCoach.Contracts.Tests/GhCoach.Contracts.Tests.csproj" />
+    <Project Path="tests/GhCoach.Engine.Tests/GhCoach.Engine.Tests.csproj" />
+    <Project Path="tests/GhCoach.Host.Tests/GhCoach.Host.Tests.csproj" />
+    <Project Path="tests/GhCoach.Setup.Tests/GhCoach.Setup.Tests.csproj" />
+  </Folder>
+</Solution>

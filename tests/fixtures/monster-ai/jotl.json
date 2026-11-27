@@ -1,0 +1,9334 @@
+{
+ "rule": 2,
+ "width": 16,
+ "height": 7,
+ "scenarios": [
+  {
+   "name": "test_Scenario1",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "37": "M",
+    "38": "M",
+    "39": "A",
+    "60": "C"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     46
+    ],
+    [
+     47
+    ]
+   ],
+   "answerAoePattern": {
+    "46": [],
+    "47": []
+   },
+   "answerAttackLocations": {
+    "46": [
+     52,
+     53
+    ],
+    "47": [
+     53
+    ]
+   },
+   "answerFocus": {
+    "46": [
+     60
+    ],
+    "47": [
+     60
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario2",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "35": "C",
+    "36": "M",
+    "37": "M",
+    "38": "A"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     31
+    ],
+    [
+     45
+    ]
+   ],
+   "answerAoePattern": {
+    "45": [],
+    "31": []
+   },
+   "answerAttackLocations": {
+    "45": [
+     43
+    ],
+    "31": [
+     29
+    ]
+   },
+   "answerFocus": {
+    "45": [
+     35
+    ],
+    "31": [
+     35
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario3",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "35": "C",
+    "37": "M",
+    "38": "M",
+    "39": "A"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     39
+    ]
+   ],
+   "answerAoePattern": {
+    "39": []
+   },
+   "answerAttackLocations": {
+    "39": [
+     36
+    ]
+   },
+   "answerFocus": {
+    "39": [
+     35
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario4",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "24": "M",
+    "25": "A",
+    "29": "C",
+    "30": "M"
+   },
+   "contents": {
+    "11": "O",
+    "12": "O",
+    "17": "O",
+    "18": "O",
+    "22": "O",
+    "23": "O",
+    "32": "O",
+    "33": "O",
+    "36": "O",
+    "37": "O",
+    "38": "O",
+    "43": "O"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     20
+    ],
+    [
+     34
+    ]
+   ],
+   "answerAoePattern": {
+    "34": [],
+    "20": []
+   },
+   "answerAttackLocations": {
+    "34": [
+     35
+    ],
+    "20": [
+     21
+    ]
+   },
+   "answerFocus": {
+    "34": [
+     29
+    ],
+    "20": [
+     29
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario5",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "30": "M",
+    "35": "C",
+    "36": "M",
+    "37": "M",
+    "38": "A",
+    "44": "M"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     31
+    ],
+    [
+     45
+    ]
+   ],
+   "answerAoePattern": {
+    "45": [],
+    "31": []
+   },
+   "answerAttackLocations": {
+    "45": [
+     43
+    ],
+    "31": [
+     29
+    ]
+   },
+   "answerFocus": {
+    "45": [
+     35
+    ],
+    "31": [
+     35
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario6",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "29": "C",
+    "31": "A",
+    "50": "C"
+   },
+   "contents": {
+    "30": "O"
+   },
+   "initiatives": {
+    "29": 20,
+    "50": 10
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     44,
+     50
+    ]
+   ],
+   "answerAoePattern": {
+    "44,50": []
+   },
+   "answerAttackLocations": {
+    "44,50": [
+     44
+    ]
+   },
+   "answerFocus": {
+    "44,50": [
+     50
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario7",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "29": "C",
+    "31": "A",
+    "50": "C"
+   },
+   "contents": {
+    "30": "X"
+   },
+   "initiatives": {
+    "29": 20,
+    "50": 10
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     44,
+     50
+    ]
+   ],
+   "answerAoePattern": {
+    "44,50": []
+   },
+   "answerAttackLocations": {
+    "44,50": [
+     44
+    ]
+   },
+   "answerFocus": {
+    "44,50": [
+     50
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario8",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "9": "C",
+    "29": "C",
+    "32": "A"
+   },
+   "contents": {},
+   "initiatives": {
+    "9": 10,
+    "29": 20
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     17,
+     9
+    ]
+   ],
+   "answerAoePattern": {
+    "17,9": []
+   },
+   "answerAttackLocations": {
+    "17,9": [
+     17
+    ]
+   },
+   "answerFocus": {
+    "17,9": [
+     9
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario9",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "9": "C",
+    "29": "C",
+    "32": "A"
+   },
+   "contents": {},
+   "initiatives": {
+    "9": 99,
+    "29": 99
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     17,
+     9
+    ],
+    [
+     30,
+     29
+    ]
+   ],
+   "answerAoePattern": {
+    "17,9": [],
+    "30,29": []
+   },
+   "answerAttackLocations": {
+    "17,9": [
+     17
+    ],
+    "30,29": [
+     30
+    ]
+   },
+   "answerFocus": {
+    "17,9": [
+     9
+    ],
+    "30,29": [
+     29
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario10",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "79": "A",
+    "86": "M",
+    "92": "M",
+    "99": "C"
+   },
+   "contents": {
+    "70": "X",
+    "74": "X",
+    "77": "X",
+    "81": "X",
+    "84": "X",
+    "85": "O",
+    "87": "T",
+    "88": "X",
+    "91": "X",
+    "93": "O",
+    "95": "X",
+    "98": "X",
+    "102": "X",
+    "105": "X",
+    "106": "X",
+    "107": "X",
+    "108": "X",
+    "109": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     79
+    ]
+   ],
+   "answerAoePattern": {
+    "79": []
+   },
+   "answerAttackLocations": {
+    "79": [
+     100
+    ]
+   },
+   "answerFocus": {
+    "79": [
+     99
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario11",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "79": "A",
+    "86": "M",
+    "92": "M",
+    "99": "C"
+   },
+   "contents": {
+    "70": "X",
+    "74": "X",
+    "77": "X",
+    "81": "X",
+    "84": "X",
+    "85": "O",
+    "88": "X",
+    "91": "X",
+    "93": "O",
+    "95": "X",
+    "98": "X",
+    "102": "X",
+    "105": "X",
+    "106": "X",
+    "107": "X",
+    "108": "X",
+    "109": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     94
+    ]
+   ],
+   "answerAoePattern": {
+    "94": []
+   },
+   "answerAttackLocations": {
+    "94": [
+     100
+    ]
+   },
+   "answerFocus": {
+    "94": [
+     99
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario12",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "79": "A",
+    "86": "M",
+    "92": "M",
+    "99": "C"
+   },
+   "contents": {
+    "70": "X",
+    "74": "X",
+    "77": "X",
+    "81": "X",
+    "84": "X",
+    "85": "O",
+    "88": "X",
+    "91": "X",
+    "93": "O",
+    "95": "X",
+    "98": "X",
+    "102": "X",
+    "105": "X",
+    "106": "X",
+    "107": "X",
+    "108": "X",
+    "109": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     79
+    ]
+   ],
+   "answerAoePattern": {
+    "79": []
+   },
+   "answerAttackLocations": {
+    "79": [
+     100
+    ]
+   },
+   "answerFocus": {
+    "79": [
+     99
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario13",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "24": "M",
+    "29": "C",
+    "33": "A"
+   },
+   "contents": {
+    "30": "O",
+    "31": "O"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     25
+    ],
+    [
+     32
+    ],
+    [
+     38
+    ]
+   ],
+   "answerAoePattern": {
+    "38": [],
+    "25": [],
+    "32": []
+   },
+   "answerAttackLocations": {
+    "25": [
+     22
+    ],
+    "32": [
+     22
+    ],
+    "38": [
+     36
+    ]
+   },
+   "answerFocus": {
+    "25": [
+     29
+    ],
+    "32": [
+     29
+    ],
+    "38": [
+     29
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario14",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "24": "M",
+    "31": "A",
+    "37": "M",
+    "44": "C"
+   },
+   "contents": {
+    "10": "O",
+    "11": "T",
+    "17": "O",
+    "19": "O",
+    "23": "O",
+    "25": "O",
+    "30": "O",
+    "32": "O",
+    "36": "O",
+    "38": "O",
+    "43": "O",
+    "45": "O",
+    "51": "O"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     11
+    ]
+   ],
+   "answerAoePattern": {
+    "11": []
+   },
+   "answerAttackLocations": {
+    "11": [
+     50
+    ]
+   },
+   "answerFocus": {
+    "11": [
+     44
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario15",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "17": "C",
+    "32": "A",
+    "51": "C"
+   },
+   "contents": {
+    "18": "O",
+    "24": "O",
+    "31": "O"
+   },
+   "initiatives": {
+    "17": 10,
+    "51": 20
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     45,
+     51
+    ]
+   ],
+   "answerAoePattern": {
+    "45,51": []
+   },
+   "answerAttackLocations": {
+    "45,51": [
+     45
+    ]
+   },
+   "answerFocus": {
+    "45,51": [
+     51
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario16",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "9": "C",
+    "17": "M",
+    "32": "A",
+    "58": "C"
+   },
+   "contents": {
+    "3": "O",
+    "8": "O",
+    "10": "O",
+    "16": "O",
+    "23": "O"
+   },
+   "initiatives": {
+    "9": 10,
+    "58": 20
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     45
+    ]
+   ],
+   "answerAoePattern": {
+    "45": []
+   },
+   "answerAttackLocations": {
+    "45": [
+     51
+    ]
+   },
+   "answerFocus": {
+    "45": [
+     58
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario17",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "17": "M",
+    "23": "M",
+    "24": "M",
+    "29": "C",
+    "33": "A"
+   },
+   "contents": {
+    "30": "O",
+    "31": "O",
+    "32": "O",
+    "38": "O"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     25
+    ]
+   ],
+   "answerAoePattern": {
+    "25": []
+   },
+   "answerAttackLocations": {
+    "25": [
+     22
+    ]
+   },
+   "answerFocus": {
+    "25": [
+     29
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario18",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "28": "C",
+    "32": "A"
+   },
+   "contents": {
+    "24": "T",
+    "25": "T",
+    "31": "T",
+    "38": "T",
+    "39": "T"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     26
+    ],
+    [
+     40
+    ]
+   ],
+   "answerAoePattern": {
+    "26": [],
+    "40": []
+   },
+   "answerAttackLocations": {
+    "40": [
+     29,
+     35
+    ],
+    "26": [
+     21,
+     29
+    ]
+   },
+   "answerFocus": {
+    "40": [
+     28
+    ],
+    "26": [
+     28
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario19",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "28": "C",
+    "32": "A"
+   },
+   "contents": {
+    "24": "T",
+    "25": "T",
+    "31": "T",
+    "33": "T",
+    "38": "T",
+    "39": "T"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     30
+    ]
+   ],
+   "answerAoePattern": {
+    "30": []
+   },
+   "answerAttackLocations": {
+    "30": [
+     29
+    ]
+   },
+   "answerFocus": {
+    "30": [
+     28
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario20",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "28": "C",
+    "32": "A"
+   },
+   "contents": {
+    "17": "T",
+    "18": "T",
+    "19": "T",
+    "23": "T",
+    "24": "T",
+    "25": "T",
+    "30": "T",
+    "31": "T",
+    "33": "T",
+    "34": "T",
+    "37": "T",
+    "38": "T",
+    "39": "T",
+    "40": "T",
+    "45": "T",
+    "46": "T",
+    "47": "T"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     20
+    ]
+   ],
+   "answerAoePattern": {
+    "20": []
+   },
+   "answerAttackLocations": {
+    "20": [
+     21,
+     29
+    ]
+   },
+   "answerFocus": {
+    "20": [
+     28
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario21",
+   "monster": {
+    "action_move": 3,
+    "flying": true
+   },
+   "figures": {
+    "28": "C",
+    "32": "A"
+   },
+   "contents": {
+    "17": "T",
+    "18": "T",
+    "19": "T",
+    "23": "T",
+    "24": "T",
+    "25": "T",
+    "30": "T",
+    "31": "T",
+    "33": "T",
+    "34": "T",
+    "37": "T",
+    "38": "T",
+    "39": "T",
+    "40": "T",
+    "45": "T",
+    "46": "T",
+    "47": "T"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     29,
+     28
+    ]
+   ],
+   "answerAoePattern": {
+    "29,28": []
+   },
+   "answerAttackLocations": {
+    "29,28": [
+     29
+    ]
+   },
+   "answerFocus": {
+    "29,28": [
+     28
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario22",
+   "monster": {
+    "action_move": 3,
+    "jumping": true
+   },
+   "figures": {
+    "28": "C",
+    "32": "A"
+   },
+   "contents": {
+    "17": "T",
+    "18": "T",
+    "19": "T",
+    "23": "T",
+    "24": "T",
+    "25": "T",
+    "30": "T",
+    "31": "T",
+    "33": "T",
+    "34": "T",
+    "37": "T",
+    "38": "T",
+    "39": "T",
+    "40": "T",
+    "45": "T",
+    "46": "T",
+    "47": "T"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     29,
+     28
+    ]
+   ],
+   "answerAoePattern": {
+    "29,28": []
+   },
+   "answerAttackLocations": {
+    "29,28": [
+     29
+    ]
+   },
+   "answerFocus": {
+    "29,28": [
+     28
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario23",
+   "monster": {
+    "action_move": 3,
+    "jumping": true
+   },
+   "figures": {
+    "28": "C",
+    "32": "A"
+   },
+   "contents": {
+    "17": "T",
+    "18": "T",
+    "19": "T",
+    "23": "T",
+    "24": "T",
+    "25": "T",
+    "29": "T",
+    "30": "T",
+    "31": "T",
+    "33": "T",
+    "34": "T",
+    "37": "T",
+    "38": "T",
+    "39": "T",
+    "40": "T",
+    "45": "T",
+    "46": "T",
+    "47": "T"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     22
+    ],
+    [
+     36
+    ]
+   ],
+   "answerAoePattern": {
+    "36": [],
+    "22": []
+   },
+   "answerAttackLocations": {
+    "36": [
+     35
+    ],
+    "22": [
+     21
+    ]
+   },
+   "answerFocus": {
+    "36": [
+     28
+    ],
+    "22": [
+     28
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario24",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "8": "C",
+    "24": "A",
+    "80": "C"
+   },
+   "contents": {
+    "17": "H",
+    "18": "H",
+    "23": "H",
+    "25": "H",
+    "30": "H",
+    "33": "H",
+    "37": "H",
+    "39": "H",
+    "44": "H",
+    "47": "H",
+    "51": "H",
+    "53": "H",
+    "58": "H",
+    "61": "H",
+    "65": "H",
+    "67": "H",
+    "72": "H",
+    "75": "H",
+    "79": "H",
+    "81": "H",
+    "87": "H",
+    "88": "H"
+   },
+   "initiatives": {
+    "8": 10,
+    "80": 20
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     38
+    ]
+   ],
+   "answerAoePattern": {
+    "38": []
+   },
+   "answerAttackLocations": {
+    "38": [
+     73,
+     74
+    ]
+   },
+   "answerFocus": {
+    "38": [
+     80
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario25",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "16": "C",
+    "30": "C",
+    "32": "A",
+    "39": "M",
+    "45": "M",
+    "65": "C"
+   },
+   "contents": {
+    "18": "T",
+    "24": "O",
+    "31": "O",
+    "38": "O"
+   },
+   "initiatives": {
+    "16": 30,
+    "30": 20,
+    "65": 10
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     52
+    ]
+   ],
+   "answerAoePattern": {
+    "52": []
+   },
+   "answerAttackLocations": {
+    "52": [
+     59
+    ]
+   },
+   "answerFocus": {
+    "52": [
+     65
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario26",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "24": "A",
+    "31": "M",
+    "37": "C",
+    "44": "C"
+   },
+   "contents": {
+    "16": "X",
+    "17": "X",
+    "18": "X",
+    "19": "X",
+    "22": "X",
+    "30": "O",
+    "32": "T",
+    "33": "X",
+    "36": "X",
+    "38": "O",
+    "47": "X",
+    "50": "X",
+    "51": "X",
+    "52": "X",
+    "53": "X"
+   },
+   "initiatives": {
+    "37": 50,
+    "44": 4
+   },
+   "walls": [
+    [
+     25,
+     1
+    ],
+    [
+     29,
+     1
+    ],
+    [
+     39,
+     1
+    ],
+    [
+     43,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     39
+    ]
+   ],
+   "answerAoePattern": {
+    "39": []
+   },
+   "answerAttackLocations": {
+    "39": [
+     45
+    ]
+   },
+   "answerFocus": {
+    "39": [
+     44
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario27",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "35": "C",
+    "38": "A"
+   },
+   "contents": {
+    "0": "X",
+    "1": "X",
+    "2": "X",
+    "30": "X",
+    "44": "X",
+    "58": "X",
+    "72": "X",
+    "84": "X",
+    "85": "X",
+    "86": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     8,
+     1
+    ],
+    [
+     22,
+     1
+    ],
+    [
+     36,
+     1
+    ],
+    [
+     50,
+     1
+    ],
+    [
+     64,
+     1
+    ],
+    [
+     78,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     16
+    ]
+   ],
+   "answerAoePattern": {
+    "16": []
+   },
+   "answerAttackLocations": {
+    "16": [
+     29
+    ]
+   },
+   "answerFocus": {
+    "16": [
+     35
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario28",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "22": "C",
+    "31": "A"
+   },
+   "contents": {
+    "0": "X",
+    "1": "X",
+    "2": "X",
+    "16": "X",
+    "30": "X",
+    "58": "X",
+    "72": "X",
+    "84": "X",
+    "85": "X",
+    "86": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     8,
+     1
+    ],
+    [
+     22,
+     1
+    ],
+    [
+     36,
+     1
+    ],
+    [
+     50,
+     1
+    ],
+    [
+     64,
+     1
+    ],
+    [
+     78,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     36
+    ]
+   ],
+   "answerAoePattern": {
+    "36": []
+   },
+   "answerAttackLocations": {
+    "36": [
+     29
+    ]
+   },
+   "answerFocus": {
+    "36": [
+     22
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario29",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "31": "A",
+    "36": "C",
+    "44": "M"
+   },
+   "contents": {
+    "0": "X",
+    "1": "X",
+    "2": "X",
+    "16": "X",
+    "30": "X",
+    "58": "X",
+    "72": "X",
+    "84": "X",
+    "85": "X",
+    "86": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     8,
+     1
+    ],
+    [
+     22,
+     1
+    ],
+    [
+     36,
+     1
+    ],
+    [
+     50,
+     1
+    ],
+    [
+     64,
+     1
+    ],
+    [
+     78,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     43,
+     36
+    ]
+   ],
+   "answerAoePattern": {
+    "43,36": []
+   },
+   "answerAttackLocations": {
+    "43,36": [
+     43
+    ]
+   },
+   "answerFocus": {
+    "43,36": [
+     36
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario30",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "31": "A",
+    "36": "C",
+    "46": "C"
+   },
+   "contents": {
+    "0": "X",
+    "1": "X",
+    "2": "X",
+    "16": "X",
+    "30": "X",
+    "58": "X",
+    "72": "X",
+    "84": "X",
+    "85": "X",
+    "86": "X"
+   },
+   "initiatives": {
+    "36": 10,
+    "46": 20
+   },
+   "walls": [
+    [
+     8,
+     1
+    ],
+    [
+     22,
+     1
+    ],
+    [
+     36,
+     1
+    ],
+    [
+     50,
+     1
+    ],
+    [
+     64,
+     1
+    ],
+    [
+     78,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     38,
+     46
+    ]
+   ],
+   "answerAoePattern": {
+    "38,46": []
+   },
+   "answerAttackLocations": {
+    "38,46": [
+     38
+    ]
+   },
+   "answerFocus": {
+    "38,46": [
+     46
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario31",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "30": "A",
+    "36": "C"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     30,
+     36
+    ]
+   ],
+   "answerAoePattern": {
+    "30,36": []
+   },
+   "answerAttackLocations": {
+    "30,36": [
+     30
+    ]
+   },
+   "answerFocus": {
+    "30,36": [
+     36
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario32",
+   "monster": {
+    "action_move": 3,
+    "action_range": 4
+   },
+   "figures": {
+    "25": "A",
+    "29": "C"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     25,
+     29
+    ]
+   ],
+   "answerAoePattern": {
+    "25,29": []
+   },
+   "answerAttackLocations": {
+    "25,29": [
+     25
+    ]
+   },
+   "answerFocus": {
+    "25,29": [
+     29
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario33",
+   "monster": {
+    "action_move": 4,
+    "action_range": 5
+   },
+   "figures": {
+    "26": "A",
+    "29": "C"
+   },
+   "contents": {
+    "3": "X",
+    "17": "X",
+    "31": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     9,
+     1
+    ],
+    [
+     23,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     39,
+     29
+    ],
+    [
+     40,
+     29
+    ]
+   ],
+   "answerAoePattern": {
+    "39,29": [],
+    "40,29": []
+   },
+   "answerAttackLocations": {
+    "39,29": [
+     39
+    ],
+    "40,29": [
+     40
+    ]
+   },
+   "answerFocus": {
+    "39,29": [
+     29
+    ],
+    "40,29": [
+     29
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario34",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "3": "A",
+    "15": "C"
+   },
+   "contents": {
+    "0": "X",
+    "1": "X",
+    "2": "X",
+    "16": "X",
+    "30": "X",
+    "58": "X",
+    "72": "X",
+    "84": "X",
+    "85": "X",
+    "86": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     8,
+     1
+    ],
+    [
+     22,
+     1
+    ],
+    [
+     36,
+     1
+    ],
+    [
+     50,
+     1
+    ],
+    [
+     64,
+     1
+    ],
+    [
+     78,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     44,
+     15
+    ]
+   ],
+   "answerAoePattern": {
+    "44,15": []
+   },
+   "answerAttackLocations": {
+    "44,15": [
+     44
+    ]
+   },
+   "answerFocus": {
+    "44,15": [
+     15
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario35",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "3": "A",
+    "21": "C"
+   },
+   "contents": {
+    "0": "X",
+    "1": "X",
+    "2": "X",
+    "16": "X",
+    "30": "X",
+    "58": "X",
+    "72": "X",
+    "84": "X",
+    "85": "X",
+    "86": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     8,
+     1
+    ],
+    [
+     22,
+     1
+    ],
+    [
+     36,
+     1
+    ],
+    [
+     50,
+     1
+    ],
+    [
+     64,
+     1
+    ],
+    [
+     78,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     44,
+     21
+    ],
+    [
+     45,
+     21
+    ]
+   ],
+   "answerAoePattern": {
+    "44,21": [],
+    "45,21": []
+   },
+   "answerAttackLocations": {
+    "45,21": [
+     45
+    ],
+    "44,21": [
+     44
+    ]
+   },
+   "answerFocus": {
+    "45,21": [
+     21
+    ],
+    "44,21": [
+     21
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario36",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "3": "A",
+    "22": "C"
+   },
+   "contents": {
+    "0": "X",
+    "1": "X",
+    "2": "X",
+    "16": "X",
+    "30": "X",
+    "58": "X",
+    "72": "X",
+    "84": "X",
+    "85": "X",
+    "86": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     8,
+     1
+    ],
+    [
+     22,
+     1
+    ],
+    [
+     36,
+     1
+    ],
+    [
+     50,
+     1
+    ],
+    [
+     64,
+     1
+    ],
+    [
+     78,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     44,
+     22
+    ]
+   ],
+   "answerAoePattern": {
+    "44,22": []
+   },
+   "answerAttackLocations": {
+    "44,22": [
+     44
+    ]
+   },
+   "answerFocus": {
+    "44,22": [
+     22
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario37",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "3": "A",
+    "28": "C"
+   },
+   "contents": {
+    "0": "X",
+    "1": "X",
+    "2": "X",
+    "16": "X",
+    "30": "X",
+    "58": "X",
+    "72": "X",
+    "84": "X",
+    "85": "X",
+    "86": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     8,
+     1
+    ],
+    [
+     22,
+     1
+    ],
+    [
+     36,
+     1
+    ],
+    [
+     50,
+     1
+    ],
+    [
+     64,
+     1
+    ],
+    [
+     78,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37,
+     28
+    ]
+   ],
+   "answerAoePattern": {
+    "37,28": []
+   },
+   "answerAttackLocations": {
+    "37,28": [
+     37
+    ]
+   },
+   "answerFocus": {
+    "37,28": [
+     28
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario38",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "3": "A",
+    "29": "C"
+   },
+   "contents": {
+    "0": "X",
+    "1": "X",
+    "2": "X",
+    "16": "X",
+    "30": "X",
+    "58": "X",
+    "72": "X",
+    "84": "X",
+    "85": "X",
+    "86": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     8,
+     1
+    ],
+    [
+     22,
+     1
+    ],
+    [
+     36,
+     1
+    ],
+    [
+     50,
+     1
+    ],
+    [
+     64,
+     1
+    ],
+    [
+     78,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     44,
+     29
+    ],
+    [
+     45,
+     29
+    ]
+   ],
+   "answerAoePattern": {
+    "44,29": [],
+    "45,29": []
+   },
+   "answerAttackLocations": {
+    "44,29": [
+     44
+    ],
+    "45,29": [
+     45
+    ]
+   },
+   "answerFocus": {
+    "44,29": [
+     29
+    ],
+    "45,29": [
+     29
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario39",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "3": "A",
+    "35": "C"
+   },
+   "contents": {
+    "0": "X",
+    "1": "X",
+    "2": "X",
+    "16": "X",
+    "30": "X",
+    "58": "X",
+    "72": "X",
+    "84": "X",
+    "85": "X",
+    "86": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     8,
+     1
+    ],
+    [
+     22,
+     1
+    ],
+    [
+     36,
+     1
+    ],
+    [
+     50,
+     1
+    ],
+    [
+     64,
+     1
+    ],
+    [
+     78,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     34,
+     35
+    ],
+    [
+     37,
+     35
+    ],
+    [
+     38,
+     35
+    ],
+    [
+     39,
+     35
+    ],
+    [
+     40,
+     35
+    ]
+   ],
+   "answerAoePattern": {
+    "34,35": [],
+    "37,35": [],
+    "38,35": [],
+    "39,35": [],
+    "40,35": []
+   },
+   "answerAttackLocations": {
+    "37,35": [
+     37
+    ],
+    "38,35": [
+     38
+    ],
+    "39,35": [
+     39
+    ],
+    "34,35": [
+     34
+    ],
+    "40,35": [
+     40
+    ]
+   },
+   "answerFocus": {
+    "37,35": [
+     35
+    ],
+    "38,35": [
+     35
+    ],
+    "39,35": [
+     35
+    ],
+    "34,35": [
+     35
+    ],
+    "40,35": [
+     35
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario40",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "3": "A",
+    "36": "C"
+   },
+   "contents": {
+    "0": "X",
+    "1": "X",
+    "2": "X",
+    "16": "X",
+    "30": "X",
+    "58": "X",
+    "72": "X",
+    "84": "X",
+    "85": "X",
+    "86": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     8,
+     1
+    ],
+    [
+     22,
+     1
+    ],
+    [
+     36,
+     1
+    ],
+    [
+     50,
+     1
+    ],
+    [
+     64,
+     1
+    ],
+    [
+     78,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     26,
+     36
+    ],
+    [
+     32,
+     36
+    ],
+    [
+     33,
+     36
+    ]
+   ],
+   "answerAoePattern": {
+    "26,36": [],
+    "32,36": [],
+    "33,36": []
+   },
+   "answerAttackLocations": {
+    "33,36": [
+     33
+    ],
+    "26,36": [
+     26
+    ],
+    "32,36": [
+     32
+    ]
+   },
+   "answerFocus": {
+    "33,36": [
+     36
+    ],
+    "26,36": [
+     36
+    ],
+    "32,36": [
+     36
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario41",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "3": "A",
+    "42": "C"
+   },
+   "contents": {
+    "0": "X",
+    "1": "X",
+    "2": "X",
+    "16": "X",
+    "30": "X",
+    "58": "X",
+    "72": "X",
+    "84": "X",
+    "85": "X",
+    "86": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     8,
+     1
+    ],
+    [
+     22,
+     1
+    ],
+    [
+     36,
+     1
+    ],
+    [
+     50,
+     1
+    ],
+    [
+     64,
+     1
+    ],
+    [
+     78,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     26,
+     42
+    ],
+    [
+     32,
+     42
+    ],
+    [
+     33,
+     42
+    ]
+   ],
+   "answerAoePattern": {
+    "26,42": [],
+    "32,42": [],
+    "33,42": []
+   },
+   "answerAttackLocations": {
+    "32,42": [
+     32
+    ],
+    "33,42": [
+     33
+    ],
+    "26,42": [
+     26
+    ]
+   },
+   "answerFocus": {
+    "32,42": [
+     42
+    ],
+    "33,42": [
+     42
+    ],
+    "26,42": [
+     42
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario42",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "3": "A",
+    "43": "C"
+   },
+   "contents": {
+    "0": "X",
+    "1": "X",
+    "2": "X",
+    "16": "X",
+    "30": "X",
+    "58": "X",
+    "72": "X",
+    "84": "X",
+    "85": "X",
+    "86": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     8,
+     1
+    ],
+    [
+     22,
+     1
+    ],
+    [
+     36,
+     1
+    ],
+    [
+     50,
+     1
+    ],
+    [
+     64,
+     1
+    ],
+    [
+     78,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     11,
+     43
+    ],
+    [
+     18,
+     43
+    ],
+    [
+     5,
+     43
+    ]
+   ],
+   "answerAoePattern": {
+    "5,43": [],
+    "11,43": [],
+    "18,43": []
+   },
+   "answerAttackLocations": {
+    "18,43": [
+     18
+    ],
+    "5,43": [
+     5
+    ],
+    "11,43": [
+     11
+    ]
+   },
+   "answerFocus": {
+    "18,43": [
+     43
+    ],
+    "5,43": [
+     43
+    ],
+    "11,43": [
+     43
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario43",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "3": "A",
+    "44": "C"
+   },
+   "contents": {
+    "0": "X",
+    "1": "X",
+    "2": "X",
+    "16": "X",
+    "30": "X",
+    "58": "X",
+    "72": "X",
+    "84": "X",
+    "85": "X",
+    "86": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     8,
+     1
+    ],
+    [
+     22,
+     1
+    ],
+    [
+     36,
+     1
+    ],
+    [
+     50,
+     1
+    ],
+    [
+     64,
+     1
+    ],
+    [
+     78,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     3,
+     44
+    ]
+   ],
+   "answerAoePattern": {
+    "3,44": []
+   },
+   "answerAttackLocations": {
+    "3,44": [
+     3
+    ]
+   },
+   "answerFocus": {
+    "3,44": [
+     44
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario44",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "7": "C",
+    "35": "A"
+   },
+   "contents": {
+    "28": "X",
+    "29": "X",
+    "30": "X",
+    "32": "X",
+    "33": "X",
+    "34": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     31,
+     7
+    ],
+    [
+     38,
+     7
+    ]
+   ],
+   "answerAoePattern": {
+    "31,7": [],
+    "38,7": []
+   },
+   "answerAttackLocations": {
+    "38,7": [
+     38
+    ],
+    "31,7": [
+     31
+    ]
+   },
+   "answerFocus": {
+    "38,7": [
+     7
+    ],
+    "31,7": [
+     7
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario45",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "15": "C",
+    "35": "A"
+   },
+   "contents": {
+    "28": "X",
+    "29": "X",
+    "30": "X",
+    "32": "X",
+    "33": "X",
+    "34": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     31,
+     15
+    ],
+    [
+     38,
+     15
+    ]
+   ],
+   "answerAoePattern": {
+    "31,15": [],
+    "38,15": []
+   },
+   "answerAttackLocations": {
+    "38,15": [
+     38
+    ],
+    "31,15": [
+     31
+    ]
+   },
+   "answerFocus": {
+    "38,15": [
+     15
+    ],
+    "31,15": [
+     15
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario46",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "21": "C",
+    "35": "A"
+   },
+   "contents": {
+    "28": "X",
+    "29": "X",
+    "30": "X",
+    "32": "X",
+    "33": "X",
+    "34": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     31,
+     21
+    ]
+   ],
+   "answerAoePattern": {
+    "31,21": []
+   },
+   "answerAttackLocations": {
+    "31,21": [
+     31
+    ]
+   },
+   "answerFocus": {
+    "31,21": [
+     21
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario47",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "8": "C",
+    "35": "A"
+   },
+   "contents": {
+    "28": "X",
+    "29": "X",
+    "30": "X",
+    "32": "X",
+    "33": "X",
+    "34": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37,
+     8
+    ]
+   ],
+   "answerAoePattern": {
+    "37,8": []
+   },
+   "answerAttackLocations": {
+    "37,8": [
+     37
+    ]
+   },
+   "answerFocus": {
+    "37,8": [
+     8
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario48",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "16": "C",
+    "35": "A"
+   },
+   "contents": {
+    "28": "X",
+    "29": "X",
+    "30": "X",
+    "32": "X",
+    "33": "X",
+    "34": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37,
+     16
+    ]
+   ],
+   "answerAoePattern": {
+    "37,16": []
+   },
+   "answerAttackLocations": {
+    "37,16": [
+     37
+    ]
+   },
+   "answerFocus": {
+    "37,16": [
+     16
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario49",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "22": "C",
+    "35": "A"
+   },
+   "contents": {
+    "28": "X",
+    "29": "X",
+    "30": "X",
+    "32": "X",
+    "33": "X",
+    "34": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     31,
+     22
+    ],
+    [
+     38,
+     22
+    ]
+   ],
+   "answerAoePattern": {
+    "31,22": [],
+    "38,22": []
+   },
+   "answerAttackLocations": {
+    "31,22": [
+     31
+    ],
+    "38,22": [
+     38
+    ]
+   },
+   "answerFocus": {
+    "31,22": [
+     22
+    ],
+    "38,22": [
+     22
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario50",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "9": "C",
+    "35": "A"
+   },
+   "contents": {
+    "28": "X",
+    "29": "X",
+    "30": "X",
+    "32": "X",
+    "33": "X",
+    "34": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37,
+     9
+    ],
+    [
+     44,
+     9
+    ]
+   ],
+   "answerAoePattern": {
+    "37,9": [],
+    "44,9": []
+   },
+   "answerAttackLocations": {
+    "37,9": [
+     37
+    ],
+    "44,9": [
+     44
+    ]
+   },
+   "answerFocus": {
+    "37,9": [
+     9
+    ],
+    "44,9": [
+     9
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario51",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "17": "C",
+    "35": "A"
+   },
+   "contents": {
+    "28": "X",
+    "29": "X",
+    "30": "X",
+    "32": "X",
+    "33": "X",
+    "34": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37,
+     17
+    ],
+    [
+     44,
+     17
+    ],
+    [
+     50,
+     17
+    ]
+   ],
+   "answerAoePattern": {
+    "37,17": [],
+    "44,17": [],
+    "50,17": []
+   },
+   "answerAttackLocations": {
+    "44,17": [
+     44
+    ],
+    "50,17": [
+     50
+    ],
+    "37,17": [
+     37
+    ]
+   },
+   "answerFocus": {
+    "44,17": [
+     17
+    ],
+    "50,17": [
+     17
+    ],
+    "37,17": [
+     17
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario52",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "23": "C",
+    "35": "A"
+   },
+   "contents": {
+    "28": "X",
+    "29": "X",
+    "30": "X",
+    "32": "X",
+    "33": "X",
+    "34": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37,
+     23
+    ],
+    [
+     44,
+     23
+    ],
+    [
+     50,
+     23
+    ]
+   ],
+   "answerAoePattern": {
+    "37,23": [],
+    "44,23": [],
+    "50,23": []
+   },
+   "answerAttackLocations": {
+    "44,23": [
+     44
+    ],
+    "50,23": [
+     50
+    ],
+    "37,23": [
+     37
+    ]
+   },
+   "answerFocus": {
+    "44,23": [
+     23
+    ],
+    "50,23": [
+     23
+    ],
+    "37,23": [
+     23
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario53",
+   "monster": {
+    "action_move": 6,
+    "action_range": 7
+   },
+   "figures": {
+    "31": "C",
+    "35": "A"
+   },
+   "contents": {
+    "28": "X",
+    "29": "X",
+    "30": "X",
+    "32": "X",
+    "33": "X",
+    "34": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     35,
+     31
+    ]
+   ],
+   "answerAoePattern": {
+    "35,31": []
+   },
+   "answerAttackLocations": {
+    "35,31": [
+     35
+    ]
+   },
+   "answerFocus": {
+    "35,31": [
+     31
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario54",
+   "monster": {
+    "action_move": 2,
+    "action_range": 7
+   },
+   "figures": {
+    "43": "A",
+    "76": "C"
+   },
+   "contents": {
+    "21": "X",
+    "29": "X",
+    "36": "X",
+    "44": "X",
+    "51": "X",
+    "52": "X",
+    "53": "X",
+    "54": "X",
+    "55": "X",
+    "70": "X",
+    "71": "X",
+    "78": "X",
+    "79": "X",
+    "80": "X",
+    "81": "X",
+    "82": "X",
+    "83": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     56,
+     5
+    ],
+    [
+     62,
+     1
+    ],
+    [
+     63,
+     4
+    ],
+    [
+     76,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     43,
+     76
+    ]
+   ],
+   "answerAoePattern": {
+    "43,76": []
+   },
+   "answerAttackLocations": {
+    "43,76": [
+     43
+    ]
+   },
+   "answerFocus": {
+    "43,76": [
+     76
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario55",
+   "monster": {
+    "action_move": 2,
+    "action_range": 3
+   },
+   "figures": {
+    "49": "A",
+    "65": "C"
+   },
+   "contents": {
+    "15": "X",
+    "16": "X",
+    "17": "X",
+    "18": "X",
+    "19": "X",
+    "20": "X",
+    "28": "X",
+    "29": "X",
+    "56": "X",
+    "57": "X",
+    "71": "X",
+    "72": "X",
+    "73": "X",
+    "74": "X",
+    "75": "X",
+    "76": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     49,
+     1
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     63,
+     1
+    ],
+    [
+     21,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     43,
+     65
+    ]
+   ],
+   "answerAoePattern": {
+    "43,65": []
+   },
+   "answerAttackLocations": {
+    "43,65": [
+     43
+    ]
+   },
+   "answerFocus": {
+    "43,65": [
+     65
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario56",
+   "monster": {
+    "action_move": 1,
+    "action_range": 3
+   },
+   "figures": {
+    "36": "C",
+    "39": "A"
+   },
+   "contents": {
+    "16": "X",
+    "30": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     22,
+     1
+    ],
+    [
+     36,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     38,
+     36
+    ],
+    [
+     46,
+     36
+    ]
+   ],
+   "answerAoePattern": {
+    "38,36": [],
+    "46,36": []
+   },
+   "answerAttackLocations": {
+    "46,36": [
+     46
+    ],
+    "38,36": [
+     38
+    ]
+   },
+   "answerFocus": {
+    "46,36": [
+     36
+    ],
+    "38,36": [
+     36
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario57",
+   "monster": {
+    "action_move": 2,
+    "action_range": 2
+   },
+   "figures": {
+    "79": "A",
+    "86": "M",
+    "92": "M",
+    "99": "C"
+   },
+   "contents": {
+    "70": "X",
+    "74": "X",
+    "77": "X",
+    "81": "X",
+    "84": "X",
+    "85": "O",
+    "87": "T",
+    "88": "X",
+    "91": "X",
+    "93": "O",
+    "95": "X",
+    "98": "X",
+    "100": "O",
+    "102": "X",
+    "105": "X",
+    "106": "X",
+    "107": "X",
+    "108": "X",
+    "109": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     94
+    ]
+   ],
+   "answerAoePattern": {
+    "94": []
+   },
+   "answerAttackLocations": {
+    "94": [
+     101
+    ]
+   },
+   "answerFocus": {
+    "94": [
+     99
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario58",
+   "monster": {
+    "action_move": 2,
+    "action_range": 2
+   },
+   "figures": {
+    "12": "A",
+    "29": "C"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     10
+    ],
+    [
+     18
+    ],
+    [
+     25
+    ]
+   ],
+   "answerAoePattern": {
+    "18": [],
+    "25": [],
+    "10": []
+   },
+   "answerAttackLocations": {
+    "18": [
+     16,
+     23,
+     31
+    ],
+    "25": [
+     23,
+     31
+    ],
+    "10": [
+     16,
+     23
+    ]
+   },
+   "answerFocus": {
+    "18": [
+     29
+    ],
+    "25": [
+     29
+    ],
+    "10": [
+     29
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario59",
+   "monster": {
+    "action_move": 3,
+    "action_range": 3
+   },
+   "figures": {
+    "25": "A",
+    "30": "C"
+   },
+   "contents": {
+    "9": "X",
+    "17": "X",
+    "24": "X",
+    "32": "X",
+    "39": "X",
+    "47": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     3
+    ]
+   ],
+   "answerAoePattern": {
+    "3": []
+   },
+   "answerAttackLocations": {
+    "3": [
+     8
+    ]
+   },
+   "answerFocus": {
+    "3": [
+     30
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario60",
+   "monster": {
+    "action_move": 3,
+    "action_range": 4
+   },
+   "figures": {
+    "30": "C",
+    "37": "A"
+   },
+   "contents": {
+    "23": "O",
+    "31": "O",
+    "36": "O",
+    "38": "O",
+    "44": "O",
+    "46": "O",
+    "51": "O",
+    "59": "O"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     45,
+     30
+    ]
+   ],
+   "answerAoePattern": {
+    "45,30": []
+   },
+   "answerAttackLocations": {
+    "45,30": [
+     45
+    ]
+   },
+   "answerFocus": {
+    "45,30": [
+     30
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario61",
+   "monster": {
+    "action_move": 3,
+    "action_range": 4,
+    "muddled": true
+   },
+   "figures": {
+    "30": "C",
+    "37": "A"
+   },
+   "contents": {
+    "23": "O",
+    "31": "O",
+    "36": "O",
+    "38": "O",
+    "44": "O",
+    "46": "O",
+    "51": "O",
+    "59": "O"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37,
+     30
+    ]
+   ],
+   "answerAoePattern": {
+    "37,30": []
+   },
+   "answerAttackLocations": {
+    "37,30": [
+     37
+    ]
+   },
+   "answerFocus": {
+    "37,30": [
+     30
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario62",
+   "monster": {
+    "action_move": 3,
+    "action_range": 4
+   },
+   "figures": {
+    "30": "C",
+    "37": "A"
+   },
+   "contents": {
+    "23": "O",
+    "31": "O",
+    "36": "O",
+    "38": "O",
+    "44": "O",
+    "45": "T",
+    "46": "O",
+    "51": "O",
+    "59": "O"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37,
+     30
+    ]
+   ],
+   "answerAoePattern": {
+    "37,30": []
+   },
+   "answerAttackLocations": {
+    "37,30": [
+     37
+    ]
+   },
+   "answerFocus": {
+    "37,30": [
+     30
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario63",
+   "monster": {
+    "action_move": 2,
+    "action_target": 2
+   },
+   "figures": {
+    "16": "C",
+    "18": "A",
+    "22": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "16": 20,
+    "22": 10
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     23,
+     16,
+     22
+    ]
+   ],
+   "answerAoePattern": {
+    "23,16,22": []
+   },
+   "answerAttackLocations": {
+    "23,16,22": [
+     23
+    ]
+   },
+   "answerFocus": {
+    "23,16,22": [
+     16
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario64",
+   "monster": {
+    "action_move": 2,
+    "action_range": 2,
+    "action_target": 3
+   },
+   "figures": {
+    "16": "C",
+    "24": "A",
+    "31": "C",
+    "35": "C"
+   },
+   "contents": {
+    "22": "T"
+   },
+   "initiatives": {
+    "16": 10,
+    "31": 20,
+    "35": 30
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     30,
+     16,
+     31,
+     35
+    ]
+   ],
+   "answerAoePattern": {
+    "30,16,31,35": []
+   },
+   "answerAttackLocations": {
+    "30,16,31,35": [
+     30
+    ]
+   },
+   "answerFocus": {
+    "30,16,31,35": [
+     16
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario65",
+   "monster": {
+    "action_move": 2,
+    "action_range": 2,
+    "action_target": 3,
+    "muddled": true
+   },
+   "figures": {
+    "16": "C",
+    "24": "A",
+    "31": "C",
+    "35": "C"
+   },
+   "contents": {
+    "22": "T"
+   },
+   "initiatives": {
+    "16": 10,
+    "31": 20,
+    "35": 30
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     30,
+     16,
+     31,
+     35
+    ]
+   ],
+   "answerAoePattern": {
+    "30,16,31,35": []
+   },
+   "answerAttackLocations": {
+    "30,16,31,35": [
+     30
+    ]
+   },
+   "answerFocus": {
+    "30,16,31,35": [
+     16
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario66",
+   "monster": {
+    "action_move": 2,
+    "action_range": 2,
+    "action_target": 3,
+    "flying": true
+   },
+   "figures": {
+    "16": "C",
+    "24": "A",
+    "31": "C",
+    "35": "C"
+   },
+   "contents": {
+    "22": "T"
+   },
+   "initiatives": {
+    "16": 10,
+    "31": 20,
+    "35": 30
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     30,
+     16,
+     31,
+     35
+    ]
+   ],
+   "answerAoePattern": {
+    "30,16,31,35": []
+   },
+   "answerAttackLocations": {
+    "30,16,31,35": [
+     30
+    ]
+   },
+   "answerFocus": {
+    "30,16,31,35": [
+     16
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario67",
+   "monster": {
+    "action_move": 1,
+    "action_range": 2
+   },
+   "figures": {
+    "15": "C",
+    "22": "A",
+    "36": "C"
+   },
+   "contents": {
+    "23": "O",
+    "29": "O",
+    "30": "T"
+   },
+   "initiatives": {
+    "15": 20,
+    "36": 10
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     22,
+     36
+    ]
+   ],
+   "answerAoePattern": {
+    "22,36": []
+   },
+   "answerAttackLocations": {
+    "22,36": [
+     22
+    ]
+   },
+   "answerFocus": {
+    "22,36": [
+     36
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario68",
+   "monster": {
+    "action_move": 1,
+    "action_range": 2,
+    "action_target": 2
+   },
+   "figures": {
+    "15": "C",
+    "17": "A",
+    "22": "C",
+    "23": "C",
+    "24": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "15": 40,
+    "22": 10,
+    "23": 30,
+    "24": 20
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     9,
+     22,
+     24
+    ]
+   ],
+   "answerAoePattern": {
+    "9,22,24": []
+   },
+   "answerAttackLocations": {
+    "9,22,24": [
+     9
+    ]
+   },
+   "answerFocus": {
+    "9,22,24": [
+     22
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario69",
+   "monster": {
+    "action_move": 1,
+    "action_range": 2,
+    "action_target": 2
+   },
+   "figures": {
+    "17": "C",
+    "29": "C",
+    "30": "A",
+    "38": "M",
+    "46": "C"
+   },
+   "contents": {
+    "23": "O",
+    "37": "T"
+   },
+   "initiatives": {
+    "17": 20,
+    "29": 50,
+    "46": 10
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     31,
+     17,
+     29
+    ]
+   ],
+   "answerAoePattern": {
+    "31,17,29": []
+   },
+   "answerAttackLocations": {
+    "31,17,29": [
+     31
+    ]
+   },
+   "answerFocus": {
+    "31,17,29": [
+     17
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario70",
+   "monster": {
+    "action_move": 3,
+    "action_range": 4,
+    "action_target": 2
+   },
+   "figures": {
+    "9": "C",
+    "24": "A",
+    "47": "C",
+    "50": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "9": 10,
+    "47": 30,
+    "50": 20
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     24,
+     9,
+     50
+    ]
+   ],
+   "answerAoePattern": {
+    "24,9,50": []
+   },
+   "answerAttackLocations": {
+    "24,9,50": [
+     24
+    ]
+   },
+   "answerFocus": {
+    "24,9,50": [
+     9
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario71",
+   "monster": {
+    "action_move": 3,
+    "action_range": 3,
+    "action_target": 2
+   },
+   "figures": {
+    "17": "C",
+    "24": "A",
+    "57": "C",
+    "62": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "17": 10,
+    "57": 30,
+    "62": 20
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     39,
+     17,
+     62
+    ]
+   ],
+   "answerAoePattern": {
+    "39,17,62": []
+   },
+   "answerAttackLocations": {
+    "39,17,62": [
+     39
+    ]
+   },
+   "answerFocus": {
+    "39,17,62": [
+     17
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario72",
+   "monster": {
+    "action_move": 3,
+    "action_range": 3,
+    "action_target": 2
+   },
+   "figures": {
+    "17": "C",
+    "24": "A",
+    "57": "C",
+    "62": "C"
+   },
+   "contents": {
+    "32": "O"
+   },
+   "initiatives": {
+    "17": 10,
+    "57": 30,
+    "62": 20
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37,
+     17,
+     57
+    ]
+   ],
+   "answerAoePattern": {
+    "37,17,57": []
+   },
+   "answerAttackLocations": {
+    "37,17,57": [
+     37
+    ]
+   },
+   "answerFocus": {
+    "37,17,57": [
+     17
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario73",
+   "monster": {
+    "action_move": 3,
+    "action_range": 3,
+    "action_target": 2
+   },
+   "figures": {
+    "17": "C",
+    "24": "A",
+    "57": "C",
+    "62": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "17": 10,
+    "57": 99,
+    "62": 99
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37,
+     17,
+     57
+    ],
+    [
+     39,
+     17,
+     62
+    ]
+   ],
+   "answerAoePattern": {
+    "37,17,57": [],
+    "39,17,62": []
+   },
+   "answerAttackLocations": {
+    "39,17,62": [
+     39
+    ],
+    "37,17,57": [
+     37
+    ]
+   },
+   "answerFocus": {
+    "39,17,62": [
+     17
+    ],
+    "37,17,57": [
+     17
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario74",
+   "monster": {
+    "action_move": 2,
+    "action_target": 2
+   },
+   "figures": {
+    "9": "C",
+    "29": "C",
+    "32": "A"
+   },
+   "contents": {},
+   "initiatives": {
+    "9": 10,
+    "29": 20
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     17,
+     9
+    ]
+   ],
+   "answerAoePattern": {
+    "17,9": []
+   },
+   "answerAttackLocations": {
+    "17,9": [
+     17
+    ]
+   },
+   "answerFocus": {
+    "17,9": [
+     9
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario75",
+   "monster": {
+    "action_move": 2,
+    "action_target": 4
+   },
+   "figures": {
+    "16": "C",
+    "17": "C",
+    "22": "C",
+    "23": "A",
+    "24": "C",
+    "30": "C",
+    "31": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "16": 10,
+    "17": 30,
+    "22": 30,
+    "24": 10,
+    "30": 40,
+    "31": 20
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     23,
+     16,
+     17,
+     24,
+     31
+    ],
+    [
+     23,
+     16,
+     22,
+     24,
+     31
+    ]
+   ],
+   "answerAoePattern": {
+    "23,16,17,24,31": [],
+    "23,16,22,24,31": []
+   },
+   "answerAttackLocations": {
+    "23,16,17,24,31": [
+     23
+    ],
+    "23,16,22,24,31": [
+     23
+    ]
+   },
+   "answerFocus": {
+    "23,16,17,24,31": [
+     16,
+     24
+    ],
+    "23,16,22,24,31": [
+     16,
+     24
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario76",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "30": "A"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     30
+    ]
+   ],
+   "answerAoePattern": {
+    "30": []
+   },
+   "answerAttackLocations": {
+    "30": {}
+   },
+   "answerFocus": {
+    "30": {}
+   }
+  },
+  {
+   "name": "test_Scenario77",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "9": "C",
+    "37": "A"
+   },
+   "contents": {
+    "22": "O",
+    "23": "O",
+    "24": "O",
+    "29": "O",
+    "32": "O",
+    "35": "O",
+    "39": "O",
+    "43": "O",
+    "46": "O",
+    "50": "O",
+    "51": "O",
+    "52": "O"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37
+    ]
+   ],
+   "answerAoePattern": {
+    "37": []
+   },
+   "answerAttackLocations": {
+    "37": {}
+   },
+   "answerFocus": {
+    "37": {}
+   }
+  },
+  {
+   "name": "test_Scenario78",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "28": "C",
+    "32": "A"
+   },
+   "contents": {
+    "29": "T"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     22
+    ],
+    [
+     36
+    ]
+   ],
+   "answerAoePattern": {
+    "36": [],
+    "22": []
+   },
+   "answerAttackLocations": {
+    "36": [
+     35
+    ],
+    "22": [
+     21
+    ]
+   },
+   "answerFocus": {
+    "36": [
+     28
+    ],
+    "22": [
+     28
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario79",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "16": "C",
+    "18": "A",
+    "22": "C"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [],
+   "aoe": [
+    25,
+    31,
+    32
+   ],
+   "answerKeys": [
+    [
+     23,
+     16,
+     22
+    ]
+   ],
+   "answerAoePattern": {
+    "23,16,22": [
+     17,
+     22,
+     16
+    ]
+   },
+   "answerAttackLocations": {
+    "23,16,22": [
+     23
+    ]
+   },
+   "answerFocus": {
+    "23,16,22": [
+     16
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario80",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "16": "C",
+    "18": "A",
+    "22": "C"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [],
+   "aoe": [
+    31,
+    37
+   ],
+   "answerKeys": [
+    [
+     9,
+     16,
+     22
+    ]
+   ],
+   "answerAoePattern": {
+    "9,16,22": [
+     16,
+     22
+    ]
+   },
+   "answerAttackLocations": {
+    "9,16,22": [
+     9
+    ]
+   },
+   "answerFocus": {
+    "9,16,22": [
+     16
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario81",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "8": "C",
+    "16": "C",
+    "18": "A",
+    "22": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "8": 10,
+    "16": 30,
+    "22": 20
+   },
+   "walls": [],
+   "aoe": [
+    31,
+    37
+   ],
+   "answerKeys": [
+    [
+     23,
+     8,
+     16
+    ]
+   ],
+   "answerAoePattern": {
+    "23,8,16": [
+     16,
+     8
+    ]
+   },
+   "answerAttackLocations": {
+    "23,8,16": [
+     23
+    ]
+   },
+   "answerFocus": {
+    "23,8,16": [
+     16
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario82",
+   "monster": {
+    "action_move": 2,
+    "action_target": 2
+   },
+   "figures": {
+    "16": "C",
+    "18": "A",
+    "22": "C",
+    "29": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "16": 30,
+    "22": 10,
+    "29": 20
+   },
+   "walls": [],
+   "aoe": [
+    31,
+    37
+   ],
+   "answerKeys": [
+    [
+     23,
+     16,
+     22
+    ],
+    [
+     9,
+     16,
+     22
+    ]
+   ],
+   "answerAoePattern": {
+    "9,16,22": [
+     16,
+     22
+    ],
+    "23,16,22": [
+     22,
+     21
+    ]
+   },
+   "answerAttackLocations": {
+    "23,16,22": [
+     23
+    ],
+    "9,16,22": [
+     9
+    ]
+   },
+   "answerFocus": {
+    "23,16,22": [
+     16
+    ],
+    "9,16,22": [
+     16
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario83",
+   "monster": {
+    "action_move": 2,
+    "action_target": 2
+   },
+   "figures": {
+    "16": "C",
+    "17": "C",
+    "18": "A",
+    "22": "C"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [],
+   "aoe": [
+    31,
+    37
+   ],
+   "answerKeys": [
+    [
+     9,
+     16,
+     17,
+     22
+    ]
+   ],
+   "answerAoePattern": {
+    "9,16,17,22": [
+     16,
+     22
+    ]
+   },
+   "answerAttackLocations": {
+    "9,16,17,22": [
+     9
+    ]
+   },
+   "answerFocus": {
+    "9,16,17,22": [
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario84",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "15": "C",
+    "19": "A",
+    "51": "C"
+   },
+   "contents": {
+    "9": "O",
+    "16": "O",
+    "23": "O"
+   },
+   "initiatives": {
+    "15": 20,
+    "51": 10
+   },
+   "walls": [],
+   "aoe": [
+    31,
+    37
+   ],
+   "answerKeys": [
+    [
+     17,
+     15
+    ]
+   ],
+   "answerAoePattern": {
+    "17,15": [
+     16,
+     15
+    ]
+   },
+   "answerAttackLocations": {
+    "17,15": [
+     17
+    ]
+   },
+   "answerFocus": {
+    "17,15": [
+     15
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario85",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "31": "A",
+    "36": "C",
+    "44": "M"
+   },
+   "contents": {
+    "0": "X",
+    "1": "X",
+    "2": "X",
+    "16": "X",
+    "30": "X",
+    "58": "X",
+    "72": "X",
+    "84": "X",
+    "85": "X",
+    "86": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     8,
+     1
+    ],
+    [
+     22,
+     1
+    ],
+    [
+     36,
+     1
+    ],
+    [
+     50,
+     1
+    ],
+    [
+     64,
+     1
+    ],
+    [
+     78,
+     1
+    ]
+   ],
+   "aoe": [
+    18,
+    25,
+    32
+   ],
+   "answerKeys": [
+    [
+     37,
+     36
+    ]
+   ],
+   "answerAoePattern": {
+    "37,36": [
+     31,
+     30,
+     36
+    ]
+   },
+   "answerAttackLocations": {
+    "37,36": [
+     37
+    ]
+   },
+   "answerFocus": {
+    "37,36": [
+     36
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario86",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "18": "C",
+    "23": "C",
+    "24": "C",
+    "36": "A",
+    "51": "C",
+    "52": "C",
+    "60": "C"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [],
+   "aoe": [
+    20,
+    25,
+    26
+   ],
+   "answerKeys": [
+    [
+     22,
+     18,
+     23,
+     24
+    ],
+    [
+     50,
+     51,
+     52,
+     60
+    ]
+   ],
+   "answerAoePattern": {
+    "22,18,23,24": [
+     18,
+     23,
+     24
+    ],
+    "50,51,52,60": [
+     60,
+     51,
+     52
+    ]
+   },
+   "answerAttackLocations": {
+    "22,18,23,24": [
+     22
+    ],
+    "50,51,52,60": [
+     50
+    ]
+   },
+   "answerFocus": {
+    "22,18,23,24": [
+     23,
+     24
+    ],
+    "50,51,52,60": [
+     51,
+     52
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario87",
+   "monster": {
+    "action_move": 2,
+    "action_range": 3
+   },
+   "figures": {
+    "15": "C",
+    "16": "C",
+    "17": "C",
+    "37": "A",
+    "60": "C",
+    "67": "C",
+    "75": "C"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [],
+   "aoe": [
+    18,
+    24,
+    31
+   ],
+   "answerKeys": [
+    [
+     37,
+     15,
+     16,
+     17
+    ],
+    [
+     37,
+     60,
+     67,
+     75
+    ]
+   ],
+   "answerAoePattern": {
+    "37,60,67,75": [
+     60,
+     67,
+     75
+    ],
+    "37,15,16,17": [
+     15,
+     16,
+     17
+    ]
+   },
+   "answerAttackLocations": {
+    "37,60,67,75": [
+     37
+    ],
+    "37,15,16,17": [
+     37
+    ]
+   },
+   "answerFocus": {
+    "37,60,67,75": [
+     60,
+     67,
+     75
+    ],
+    "37,15,16,17": [
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario88",
+   "monster": {
+    "action_move": 3,
+    "action_range": 4
+   },
+   "figures": {
+    "10": "C",
+    "38": "A"
+   },
+   "contents": {
+    "22": "T",
+    "23": "T",
+    "24": "T",
+    "25": "T",
+    "26": "T"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     38,
+     10
+    ]
+   ],
+   "answerAoePattern": {
+    "38,10": []
+   },
+   "answerAttackLocations": {
+    "38,10": [
+     38
+    ]
+   },
+   "answerFocus": {
+    "38,10": [
+     10
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario89",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "17": "C",
+    "31": "A",
+    "53": "C"
+   },
+   "contents": {
+    "22": "T",
+    "23": "T",
+    "24": "T",
+    "25": "T",
+    "26": "T"
+   },
+   "initiatives": {
+    "17": 10,
+    "53": 20
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     38
+    ]
+   ],
+   "answerAoePattern": {
+    "38": []
+   },
+   "answerAttackLocations": {
+    "38": [
+     46
+    ]
+   },
+   "answerFocus": {
+    "38": [
+     53
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario90",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "17": "C",
+    "31": "A",
+    "76": "C"
+   },
+   "contents": {
+    "22": "T",
+    "23": "T",
+    "24": "T",
+    "25": "T",
+    "26": "T"
+   },
+   "initiatives": {
+    "17": 20,
+    "76": 10
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     38
+    ]
+   ],
+   "answerAoePattern": {
+    "38": []
+   },
+   "answerAttackLocations": {
+    "38": [
+     68
+    ]
+   },
+   "answerFocus": {
+    "38": [
+     76
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario91",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "17": "C",
+    "31": "A",
+    "76": "C"
+   },
+   "contents": {
+    "22": "X",
+    "23": "X",
+    "24": "X",
+    "25": "X",
+    "26": "X"
+   },
+   "initiatives": {
+    "17": 20,
+    "76": 10
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     38
+    ]
+   ],
+   "answerAoePattern": {
+    "38": []
+   },
+   "answerAttackLocations": {
+    "38": [
+     68
+    ]
+   },
+   "answerFocus": {
+    "38": [
+     76
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario92",
+   "monster": {
+    "action_move": 1,
+    "action_range": 2
+   },
+   "figures": {
+    "29": "C",
+    "32": "A"
+   },
+   "contents": {
+    "9": "X",
+    "23": "X",
+    "51": "X",
+    "65": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     16,
+     1
+    ],
+    [
+     30,
+     1
+    ],
+    [
+     44,
+     1
+    ],
+    [
+     58,
+     1
+    ]
+   ],
+   "aoe": [
+    18,
+    24,
+    25,
+    32
+   ],
+   "answerKeys": [
+    [
+     32,
+     29
+    ]
+   ],
+   "answerAoePattern": {
+    "32,29": [
+     29,
+     30,
+     36,
+     37
+    ]
+   },
+   "answerAttackLocations": {
+    "32,29": [
+     32
+    ]
+   },
+   "answerFocus": {
+    "32,29": [
+     29
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario93",
+   "monster": {
+    "action_move": 2,
+    "action_range": 3,
+    "action_target": 3
+   },
+   "figures": {
+    "11": "C",
+    "15": "A",
+    "33": "C",
+    "38": "C",
+    "39": "C"
+   },
+   "contents": {
+    "10": "O",
+    "16": "T",
+    "18": "O"
+   },
+   "initiatives": {
+    "11": 35,
+    "33": 99,
+    "38": 101,
+    "39": 100
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     23,
+     11,
+     33,
+     39
+    ]
+   ],
+   "answerAoePattern": {
+    "23,11,33,39": []
+   },
+   "answerAttackLocations": {
+    "23,11,33,39": [
+     23
+    ]
+   },
+   "answerFocus": {
+    "23,11,33,39": [
+     11
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario94",
+   "monster": {
+    "action_move": 4,
+    "action_target": 3
+   },
+   "figures": {
+    "22": "A",
+    "25": "C",
+    "32": "C",
+    "39": "C",
+    "46": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "25": 30,
+    "32": 20,
+    "39": 40,
+    "46": 10
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     38,
+     32,
+     39,
+     46
+    ]
+   ],
+   "answerAoePattern": {
+    "38,32,39,46": []
+   },
+   "answerAttackLocations": {
+    "38,32,39,46": [
+     38
+    ]
+   },
+   "answerFocus": {
+    "38,32,39,46": [
+     32
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario95",
+   "monster": {
+    "action_move": 4,
+    "action_target": 3
+   },
+   "figures": {
+    "22": "A",
+    "25": "C",
+    "32": "C",
+    "39": "C",
+    "46": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "25": 20,
+    "32": 40,
+    "39": 30,
+    "46": 10
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     24,
+     25,
+     32
+    ]
+   ],
+   "answerAoePattern": {
+    "24,25,32": []
+   },
+   "answerAttackLocations": {
+    "24,25,32": [
+     24
+    ]
+   },
+   "answerFocus": {
+    "24,25,32": [
+     25
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario96",
+   "monster": {
+    "action_move": 4
+   },
+   "figures": {
+    "22": "A",
+    "25": "C",
+    "32": "C",
+    "39": "C",
+    "46": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "25": 40,
+    "32": 20,
+    "39": 10,
+    "46": 30
+   },
+   "walls": [],
+   "aoe": [
+    9,
+    17
+   ],
+   "answerKeys": [
+    [
+     24,
+     32,
+     39
+    ]
+   ],
+   "answerAoePattern": {
+    "24,32,39": [
+     39,
+     32
+    ]
+   },
+   "answerAttackLocations": {
+    "24,32,39": [
+     24
+    ]
+   },
+   "answerFocus": {
+    "24,32,39": [
+     32
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario97",
+   "monster": {
+    "action_move": 6,
+    "action_target": 3
+   },
+   "figures": {
+    "22": "A",
+    "25": "C",
+    "32": "C",
+    "39": "C",
+    "46": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "25": 30,
+    "32": 20,
+    "39": 40,
+    "46": 10
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     38,
+     32,
+     39,
+     46
+    ]
+   ],
+   "answerAoePattern": {
+    "38,32,39,46": []
+   },
+   "answerAttackLocations": {
+    "38,32,39,46": [
+     38
+    ]
+   },
+   "answerFocus": {
+    "38,32,39,46": [
+     32
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario98",
+   "monster": {
+    "action_move": 4
+   },
+   "figures": {
+    "10": "A",
+    "52": "C"
+   },
+   "contents": {
+    "23": "D",
+    "24": "D",
+    "29": "X",
+    "30": "X",
+    "32": "X",
+    "33": "X",
+    "34": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     31
+    ]
+   ],
+   "answerAoePattern": {
+    "31": []
+   },
+   "answerAttackLocations": {
+    "31": [
+     45,
+     46
+    ]
+   },
+   "answerFocus": {
+    "31": [
+     52
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario99",
+   "monster": {
+    "action_move": 4
+   },
+   "figures": {
+    "10": "A",
+    "52": "C"
+   },
+   "contents": {
+    "10": "D",
+    "23": "D",
+    "24": "D",
+    "29": "X",
+    "30": "X",
+    "31": "D",
+    "32": "X",
+    "33": "X",
+    "34": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     23
+    ],
+    [
+     24
+    ]
+   ],
+   "answerAoePattern": {
+    "23": [],
+    "24": []
+   },
+   "answerAttackLocations": {
+    "23": [
+     45,
+     46
+    ],
+    "24": [
+     45,
+     46
+    ]
+   },
+   "answerFocus": {
+    "23": [
+     52
+    ],
+    "24": [
+     52
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario100",
+   "monster": {
+    "action_move": 4
+   },
+   "figures": {
+    "10": "A",
+    "52": "C"
+   },
+   "contents": {
+    "17": "D",
+    "18": "D",
+    "23": "D",
+    "24": "D",
+    "29": "X",
+    "30": "X",
+    "31": "D",
+    "32": "X",
+    "33": "X",
+    "34": "X",
+    "37": "D",
+    "38": "D"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     21
+    ],
+    [
+     23
+    ],
+    [
+     24
+    ]
+   ],
+   "answerAoePattern": {
+    "23": [],
+    "24": [],
+    "21": []
+   },
+   "answerAttackLocations": {
+    "23": [
+     45,
+     46
+    ],
+    "24": [
+     45,
+     46
+    ],
+    "21": [
+     45,
+     51
+    ]
+   },
+   "answerFocus": {
+    "23": [
+     52
+    ],
+    "24": [
+     52
+    ],
+    "21": [
+     52
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario101",
+   "monster": {
+    "action_move": 4
+   },
+   "figures": {
+    "10": "A",
+    "52": "C"
+   },
+   "contents": {
+    "17": "D",
+    "18": "D",
+    "23": "D",
+    "24": "D",
+    "30": "X",
+    "31": "D",
+    "32": "X",
+    "33": "X",
+    "34": "X",
+    "37": "D",
+    "38": "D"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     29
+    ]
+   ],
+   "answerAoePattern": {
+    "29": []
+   },
+   "answerAttackLocations": {
+    "29": [
+     45,
+     51
+    ]
+   },
+   "answerFocus": {
+    "29": [
+     52
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario102",
+   "monster": {
+    "action_move": 4,
+    "flying": true
+   },
+   "figures": {
+    "10": "A",
+    "52": "C"
+   },
+   "contents": {
+    "23": "D",
+    "24": "D",
+    "29": "X",
+    "30": "X",
+    "31": "D",
+    "32": "X",
+    "33": "X",
+    "34": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37
+    ],
+    [
+     38
+    ]
+   ],
+   "answerAoePattern": {
+    "38": [],
+    "37": []
+   },
+   "answerAttackLocations": {
+    "37": [
+     45
+    ],
+    "38": [
+     45,
+     46
+    ]
+   },
+   "answerFocus": {
+    "37": [
+     52
+    ],
+    "38": [
+     52
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario103",
+   "monster": {
+    "action_move": 4,
+    "jumping": true
+   },
+   "figures": {
+    "10": "A",
+    "52": "C"
+   },
+   "contents": {
+    "23": "D",
+    "24": "D",
+    "29": "X",
+    "30": "X",
+    "31": "D",
+    "32": "X",
+    "33": "X",
+    "34": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37
+    ],
+    [
+     38
+    ]
+   ],
+   "answerAoePattern": {
+    "38": [],
+    "37": []
+   },
+   "answerAttackLocations": {
+    "37": [
+     45
+    ],
+    "38": [
+     45,
+     46
+    ]
+   },
+   "answerFocus": {
+    "37": [
+     52
+    ],
+    "38": [
+     52
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario104",
+   "monster": {
+    "action_move": 4,
+    "jumping": true
+   },
+   "figures": {
+    "10": "A",
+    "52": "C"
+   },
+   "contents": {
+    "17": "D",
+    "18": "D",
+    "23": "D",
+    "24": "D",
+    "29": "X",
+    "30": "X",
+    "32": "X",
+    "33": "X",
+    "34": "X",
+    "37": "D",
+    "38": "D",
+    "45": "D",
+    "46": "D",
+    "51": "D"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37
+    ],
+    [
+     38
+    ]
+   ],
+   "answerAoePattern": {
+    "38": [],
+    "37": []
+   },
+   "answerAttackLocations": {
+    "37": [
+     45
+    ],
+    "38": [
+     45,
+     46
+    ]
+   },
+   "answerFocus": {
+    "37": [
+     52
+    ],
+    "38": [
+     52
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario105",
+   "monster": {
+    "action_move": 2,
+    "action_range": 2
+   },
+   "figures": {
+    "32": "A",
+    "37": "C"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [
+    [
+     30,
+     0
+    ],
+    [
+     30,
+     5
+    ],
+    [
+     37,
+     0
+    ],
+    [
+     37,
+     1
+    ],
+    [
+     31,
+     5
+    ],
+    [
+     44,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     30
+    ],
+    [
+     45
+    ]
+   ],
+   "answerAoePattern": {
+    "45": [],
+    "30": []
+   },
+   "answerAttackLocations": {
+    "45": [
+     51
+    ],
+    "30": [
+     29
+    ]
+   },
+   "answerFocus": {
+    "45": [
+     37
+    ],
+    "30": [
+     37
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario106",
+   "monster": {
+    "action_move": 2,
+    "jumping": true
+   },
+   "figures": {
+    "25": "A",
+    "37": "C"
+   },
+   "contents": {
+    "31": "O",
+    "38": "O"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     23
+    ],
+    [
+     32
+    ]
+   ],
+   "answerAoePattern": {
+    "32": [],
+    "23": []
+   },
+   "answerAttackLocations": {
+    "23": [
+     30
+    ],
+    "32": [
+     45
+    ]
+   },
+   "answerFocus": {
+    "23": [
+     37
+    ],
+    "32": [
+     37
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario107",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "17": "A",
+    "24": "M",
+    "37": "C"
+   },
+   "contents": {
+    "21": "O",
+    "22": "O",
+    "23": "O",
+    "24": "O",
+    "25": "O",
+    "26": "O",
+    "27": "O"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     17
+    ]
+   ],
+   "answerAoePattern": {
+    "17": []
+   },
+   "answerAttackLocations": {
+    "17": {}
+   },
+   "answerFocus": {
+    "17": {}
+   }
+  },
+  {
+   "name": "test_Scenario108",
+   "monster": {
+    "action_move": 3,
+    "action_target": 4,
+    "flying": true
+   },
+   "figures": {
+    "10": "A",
+    "23": "C",
+    "24": "C",
+    "30": "C",
+    "32": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "23": 10,
+    "24": 20,
+    "30": 40,
+    "32": 30
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     31,
+     23,
+     24,
+     30,
+     32
+    ]
+   ],
+   "answerAoePattern": {
+    "31,23,24,30,32": []
+   },
+   "answerAttackLocations": {
+    "31,23,24,30,32": [
+     31
+    ]
+   },
+   "answerFocus": {
+    "31,23,24,30,32": [
+     23
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario109",
+   "monster": {
+    "action_move": 2,
+    "action_range": 3,
+    "action_target": 2
+   },
+   "figures": {
+    "15": "C",
+    "17": "A",
+    "39": "C",
+    "46": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "15": 10,
+    "39": 20,
+    "46": 30
+   },
+   "walls": [],
+   "aoe": [
+    24,
+    25
+   ],
+   "answerKeys": [
+    [
+     17,
+     15,
+     39,
+     46
+    ]
+   ],
+   "answerAoePattern": {
+    "17,15,39,46": [
+     39,
+     46
+    ]
+   },
+   "answerAttackLocations": {
+    "17,15,39,46": [
+     17
+    ]
+   },
+   "answerFocus": {
+    "17,15,39,46": [
+     15
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario110",
+   "monster": {
+    "action_move": 2,
+    "action_range": 3,
+    "action_target": 0
+   },
+   "figures": {
+    "15": "C",
+    "18": "A"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     16
+    ]
+   ],
+   "answerAoePattern": {
+    "16": []
+   },
+   "answerAttackLocations": {
+    "16": [
+     16
+    ]
+   },
+   "answerFocus": {
+    "16": [
+     15
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario111",
+   "monster": {
+    "action_move": 2,
+    "action_range": 1
+   },
+   "figures": {
+    "15": "C",
+    "16": "A"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [],
+   "aoe": [
+    24,
+    25
+   ],
+   "answerKeys": [
+    [
+     17,
+     15
+    ],
+    [
+     23,
+     15
+    ],
+    [
+     9,
+     15
+    ]
+   ],
+   "answerAoePattern": {
+    "9,15": [
+     15,
+     16
+    ],
+    "17,15": [
+     15,
+     16
+    ],
+    "23,15": [
+     15,
+     16
+    ]
+   },
+   "answerAttackLocations": {
+    "23,15": [
+     23
+    ],
+    "17,15": [
+     17
+    ],
+    "9,15": [
+     9
+    ]
+   },
+   "answerFocus": {
+    "23,15": [
+     15
+    ],
+    "17,15": [
+     15
+    ],
+    "9,15": [
+     15
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario112",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "15": "C",
+    "18": "A"
+   },
+   "contents": {
+    "16": "T"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     22,
+     15
+    ],
+    [
+     8,
+     15
+    ]
+   ],
+   "answerAoePattern": {
+    "8,15": [],
+    "22,15": []
+   },
+   "answerAttackLocations": {
+    "8,15": [
+     8
+    ],
+    "22,15": [
+     22
+    ]
+   },
+   "answerFocus": {
+    "8,15": [
+     15
+    ],
+    "22,15": [
+     15
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario113",
+   "monster": {
+    "action_move": 3,
+    "jumping": true
+   },
+   "figures": {
+    "15": "C",
+    "18": "A"
+   },
+   "contents": {
+    "16": "T"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     22,
+     15
+    ],
+    [
+     8,
+     15
+    ]
+   ],
+   "answerAoePattern": {
+    "8,15": [],
+    "22,15": []
+   },
+   "answerAttackLocations": {
+    "8,15": [
+     8
+    ],
+    "22,15": [
+     22
+    ]
+   },
+   "answerFocus": {
+    "8,15": [
+     15
+    ],
+    "22,15": [
+     15
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario114",
+   "monster": {
+    "action_move": 3,
+    "flying": true
+   },
+   "figures": {
+    "15": "C",
+    "18": "A"
+   },
+   "contents": {
+    "16": "T"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     16,
+     15
+    ]
+   ],
+   "answerAoePattern": {
+    "16,15": []
+   },
+   "answerAttackLocations": {
+    "16,15": [
+     16
+    ]
+   },
+   "answerFocus": {
+    "16,15": [
+     15
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario115",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "15": "C",
+    "18": "A"
+   },
+   "contents": {
+    "7": "T",
+    "8": "T",
+    "14": "T",
+    "16": "T",
+    "21": "T",
+    "22": "T"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     16,
+     15
+    ]
+   ],
+   "answerAoePattern": {
+    "16,15": []
+   },
+   "answerAttackLocations": {
+    "16,15": [
+     16
+    ]
+   },
+   "answerFocus": {
+    "16,15": [
+     15
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario116",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "31": "C",
+    "32": "A"
+   },
+   "contents": {
+    "24": "X",
+    "38": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     31,
+     1
+    ]
+   ],
+   "aoe": [
+    25
+   ],
+   "answerKeys": [
+    [
+     17
+    ],
+    [
+     45
+    ]
+   ],
+   "answerAoePattern": {
+    "45": [],
+    "17": []
+   },
+   "answerAttackLocations": {
+    "45": [
+     37
+    ],
+    "17": [
+     23
+    ]
+   },
+   "answerFocus": {
+    "45": [
+     31
+    ],
+    "17": [
+     31
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario117",
+   "monster": {
+    "action_move": 2,
+    "action_range": 3
+   },
+   "figures": {
+    "16": "C",
+    "17": "C",
+    "18": "C",
+    "35": "A",
+    "58": "C",
+    "59": "C",
+    "60": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "16": 10,
+    "17": 20,
+    "18": 30,
+    "58": 70,
+    "59": 10,
+    "60": 10
+   },
+   "walls": [],
+   "aoe": [
+    18,
+    24,
+    31
+   ],
+   "answerKeys": [
+    [
+     35,
+     16,
+     17,
+     18
+    ],
+    [
+     35,
+     58,
+     59,
+     60
+    ]
+   ],
+   "answerAoePattern": {
+    "35,16,17,18": [
+     16,
+     17,
+     18
+    ],
+    "35,58,59,60": [
+     58,
+     59,
+     60
+    ]
+   },
+   "answerAttackLocations": {
+    "35,16,17,18": [
+     35
+    ],
+    "35,58,59,60": [
+     35
+    ]
+   },
+   "answerFocus": {
+    "35,16,17,18": [
+     16
+    ],
+    "35,58,59,60": [
+     59,
+     60
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario118",
+   "monster": {
+    "action_move": 2,
+    "action_range": 3
+   },
+   "figures": {
+    "16": "C",
+    "35": "A",
+    "58": "C",
+    "59": "C",
+    "60": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "16": 10,
+    "58": 70,
+    "59": 10,
+    "60": 10
+   },
+   "walls": [],
+   "aoe": [
+    18,
+    24,
+    31
+   ],
+   "answerKeys": [
+    [
+     35,
+     16
+    ],
+    [
+     35,
+     58,
+     59,
+     60
+    ]
+   ],
+   "answerAoePattern": {
+    "35,16": [
+     16,
+     23,
+     31
+    ],
+    "35,58,59,60": [
+     58,
+     59,
+     60
+    ]
+   },
+   "answerAttackLocations": {
+    "35,16": [
+     35
+    ],
+    "35,58,59,60": [
+     35
+    ]
+   },
+   "answerFocus": {
+    "35,16": [
+     16
+    ],
+    "35,58,59,60": [
+     59,
+     60
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario119",
+   "monster": {
+    "action_move": 2,
+    "action_range": 3
+   },
+   "figures": {
+    "16": "C",
+    "17": "C",
+    "18": "C",
+    "35": "A",
+    "58": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "16": 10,
+    "17": 20,
+    "18": 30,
+    "58": 10
+   },
+   "walls": [],
+   "aoe": [
+    18,
+    24,
+    31
+   ],
+   "answerKeys": [
+    [
+     35,
+     16,
+     17,
+     18
+    ],
+    [
+     35,
+     58
+    ]
+   ],
+   "answerAoePattern": {
+    "35,16,17,18": [
+     16,
+     17,
+     18
+    ],
+    "35,58": [
+     58,
+     65,
+     73
+    ]
+   },
+   "answerAttackLocations": {
+    "35,16,17,18": [
+     35
+    ],
+    "35,58": [
+     35
+    ]
+   },
+   "answerFocus": {
+    "35,16,17,18": [
+     16
+    ],
+    "35,58": [
+     58
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario120",
+   "monster": {
+    "action_move": 2,
+    "action_range": 3
+   },
+   "figures": {
+    "16": "C",
+    "17": "C",
+    "18": "C",
+    "35": "A",
+    "58": "C",
+    "59": "C",
+    "60": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "16": 10,
+    "17": 20,
+    "18": 30,
+    "58": 10,
+    "59": 80,
+    "60": 90
+   },
+   "walls": [],
+   "aoe": [
+    18,
+    24,
+    31
+   ],
+   "answerKeys": [
+    [
+     35,
+     16,
+     17,
+     18
+    ],
+    [
+     35,
+     58,
+     59,
+     60
+    ]
+   ],
+   "answerAoePattern": {
+    "35,16,17,18": [
+     16,
+     17,
+     18
+    ],
+    "35,58,59,60": [
+     58,
+     59,
+     60
+    ]
+   },
+   "answerAttackLocations": {
+    "35,16,17,18": [
+     35
+    ],
+    "35,58,59,60": [
+     35
+    ]
+   },
+   "answerFocus": {
+    "35,16,17,18": [
+     16
+    ],
+    "35,58,59,60": [
+     58
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario121",
+   "monster": {
+    "action_move": 2,
+    "action_range": 3
+   },
+   "figures": {
+    "35": "A",
+    "58": "C",
+    "59": "C",
+    "60": "C",
+    "64": "C",
+    "71": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "58": 10,
+    "59": 20,
+    "60": 30,
+    "64": 40,
+    "71": 50
+   },
+   "walls": [],
+   "aoe": [
+    18,
+    24,
+    31
+   ],
+   "answerKeys": [
+    [
+     35,
+     58,
+     59,
+     60
+    ]
+   ],
+   "answerAoePattern": {
+    "35,58,59,60": [
+     58,
+     59,
+     60
+    ]
+   },
+   "answerAttackLocations": {
+    "35,58,59,60": [
+     35
+    ]
+   },
+   "answerFocus": {
+    "35,58,59,60": [
+     58
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario122",
+   "monster": {
+    "action_move": 2,
+    "action_range": 3,
+    "action_target": 0
+   },
+   "figures": {
+    "36": "A",
+    "59": "C"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [],
+   "aoe": [
+    18,
+    25,
+    32
+   ],
+   "answerKeys": [
+    [
+     51
+    ]
+   ],
+   "answerAoePattern": {
+    "51": []
+   },
+   "answerAttackLocations": {
+    "51": [
+     51
+    ]
+   },
+   "answerFocus": {
+    "51": [
+     59
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario123",
+   "monster": {
+    "action_move": 2,
+    "action_range": 4
+   },
+   "figures": {
+    "36": "C",
+    "59": "A"
+   },
+   "contents": {
+    "52": "X",
+    "58": "X",
+    "66": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     59,
+     36
+    ]
+   ],
+   "answerAoePattern": {
+    "59,36": []
+   },
+   "answerAttackLocations": {
+    "59,36": [
+     59
+    ]
+   },
+   "answerFocus": {
+    "59,36": [
+     36
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario124",
+   "monster": {
+    "action_move": 2,
+    "action_target": 2
+   },
+   "figures": {
+    "26": "C",
+    "36": "A",
+    "39": "C"
+   },
+   "contents": {
+    "16": "O",
+    "17": "O",
+    "18": "O",
+    "19": "O",
+    "20": "O",
+    "22": "O",
+    "27": "O",
+    "29": "O",
+    "31": "O",
+    "32": "O",
+    "34": "O",
+    "35": "O",
+    "40": "O",
+    "43": "O",
+    "44": "O",
+    "45": "O",
+    "46": "O",
+    "47": "O"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     38,
+     39
+    ]
+   ],
+   "answerAoePattern": {
+    "38,39": []
+   },
+   "answerAttackLocations": {
+    "38,39": [
+     38
+    ]
+   },
+   "answerFocus": {
+    "38,39": [
+     39
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario125",
+   "monster": {
+    "action_move": 1,
+    "action_target": 2
+   },
+   "figures": {
+    "26": "C",
+    "36": "A",
+    "39": "C"
+   },
+   "contents": {
+    "16": "O",
+    "17": "O",
+    "18": "O",
+    "19": "O",
+    "20": "O",
+    "22": "O",
+    "27": "O",
+    "29": "O",
+    "31": "O",
+    "32": "O",
+    "34": "O",
+    "35": "O",
+    "40": "O",
+    "43": "O",
+    "44": "O",
+    "45": "O",
+    "46": "O",
+    "47": "O"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     30
+    ]
+   ],
+   "answerAoePattern": {
+    "30": []
+   },
+   "answerAttackLocations": {
+    "30": [
+     33
+    ]
+   },
+   "answerFocus": {
+    "30": [
+     39
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario126",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "33": "C",
+    "36": "A",
+    "39": "C",
+    "47": "C"
+   },
+   "contents": {
+    "45": "O"
+   },
+   "initiatives": {
+    "33": 30,
+    "39": 10,
+    "47": 20
+   },
+   "walls": [],
+   "aoe": [
+    25,
+    26
+   ],
+   "answerKeys": [
+    [
+     32,
+     39,
+     47
+    ]
+   ],
+   "answerAoePattern": {
+    "32,39,47": [
+     39,
+     47
+    ]
+   },
+   "answerAttackLocations": {
+    "32,39,47": [
+     32
+    ]
+   },
+   "answerFocus": {
+    "32,39,47": [
+     39
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario127",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "36": "A",
+    "39": "C"
+   },
+   "contents": {
+    "38": "D"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     31
+    ],
+    [
+     37
+    ],
+    [
+     45
+    ]
+   ],
+   "answerAoePattern": {
+    "45": [],
+    "31": [],
+    "37": []
+   },
+   "answerAttackLocations": {
+    "45": [
+     46
+    ],
+    "31": [
+     32
+    ],
+    "37": [
+     38
+    ]
+   },
+   "answerFocus": {
+    "45": [
+     39
+    ],
+    "31": [
+     39
+    ],
+    "37": [
+     39
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario128",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "31": "M",
+    "37": "A",
+    "39": "C"
+   },
+   "contents": {
+    "38": "O"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37
+    ],
+    [
+     45
+    ]
+   ],
+   "answerAoePattern": {
+    "37": [],
+    "45": []
+   },
+   "answerAttackLocations": {
+    "45": [
+     46
+    ],
+    "37": [
+     32
+    ]
+   },
+   "answerFocus": {
+    "45": [
+     39
+    ],
+    "37": [
+     39
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario129",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "31": "M",
+    "37": "A",
+    "40": "C"
+   },
+   "contents": {
+    "38": "O"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37
+    ],
+    [
+     45
+    ]
+   ],
+   "answerAoePattern": {
+    "37": [],
+    "45": []
+   },
+   "answerAttackLocations": {
+    "45": [
+     39,
+     47
+    ],
+    "37": [
+     33
+    ]
+   },
+   "answerFocus": {
+    "45": [
+     40
+    ],
+    "37": [
+     40
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario130",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "31": "M",
+    "37": "A",
+    "40": "C"
+   },
+   "contents": {
+    "33": "O",
+    "38": "O",
+    "47": "O"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     45
+    ]
+   ],
+   "answerAoePattern": {
+    "45": []
+   },
+   "answerAttackLocations": {
+    "45": [
+     39
+    ]
+   },
+   "answerFocus": {
+    "45": [
+     40
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario132",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "24": "C",
+    "29": "A"
+   },
+   "contents": {
+    "15": "O",
+    "16": "O",
+    "17": "O",
+    "18": "O",
+    "21": "O",
+    "22": "T",
+    "25": "O",
+    "28": "O",
+    "30": "O",
+    "31": "O",
+    "33": "O",
+    "35": "O",
+    "39": "O",
+    "43": "O",
+    "44": "O",
+    "45": "O",
+    "46": "O"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37
+    ]
+   ],
+   "answerAoePattern": {
+    "37": []
+   },
+   "answerAttackLocations": {
+    "37": [
+     32
+    ]
+   },
+   "answerFocus": {
+    "37": [
+     24
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario133",
+   "monster": {
+    "action_move": 1,
+    "action_range": 2,
+    "action_target": 2
+   },
+   "figures": {
+    "30": "M",
+    "36": "M",
+    "37": "A",
+    "38": "C",
+    "44": "C",
+    "45": "C"
+   },
+   "contents": {
+    "17": "X",
+    "31": "X",
+    "59": "X",
+    "73": "X"
+   },
+   "initiatives": {
+    "38": 10,
+    "44": 30,
+    "45": 20
+   },
+   "walls": [
+    [
+     23,
+     1
+    ],
+    [
+     37,
+     1
+    ],
+    [
+     51,
+     1
+    ],
+    [
+     65,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     37,
+     38,
+     45
+    ]
+   ],
+   "answerAoePattern": {
+    "37,38,45": []
+   },
+   "answerAttackLocations": {
+    "37,38,45": [
+     37
+    ]
+   },
+   "answerFocus": {
+    "37,38,45": [
+     38
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario134",
+   "monster": {
+    "action_move": 0,
+    "action_range": 2
+   },
+   "figures": {
+    "36": "A",
+    "47": "C"
+   },
+   "contents": {
+    "17": "X",
+    "31": "X",
+    "59": "X",
+    "73": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     23,
+     1
+    ],
+    [
+     37,
+     1
+    ],
+    [
+     51,
+     1
+    ],
+    [
+     65,
+     1
+    ]
+   ],
+   "aoe": [
+    24,
+    25,
+    31
+   ],
+   "answerKeys": [
+    [
+     36
+    ]
+   ],
+   "answerAoePattern": {
+    "36": []
+   },
+   "answerAttackLocations": {
+    "36": [
+     37,
+     44
+    ]
+   },
+   "answerFocus": {
+    "36": [
+     47
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario135",
+   "monster": {
+    "action_move": 0,
+    "action_range": 2
+   },
+   "figures": {
+    "36": "A",
+    "47": "C"
+   },
+   "contents": {
+    "17": "X",
+    "31": "X",
+    "38": "X",
+    "59": "X",
+    "73": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     23,
+     1
+    ],
+    [
+     51,
+     1
+    ],
+    [
+     65,
+     1
+    ]
+   ],
+   "aoe": [
+    24,
+    25,
+    31
+   ],
+   "answerKeys": [
+    [
+     36
+    ]
+   ],
+   "answerAoePattern": {
+    "36": []
+   },
+   "answerAttackLocations": {
+    "36": [
+     37,
+     44
+    ]
+   },
+   "answerFocus": {
+    "36": [
+     47
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario136",
+   "monster": {
+    "action_move": 0,
+    "action_range": 2
+   },
+   "figures": {
+    "36": "A",
+    "47": "C"
+   },
+   "contents": {
+    "17": "X",
+    "31": "X",
+    "37": "X",
+    "38": "X",
+    "59": "X",
+    "73": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     23,
+     1
+    ],
+    [
+     51,
+     1
+    ],
+    [
+     65,
+     1
+    ]
+   ],
+   "aoe": [
+    24,
+    25,
+    31
+   ],
+   "answerKeys": [
+    [
+     36
+    ]
+   ],
+   "answerAoePattern": {
+    "36": []
+   },
+   "answerAttackLocations": {
+    "36": [
+     44
+    ]
+   },
+   "answerFocus": {
+    "36": [
+     47
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario137",
+   "monster": {
+    "action_move": 5,
+    "action_range": 2,
+    "action_target": 3
+   },
+   "figures": {
+    "24": "C",
+    "34": "C",
+    "49": "A",
+    "53": "C",
+    "74": "C",
+    "76": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "24": 40,
+    "34": 50,
+    "53": 10,
+    "74": 20,
+    "76": 30
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     67,
+     53,
+     74,
+     76
+    ]
+   ],
+   "answerAoePattern": {
+    "67,53,74,76": []
+   },
+   "answerAttackLocations": {
+    "67,53,74,76": [
+     67
+    ]
+   },
+   "answerFocus": {
+    "67,53,74,76": [
+     53
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario138",
+   "monster": {
+    "action_move": 6,
+    "action_range": 2,
+    "action_target": 3
+   },
+   "figures": {
+    "26": "C",
+    "38": "C",
+    "49": "A",
+    "53": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "26": 20,
+    "38": 30,
+    "53": 10
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     40,
+     26,
+     38,
+     53
+    ]
+   ],
+   "answerAoePattern": {
+    "40,26,38,53": []
+   },
+   "answerAttackLocations": {
+    "40,26,38,53": [
+     40
+    ]
+   },
+   "answerFocus": {
+    "40,26,38,53": [
+     53
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario139",
+   "monster": {
+    "action_move": 6,
+    "action_range": 2,
+    "action_target": 3,
+    "muddled": true
+   },
+   "figures": {
+    "26": "C",
+    "38": "C",
+    "49": "A",
+    "53": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "26": 20,
+    "38": 30,
+    "53": 10
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     39,
+     26,
+     38,
+     53
+    ]
+   ],
+   "answerAoePattern": {
+    "39,26,38,53": []
+   },
+   "answerAttackLocations": {
+    "39,26,38,53": [
+     39
+    ]
+   },
+   "answerFocus": {
+    "39,26,38,53": [
+     53
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario140",
+   "monster": {
+    "action_move": 5,
+    "action_range": 2,
+    "action_target": 3
+   },
+   "figures": {
+    "26": "C",
+    "38": "C",
+    "49": "A",
+    "53": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "26": 20,
+    "38": 30,
+    "53": 10
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     39,
+     26,
+     38,
+     53
+    ]
+   ],
+   "answerAoePattern": {
+    "39,26,38,53": []
+   },
+   "answerAttackLocations": {
+    "39,26,38,53": [
+     39
+    ]
+   },
+   "answerFocus": {
+    "39,26,38,53": [
+     53
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario141",
+   "monster": {
+    "action_move": 6,
+    "action_range": 2,
+    "action_target": 3
+   },
+   "figures": {
+    "26": "C",
+    "32": "C",
+    "49": "A",
+    "53": "C",
+    "81": "C",
+    "82": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "26": 20,
+    "32": 30,
+    "53": 10,
+    "81": 30,
+    "82": 20
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     67,
+     53,
+     81,
+     82
+    ]
+   ],
+   "answerAoePattern": {
+    "67,53,81,82": []
+   },
+   "answerAttackLocations": {
+    "67,53,81,82": [
+     67
+    ]
+   },
+   "answerFocus": {
+    "67,53,81,82": [
+     53
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario142",
+   "monster": {
+    "action_move": 0,
+    "action_range": 3
+   },
+   "figures": {
+    "32": "C",
+    "52": "A"
+   },
+   "contents": {
+    "23": "X",
+    "24": "X",
+    "25": "X",
+    "33": "X",
+    "39": "X",
+    "47": "X",
+    "51": "X",
+    "53": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     52,
+     32
+    ]
+   ],
+   "answerAoePattern": {
+    "52,32": []
+   },
+   "answerAttackLocations": {
+    "52,32": [
+     52
+    ]
+   },
+   "answerFocus": {
+    "52,32": [
+     32
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario143",
+   "monster": {
+    "action_move": 2,
+    "action_range": 2
+   },
+   "figures": {
+    "31": "A",
+    "32": "C"
+   },
+   "contents": {
+    "23": "X",
+    "24": "X",
+    "25": "X",
+    "51": "X",
+    "52": "X",
+    "53": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     31,
+     1
+    ],
+    [
+     45,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     31,
+     32
+    ]
+   ],
+   "answerAoePattern": {
+    "31,32": []
+   },
+   "answerAttackLocations": {
+    "31,32": [
+     31
+    ]
+   },
+   "answerFocus": {
+    "31,32": [
+     32
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario144",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "9": "A",
+    "37": "C"
+   },
+   "contents": {
+    "2": "X",
+    "3": "X",
+    "8": "X",
+    "10": "X",
+    "15": "X",
+    "16": "T",
+    "17": "T",
+    "18": "X",
+    "21": "T",
+    "22": "T",
+    "23": "T",
+    "24": "T",
+    "25": "T",
+    "28": "X",
+    "29": "T",
+    "30": "T",
+    "31": "T",
+    "32": "T",
+    "33": "X",
+    "35": "X",
+    "36": "X",
+    "38": "X",
+    "39": "X",
+    "44": "X",
+    "45": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     25,
+     1
+    ],
+    [
+     25,
+     2
+    ],
+    [
+     21,
+     3
+    ],
+    [
+     21,
+     4
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     22
+    ],
+    [
+     23
+    ],
+    [
+     24
+    ]
+   ],
+   "answerAoePattern": {
+    "22": [],
+    "23": [],
+    "24": []
+   },
+   "answerAttackLocations": {
+    "23": [
+     30,
+     31
+    ],
+    "24": [
+     31
+    ],
+    "22": [
+     30
+    ]
+   },
+   "answerFocus": {
+    "23": [
+     37
+    ],
+    "24": [
+     37
+    ],
+    "22": [
+     37
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario145",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "29": "A",
+    "34": "C"
+   },
+   "contents": {
+    "15": "X",
+    "16": "X",
+    "17": "X",
+    "18": "X",
+    "19": "X",
+    "20": "X",
+    "21": "X",
+    "23": "T",
+    "25": "T",
+    "27": "X",
+    "28": "X",
+    "31": "X",
+    "32": "X",
+    "35": "X",
+    "39": "T",
+    "41": "X",
+    "43": "X",
+    "44": "X",
+    "45": "X",
+    "46": "X",
+    "47": "X",
+    "48": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     38
+    ]
+   ],
+   "answerAoePattern": {
+    "38": []
+   },
+   "answerAttackLocations": {
+    "38": [
+     33,
+     40
+    ]
+   },
+   "answerFocus": {
+    "38": [
+     34
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario146",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "30": "A",
+    "32": "C"
+   },
+   "contents": {
+    "8": "X",
+    "9": "X",
+    "10": "X",
+    "11": "X",
+    "15": "X",
+    "18": "T",
+    "19": "X",
+    "21": "X",
+    "23": "X",
+    "24": "X",
+    "25": "T",
+    "28": "X",
+    "31": "X",
+    "35": "X",
+    "36": "T",
+    "37": "X",
+    "38": "X",
+    "39": "X",
+    "43": "X",
+    "44": "T",
+    "50": "X",
+    "51": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     17
+    ]
+   ],
+   "answerAoePattern": {
+    "17": []
+   },
+   "answerAttackLocations": {
+    "17": [
+     25
+    ]
+   },
+   "answerFocus": {
+    "17": [
+     32
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario147",
+   "monster": {
+    "action_move": 0,
+    "action_range": 4
+   },
+   "figures": {
+    "12": "A",
+    "18": "C"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [
+    [
+     12,
+     4
+    ],
+    [
+     12,
+     5
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     12
+    ]
+   ],
+   "answerAoePattern": {
+    "12": []
+   },
+   "answerAttackLocations": {
+    "12": [
+     13,
+     20,
+     5,
+     6
+    ]
+   },
+   "answerFocus": {
+    "12": [
+     18
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario148",
+   "monster": {
+    "action_move": 0,
+    "action_range": 6
+   },
+   "figures": {
+    "33": "A",
+    "75": "C"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [
+    [
+     47,
+     2
+    ],
+    [
+     47,
+     5
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     33,
+     75
+    ]
+   ],
+   "answerAoePattern": {
+    "33,75": []
+   },
+   "answerAttackLocations": {
+    "33,75": [
+     33
+    ]
+   },
+   "answerFocus": {
+    "33,75": [
+     75
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario149",
+   "monster": {
+    "action_move": 0,
+    "action_range": 6
+   },
+   "figures": {
+    "11": "C",
+    "53": "A"
+   },
+   "contents": {},
+   "initiatives": {},
+   "walls": [
+    [
+     33,
+     4
+    ],
+    [
+     33,
+     5
+    ],
+    [
+     32,
+     2
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     53
+    ]
+   ],
+   "answerAoePattern": {
+    "53": []
+   },
+   "answerAttackLocations": {
+    "53": [
+     46,
+     47,
+     52,
+     54
+    ]
+   },
+   "answerFocus": {
+    "53": [
+     11
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario150",
+   "monster": {
+    "action_move": 0,
+    "action_range": 9
+   },
+   "figures": {
+    "31": "C",
+    "89": "A"
+   },
+   "contents": {
+    "32": "X",
+    "52": "X",
+    "61": "X",
+    "66": "X",
+    "88": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     89,
+     31
+    ]
+   ],
+   "answerAoePattern": {
+    "89,31": []
+   },
+   "answerAttackLocations": {
+    "89,31": [
+     89
+    ]
+   },
+   "answerFocus": {
+    "89,31": [
+     31
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario151",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "12": "A",
+    "38": "C"
+   },
+   "contents": {
+    "19": "I",
+    "25": "I"
+   },
+   "initiatives": {
+    "38": 1
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     32,
+     38
+    ]
+   ],
+   "answerAoePattern": {
+    "32,38": []
+   },
+   "answerAttackLocations": {
+    "32,38": [
+     32
+    ]
+   },
+   "answerFocus": {
+    "32,38": [
+     38
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario152",
+   "monster": {
+    "action_move": 1,
+    "flying": true
+   },
+   "figures": {
+    "12": "A",
+    "38": "C"
+   },
+   "contents": {
+    "19": "I",
+    "25": "I"
+   },
+   "initiatives": {
+    "38": 1
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     19
+    ]
+   ],
+   "answerAoePattern": {
+    "19": []
+   },
+   "answerAttackLocations": {
+    "19": [
+     32
+    ]
+   },
+   "answerFocus": {
+    "19": [
+     38
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario153",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "12": "A",
+    "38": "C"
+   },
+   "contents": {
+    "19": "I",
+    "25": "I",
+    "32": "I"
+   },
+   "initiatives": {
+    "38": 1
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     32,
+     38
+    ]
+   ],
+   "answerAoePattern": {
+    "32,38": []
+   },
+   "answerAttackLocations": {
+    "32,38": [
+     32
+    ]
+   },
+   "answerFocus": {
+    "32,38": [
+     38
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario154",
+   "monster": {
+    "action_move": 2,
+    "action_range": 2
+   },
+   "figures": {
+    "12": "A",
+    "38": "C"
+   },
+   "contents": {
+    "19": "I",
+    "25": "I",
+    "32": "I",
+    "33": "I",
+    "39": "I"
+   },
+   "initiatives": {
+    "38": 1
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     24,
+     38
+    ],
+    [
+     47,
+     38
+    ]
+   ],
+   "answerAoePattern": {
+    "24,38": [],
+    "47,38": []
+   },
+   "answerAttackLocations": {
+    "24,38": [
+     24
+    ],
+    "47,38": [
+     47
+    ]
+   },
+   "answerFocus": {
+    "24,38": [
+     38
+    ],
+    "47,38": [
+     38
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario155",
+   "monster": {
+    "action_move": 3
+   },
+   "figures": {
+    "21": "C",
+    "27": "A"
+   },
+   "contents": {
+    "18": "I",
+    "19": "I",
+    "37": "I",
+    "38": "I",
+    "39": "I"
+   },
+   "initiatives": {
+    "21": 1
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     16
+    ],
+    [
+     23
+    ],
+    [
+     36
+    ]
+   ],
+   "answerAoePattern": {
+    "23": [],
+    "16": [],
+    "36": []
+   },
+   "answerAttackLocations": {
+    "23": [
+     22
+    ],
+    "16": [
+     15,
+     22
+    ],
+    "36": [
+     29
+    ]
+   },
+   "answerFocus": {
+    "23": [
+     21
+    ],
+    "16": [
+     21
+    ],
+    "36": [
+     21
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario156",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "21": "C",
+    "27": "A"
+   },
+   "contents": {
+    "37": "I",
+    "38": "I",
+    "39": "I"
+   },
+   "initiatives": {
+    "21": 1
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     40
+    ]
+   ],
+   "answerAoePattern": {
+    "40": []
+   },
+   "answerAttackLocations": {
+    "40": [
+     29
+    ]
+   },
+   "answerFocus": {
+    "40": [
+     21
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario157",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "12": "A",
+    "45": "C"
+   },
+   "contents": {
+    "26": "I",
+    "33": "I",
+    "39": "I"
+   },
+   "initiatives": {
+    "45": 1
+   },
+   "walls": [
+    [
+     46,
+     2
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     39
+    ]
+   ],
+   "answerAoePattern": {
+    "39": []
+   },
+   "answerAttackLocations": {
+    "39": [
+     38
+    ]
+   },
+   "answerFocus": {
+    "39": [
+     45
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario158",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "12": "A",
+    "51": "C"
+   },
+   "contents": {
+    "24": "I",
+    "31": "I",
+    "37": "I"
+   },
+   "initiatives": {
+    "45": 1
+   },
+   "walls": [
+    [
+     30,
+     1
+    ]
+   ],
+   "aoe": [],
+   "answerKeys": [
+    [
+     18
+    ]
+   ],
+   "answerAoePattern": {
+    "18": []
+   },
+   "answerAttackLocations": {
+    "18": [
+     44
+    ]
+   },
+   "answerFocus": {
+    "18": [
+     51
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario159",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "12": "A",
+    "38": "C"
+   },
+   "contents": {
+    "19": "I",
+    "25": "D"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     32,
+     38
+    ]
+   ],
+   "answerAoePattern": {
+    "32,38": []
+   },
+   "answerAttackLocations": {
+    "32,38": [
+     32
+    ]
+   },
+   "answerFocus": {
+    "32,38": [
+     38
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario160",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "6": "A",
+    "38": "C"
+   },
+   "contents": {
+    "33": "I",
+    "39": "D"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     19
+    ],
+    [
+     20
+    ]
+   ],
+   "answerAoePattern": {
+    "19": [],
+    "20": []
+   },
+   "answerAttackLocations": {
+    "19": [
+     32,
+     39
+    ],
+    "20": [
+     39
+    ]
+   },
+   "answerFocus": {
+    "19": [
+     38
+    ],
+    "20": [
+     38
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario161",
+   "monster": {
+    "action_move": 2,
+    "teleport": true
+   },
+   "figures": {
+    "17": "A",
+    "31": "C"
+   },
+   "contents": {
+    "22": "X",
+    "23": "X",
+    "24": "X",
+    "25": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     30,
+     31
+    ],
+    [
+     32,
+     31
+    ]
+   ],
+   "answerAoePattern": {
+    "32,31": [],
+    "30,31": []
+   },
+   "answerAttackLocations": {
+    "32,31": [
+     32
+    ],
+    "30,31": [
+     30
+    ]
+   },
+   "answerFocus": {
+    "32,31": [
+     31
+    ],
+    "30,31": [
+     31
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario162",
+   "monster": {
+    "action_move": 2,
+    "teleport": true,
+    "flying": true
+   },
+   "figures": {
+    "17": "A",
+    "31": "C"
+   },
+   "contents": {
+    "22": "X",
+    "23": "X",
+    "24": "X",
+    "25": "X",
+    "30": "T",
+    "32": "O"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     30,
+     31
+    ],
+    [
+     32,
+     31
+    ]
+   ],
+   "answerAoePattern": {
+    "32,31": [],
+    "30,31": []
+   },
+   "answerAttackLocations": {
+    "32,31": [
+     32
+    ],
+    "30,31": [
+     30
+    ]
+   },
+   "answerFocus": {
+    "32,31": [
+     31
+    ],
+    "30,31": [
+     31
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario163",
+   "monster": {
+    "action_move": 2,
+    "jumping": true
+   },
+   "figures": {
+    "22": "A",
+    "26": "C"
+   },
+   "contents": {
+    "24": "D"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     24
+    ]
+   ],
+   "answerAoePattern": {
+    "24": []
+   },
+   "answerAttackLocations": {
+    "24": [
+     25
+    ]
+   },
+   "answerFocus": {
+    "24": [
+     26
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario164",
+   "monster": {
+    "action_move": 2,
+    "jumping": true
+   },
+   "figures": {
+    "22": "A",
+    "25": "C"
+   },
+   "contents": {
+    "24": "D"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     24,
+     25
+    ]
+   ],
+   "answerAoePattern": {
+    "24,25": []
+   },
+   "answerAttackLocations": {
+    "24,25": [
+     24
+    ]
+   },
+   "answerFocus": {
+    "24,25": [
+     25
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario165",
+   "monster": {
+    "action_move": 2,
+    "jumping": true
+   },
+   "figures": {
+    "29": "A",
+    "33": "C"
+   },
+   "contents": {
+    "17": "X",
+    "18": "X",
+    "19": "X",
+    "24": "X",
+    "31": "T",
+    "38": "X",
+    "45": "X",
+    "46": "X",
+    "47": "X"
+   },
+   "initiatives": {},
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     30
+    ]
+   ],
+   "answerAoePattern": {
+    "30": []
+   },
+   "answerAttackLocations": {
+    "30": [
+     32
+    ]
+   },
+   "answerFocus": {
+    "30": [
+     33
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario166",
+   "monster": {
+    "action_move": 2,
+    "action_range": 3,
+    "action_target": 3,
+    "jumping": true
+   },
+   "figures": {
+    "24": "A",
+    "30": "C",
+    "32": "C",
+    "44": "C",
+    "46": "C"
+   },
+   "contents": {},
+   "initiatives": {
+    "30": 1,
+    "32": 2,
+    "44": 4,
+    "46": 3
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     24,
+     30,
+     32,
+     46
+    ]
+   ],
+   "answerAoePattern": {
+    "24,30,32,46": []
+   },
+   "answerAttackLocations": {
+    "24,30,32,46": [
+     24
+    ]
+   },
+   "answerFocus": {
+    "24,30,32,46": [
+     30
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario167",
+   "monster": {
+    "action_move": 4,
+    "action_target": 2
+   },
+   "figures": {
+    "11": "C",
+    "22": "A",
+    "26": "C",
+    "39": "C"
+   },
+   "contents": {
+    "32": "O",
+    "38": "O"
+   },
+   "initiatives": {
+    "11": 3,
+    "26": 1,
+    "39": 2
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     33,
+     26,
+     39
+    ]
+   ],
+   "answerAoePattern": {
+    "33,26,39": []
+   },
+   "answerAttackLocations": {
+    "33,26,39": [
+     33
+    ]
+   },
+   "answerFocus": {
+    "33,26,39": [
+     26
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario168",
+   "monster": {
+    "action_move": 4
+   },
+   "figures": {
+    "15": "C",
+    "17": "A",
+    "48": "C"
+   },
+   "contents": {
+    "8": "X",
+    "16": "X",
+    "23": "X",
+    "31": "X",
+    "38": "X",
+    "46": "X"
+   },
+   "initiatives": {
+    "15": 1,
+    "48": 1
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     40,
+     48
+    ],
+    [
+     47,
+     48
+    ],
+    [
+     7,
+     15
+    ]
+   ],
+   "answerAoePattern": {
+    "40,48": [],
+    "47,48": [],
+    "7,15": []
+   },
+   "answerAttackLocations": {
+    "40,48": [
+     40
+    ],
+    "47,48": [
+     47
+    ],
+    "7,15": [
+     7
+    ]
+   },
+   "answerFocus": {
+    "40,48": [
+     48
+    ],
+    "47,48": [
+     48
+    ],
+    "7,15": [
+     15
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario169",
+   "monster": {
+    "action_move": 4,
+    "teleport": true
+   },
+   "figures": {
+    "24": "A",
+    "30": "C",
+    "47": "C"
+   },
+   "contents": {
+    "8": "X",
+    "16": "X",
+    "23": "X",
+    "31": "X",
+    "38": "X",
+    "46": "X"
+   },
+   "initiatives": {
+    "30": 1,
+    "47": 2
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     22,
+     30
+    ],
+    [
+     37,
+     30
+    ]
+   ],
+   "answerAoePattern": {
+    "37,30": [],
+    "22,30": []
+   },
+   "answerAttackLocations": {
+    "37,30": [
+     37
+    ],
+    "22,30": [
+     22
+    ]
+   },
+   "answerFocus": {
+    "37,30": [
+     30
+    ],
+    "22,30": [
+     30
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario170",
+   "monster": {
+    "action_move": 4,
+    "teleport": true
+   },
+   "figures": {
+    "24": "A",
+    "30": "C",
+    "47": "C"
+   },
+   "contents": {
+    "8": "X",
+    "16": "X",
+    "23": "X",
+    "31": "O",
+    "38": "X",
+    "46": "X"
+   },
+   "initiatives": {
+    "30": 1,
+    "47": 2
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     22,
+     30
+    ],
+    [
+     37,
+     30
+    ]
+   ],
+   "answerAoePattern": {
+    "37,30": [],
+    "22,30": []
+   },
+   "answerAttackLocations": {
+    "37,30": [
+     37
+    ],
+    "22,30": [
+     22
+    ]
+   },
+   "answerFocus": {
+    "37,30": [
+     30
+    ],
+    "22,30": [
+     30
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario171",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "9": "A",
+    "32": "M",
+    "54": "C"
+   },
+   "contents": {
+    "17": "I",
+    "24": "I",
+    "32": "I",
+    "39": "I"
+   },
+   "initiatives": {
+    "54": 1
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     24
+    ]
+   ],
+   "answerAoePattern": {
+    "24": []
+   },
+   "answerAttackLocations": {
+    "24": [
+     47
+    ]
+   },
+   "answerFocus": {
+    "24": [
+     54
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario172",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "9": "A",
+    "32": "M",
+    "54": "C"
+   },
+   "contents": {
+    "17": "I",
+    "24": "I",
+    "32": "I",
+    "39": "I"
+   },
+   "initiatives": {
+    "54": 1
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     24
+    ]
+   ],
+   "answerAoePattern": {
+    "24": []
+   },
+   "answerAttackLocations": {
+    "24": [
+     47
+    ]
+   },
+   "answerFocus": {
+    "24": [
+     54
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario173",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "9": "A",
+    "39": "M",
+    "54": "C"
+   },
+   "contents": {
+    "17": "I",
+    "24": "I",
+    "32": "I",
+    "39": "I"
+   },
+   "initiatives": {
+    "54": 1
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     32
+    ]
+   ],
+   "answerAoePattern": {
+    "32": []
+   },
+   "answerAttackLocations": {
+    "32": [
+     47
+    ]
+   },
+   "answerFocus": {
+    "32": [
+     54
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario174",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "9": "A",
+    "47": "M",
+    "54": "C"
+   },
+   "contents": {
+    "17": "I",
+    "24": "I",
+    "32": "I",
+    "39": "I"
+   },
+   "initiatives": {
+    "54": 1
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     39
+    ]
+   ],
+   "answerAoePattern": {
+    "39": []
+   },
+   "answerAttackLocations": {
+    "39": [
+     48,
+     53
+    ]
+   },
+   "answerFocus": {
+    "39": [
+     54
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario175",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "9": "A",
+    "32": "M",
+    "39": "M",
+    "54": "C"
+   },
+   "contents": {
+    "17": "I",
+    "24": "I",
+    "32": "I",
+    "39": "I"
+   },
+   "initiatives": {
+    "54": 1
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     24
+    ]
+   ],
+   "answerAoePattern": {
+    "24": []
+   },
+   "answerAttackLocations": {
+    "24": [
+     47
+    ]
+   },
+   "answerFocus": {
+    "24": [
+     54
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario176",
+   "monster": {
+    "action_move": 1
+   },
+   "figures": {
+    "9": "A",
+    "39": "M",
+    "54": "C"
+   },
+   "contents": {
+    "17": "I",
+    "24": "I",
+    "32": "I"
+   },
+   "initiatives": {
+    "54": 1
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     32
+    ]
+   ],
+   "answerAoePattern": {
+    "32": []
+   },
+   "answerAttackLocations": {
+    "32": [
+     47
+    ]
+   },
+   "answerFocus": {
+    "32": [
+     54
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario177",
+   "monster": {
+    "action_move": 2
+   },
+   "figures": {
+    "9": "A",
+    "24": "M",
+    "39": "M",
+    "54": "C"
+   },
+   "contents": {
+    "17": "I",
+    "24": "I",
+    "32": "I",
+    "39": "I"
+   },
+   "initiatives": {
+    "54": 1
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     32
+    ]
+   ],
+   "answerAoePattern": {
+    "32": []
+   },
+   "answerAttackLocations": {
+    "32": [
+     47
+    ]
+   },
+   "answerFocus": {
+    "32": [
+     54
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario178",
+   "monster": {
+    "action_move": 3,
+    "action_target": 2
+   },
+   "figures": {
+    "9": "A",
+    "39": "C",
+    "54": "C"
+   },
+   "contents": {
+    "17": "I",
+    "24": "I",
+    "32": "I",
+    "39": "I"
+   },
+   "initiatives": {
+    "39": 1,
+    "54": 1
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     32,
+     39
+    ]
+   ],
+   "answerAoePattern": {
+    "32,39": []
+   },
+   "answerAttackLocations": {
+    "32,39": [
+     32
+    ]
+   },
+   "answerFocus": {
+    "32,39": [
+     39
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario179",
+   "monster": {
+    "action_move": 4,
+    "action_target": 2
+   },
+   "figures": {
+    "9": "A",
+    "39": "C",
+    "54": "C"
+   },
+   "contents": {
+    "17": "I",
+    "24": "I",
+    "32": "I",
+    "39": "I"
+   },
+   "initiatives": {
+    "39": 1,
+    "54": 1
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     47,
+     39,
+     54
+    ]
+   ],
+   "answerAoePattern": {
+    "47,39,54": []
+   },
+   "answerAttackLocations": {
+    "47,39,54": [
+     47
+    ]
+   },
+   "answerFocus": {
+    "47,39,54": [
+     39
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario180",
+   "monster": {
+    "action_move": 1,
+    "action_target": 2
+   },
+   "figures": {
+    "12": "A",
+    "23": "C",
+    "30": "C"
+   },
+   "contents": {
+    "18": "X",
+    "24": "X"
+   },
+   "initiatives": {
+    "23": 1,
+    "30": 2
+   },
+   "walls": [],
+   "aoe": [
+    17,
+    23
+   ],
+   "answerKeys": [
+    [
+     19
+    ]
+   ],
+   "answerAoePattern": {
+    "19": []
+   },
+   "answerAttackLocations": {
+    "19": [
+     31
+    ]
+   },
+   "answerFocus": {
+    "19": [
+     23
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario181",
+   "monster": {
+    "action_move": 1,
+    "action_target": 1
+   },
+   "figures": {
+    "12": "A",
+    "23": "C",
+    "30": "C"
+   },
+   "contents": {
+    "18": "X",
+    "24": "X"
+   },
+   "initiatives": {
+    "23": 1,
+    "30": 2
+   },
+   "walls": [],
+   "aoe": [
+    17,
+    23
+   ],
+   "answerKeys": [
+    [
+     19
+    ]
+   ],
+   "answerAoePattern": {
+    "19": []
+   },
+   "answerAttackLocations": {
+    "19": [
+     31
+    ]
+   },
+   "answerFocus": {
+    "19": [
+     23
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario182",
+   "monster": {
+    "action_move": 1,
+    "action_target": 2,
+    "action_range": 2
+   },
+   "figures": {
+    "11": "C",
+    "22": "A",
+    "39": "C"
+   },
+   "contents": {
+    "18": "X",
+    "24": "X"
+   },
+   "initiatives": {
+    "11": 1,
+    "39": 2
+   },
+   "walls": [],
+   "aoe": [],
+   "answerKeys": [
+    [
+     23
+    ],
+    [
+     30
+    ]
+   ],
+   "answerAoePattern": {
+    "23": [],
+    "30": []
+   },
+   "answerAttackLocations": {
+    "23": [
+     25
+    ],
+    "30": [
+     25
+    ]
+   },
+   "answerFocus": {
+    "23": [
+     11
+    ],
+    "30": [
+     11
+    ]
+   }
+  },
+  {
+   "name": "test_Scenario183",
+   "monster": {
+    "action_move": 2,
+    "action_range": 3
+   },
+   "figures": {
+    "49": "A",
+    "59": "C"
+   },
+   "contents": {
+    "15": "X",
+    "16": "X",
+    "17": "X",
+    "18": "X",
+    "19": "X",
+    "20": "X",
+    "28": "X",
+    "29": "X",
+    "51": "O",
+    "56": "X",
+    "57": "X",
+    "71": "X",
+    "72": "X",
+    "73": "X",
+    "74": "X",
+    "75": "X",
+    "76": "X"
+   },
+   "initiatives": {},
+   "walls": [
+    [
+     49,
+     1
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     63,
+     1
+    ],
+    [
+     21,
+     1
+    ]
+   ],
+   "aoe": [
+    24,
+    25
+   ],
+   "answerKeys": [
+    [
+     42,
+     59
+    ],
+    [
+     43,
+     59
+    ]
+   ],
+   "answerAoePattern": {
+    "42,59": [
+     58,
+     59
+    ],
+    "43,59": [
+     66,
+     59
+    ]
+   },
+   "answerAttackLocations": {
+    "42,59": [
+     42
+    ],
+    "43,59": [
+     43
+    ]
+   },
+   "answerFocus": {
+    "42,59": [
+     59
+    ],
+    "43,59": [
+     59
+    ]
+   }
+  }
+ ]
+}

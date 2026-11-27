@@ -1,0 +1,90 @@
+/*
+ * What next?: the best play is the one thing set apart (a brass edge, the title face, the reason in full colour); the plays after it
+ * are quieter, so a glance finds the first and the rest are there to compare. Same tokens as the other tiles; no motion.
+ */
+.ask-when {
+  margin: 0 0 4px;
+  font-size: 11px;
+  color: var(--ash);
+}
+
+.ask-character {
+  margin-top: 6px;
+}
+
+.ask-character__name {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ask-plays {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-play {
+  padding: 4px 0 6px 10px;
+  border-bottom: 1px solid var(--rule);
+  border-left: 2px solid var(--rule);
+}
+
+.ask-play--best {
+  border-left-color: var(--brass);
+}
+
+.ask-play__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+}
+
+.ask-play--best .ask-play__title {
+  font: 600 15px/1.25 var(--font-title);
+}
+
+.ask-play__rank {
+  min-width: 1ch;
+  font: 600 13px/1 var(--font-title);
+  color: var(--brass);
+}
+
+.ask-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ash);
+}
+
+.ask-fig__value {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ask-why {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ash);
+}
+
+.ask-play--best .ask-why {
+  color: var(--ink);
+}
+
+/* The order the cards are played in: the first half, then the second. No numbers, because the play already has its rank. */
+.ask-steps {
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: 12px;
+  list-style: none;
+}
+
+.ask-steps li {
+  padding: 1px 0;
+}

@@ -1,0 +1,34 @@
+GhCoach third-party notices
+===========================
+
+1. Put in the game folder (BepInEx)
+
+The GhCoach installer carries BepInEx 5.4.23.6 (win_x64) and installs it next to Gloomhaven only when the game has no mod loader yet.
+BepInEx and everything in its release is shipped exactly as released, unmodified. Source and release:
+https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6
+
+  Component                     Files in the game folder                                    Licence
+  ----------------------------  ----------------------------------------------------------  --------------------------------
+  BepInEx                       BepInEx/core/BepInEx*.dll, HarmonyXInterop.dll              MIT   (BepInEx-LICENSE.txt)
+  Unity Doorstop                winhttp.dll, doorstop_config.ini, .doorstop_version         LGPL-2.1 (Doorstop-LICENSE.txt)
+  HarmonyX                      BepInEx/core/0Harmony20.dll, BepInEx.Harmony.dll            MIT   (HarmonyX-LICENSE.txt)
+  Harmony                       BepInEx/core/0Harmony.dll                                   MIT   (Harmony-LICENSE.txt)
+  MonoMod                       BepInEx/core/MonoMod.RuntimeDetour.dll, MonoMod.Utils.dll   MIT   (MonoMod-LICENSE.txt)
+  Mono.Cecil                    BepInEx/core/Mono.Cecil*.dll                                MIT   (MonoCecil-LICENSE.txt)
+
+Unity Doorstop is licensed under the GNU Lesser General Public License 2.1. winhttp.dll is the unmodified binary from the BepInEx release,
+which is built from https://github.com/NeighTools/UnityDoorstop; the source is available there. You can replace winhttp.dll in the game
+folder with a build of your own from that source.
+
+2. Inside the GhCoach host program (resources/host/GhCoach.Host.exe)
+
+  Component                     Used for                                                    Licence
+  ----------------------------  ----------------------------------------------------------  --------------------------------
+  .NET runtime and libraries    The self-contained host                                     MIT   (DotNetRuntime-LICENSE.txt)
+  ValveKeyValue                 Reading Steam's libraryfolders.vdf and appmanifest files    MIT   (ValveKeyValue-LICENSE.txt)
+  YamlDotNet                    Reading the game's YML rules export                         MIT   (YamlDotNet-LICENSE.txt)
+  gloom Monster Mover           The monster-AI solver is a C# port of its Python solver     MIT   (Gloom-LICENSE.txt)
+
+3. The game
+
+GhCoach reads Gloomhaven's events and rules export through the BepInEx plugin. It never copies, modifies or ships the game's own files.
