@@ -24,6 +24,9 @@ public static class SongText
             SongKind.Retaliate => $"Retaliate {song.Amount}, range {song.Range}, for {Whom(song)}",
             SongKind.Heal => $"Heal {song.Amount} at the start of each turn of {Whom(song)}",
             SongKind.Disadvantage => "the enemies attack with disadvantage",
+            SongKind.AttackBonus => $"+{song.Amount} attack for {Whom(song)}{(song.OncePerTurn ? ", once a turn" : "")}",
+            SongKind.Wounding => $"the attacks of {Whom(song)} wound",
+            SongKind.Cursing => "curse an enemy at the start of each of her turns",
             _ => "effect not counted",
         };
     }

@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
+using GhCoach.Engine.Advisor.Bonuses;
 using GhCoach.Engine.Advisor.Conditions;
 using GhCoach.Engine.Advisor.Songs;
+using GhCoach.Engine.Journal;
 using GhCoach.Engine.MonsterAi;
 using GhCoach.Engine.RulesData;
 
@@ -10,7 +12,11 @@ namespace GhCoach.Engine.Advisor;
 public abstract record PlayStep(string Type);
 
 /// <summary>A move that ends on <paramref name="To"/>: the start hex when the figure stays put.</summary>
-public sealed record MoveStep(int To, int Cost) : PlayStep("Move");
+public sealed record MoveStep(int To, int Cost) : PlayStep("Move")
+{
+    /// <summary>The traps and hazardous terrain the way of the move enters (docs/phase-3-completion-plan.md §3y); null when it enters none.</summary>
+    internal GroundOnWay? Way { get; init; }
+}
 
 /// <summary>An ability aimed at figures (indices into the live line): an attack or a condition at enemies, a heal or shield at friends. None means it was left out.</summary>
 public sealed record TargetStep(string Type, int Amount, ImmutableArray<int> Targets) : PlayStep(Type)
@@ -20,7 +26,22 @@ public sealed record TargetStep(string Type, int Amount, ImmutableArray<int> Tar
 
     /// <summary>The figures on its own side it poisons besides: the attacker's allies beside a target, or in an area attack's area.</summary>
     public ImmutableArray<int> PoisonsFriends { get; init; } = [];
+
+    /// <summary>
+    /// The pushes or pulls it makes, in the order they are made (docs/phase-3-plan.md §3j, C6): of an attack or a condition, those of the
+    /// targets you push; of a push or a pull of its own, its targets. None when the ability makes none, or you leave each out.
+    /// </summary>
+    public ImmutableArray<FigurePush> Pushes { get; init; } = [];
 }
+
+/// <summary>
+/// The figures a summon ability puts on the board (docs/phase-3-completion-plan.md §3q), each as it starts, with a <c>Guid</c> of its own that
+/// tells it apart once placed; none when it is left out.
+/// </summary>
+public sealed record SummonStep(string Type, ImmutableArray<BoardFigure> Figures) : PlayStep(Type);
+
+/// <summary>Two figures change places (§3q); both -1 leaves it out.</summary>
+public sealed record SwapStep(string Type, int First, int Second) : PlayStep(Type);
 
 /// <summary>An ability played as printed with no choice listed: it has none (a loot, an element), or its choice isn't modelled yet (an area attack).</summary>
 public sealed record UnchosenStep(string Type, string Reason) : PlayStep(Type);
@@ -36,27 +57,36 @@ public sealed record SongStep(string Type, Song? Sung, int Replaces, int SlotsAd
     public bool Sings => Sung is not null || SlotsAdded > 0;
 }
 
+/// <summary>
+/// A bonus the half leaves on the board for more than a round (docs/phase-4-plan.md §4g). It is neither the attack nor the move it is printed
+/// as: its strength goes on later attacks, and the figure does nothing now, so this step has no target and no hex.
+/// </summary>
+public sealed record BonusStep(string Type, PersistentBonus Bonus) : PlayStep(Type);
+
 /// <summary>One way to play a card half: the choice for each of its abilities in order, and the hex the figure ends on.</summary>
 public sealed record Play(ImmutableArray<PlayStep> Steps, int EndHex);
 
 /// <summary>
 /// Every way one card half can be played from a <see cref="TurnState"/> (docs/phase-3-plan.md, P3-M3). Abilities are played in the order
-/// printed, each may be left out, and a move changes the hex the abilities after it are played from. A stunned figure has one play: none.
-/// A disarmed one can't attack. Area attacks and attacks with other targeting rules are listed as played as printed, for now.
+/// printed, each may be left out, and a move changes the hex the abilities after it are played from, as a push or pull changes where the
+/// monsters stand for them (§3j, C6; <see cref="PushChoices"/>). A stunned figure has one play: none. A disarmed one can't attack. Area
+/// attacks and attacks with other targeting rules are listed as played as printed, for now.
 /// </summary>
-public static class LegalPlays
+public static partial class LegalPlays
 {
     private const int DefaultAmount = 2;
     private const int EveryTargetInReach = -1;
 
-    private static readonly HashSet<string> FriendTypes = new(StringComparer.Ordinal) { "Heal", "Shield", "Retaliate" };
+    private const string Prevention = "PreventDamage";
+
+    private static readonly HashSet<string> FriendTypes = new(StringComparer.Ordinal) { "Heal", "Shield", "Retaliate", "AttackersGainDisadvantage", Prevention };
 
     /// <summary>
     /// Abilities that cost nothing to play and are worth what a forecast says they are, so that the forecast not seeing a use for one is no
     /// reason to leave it out: they are offered played first and left out last, where a tie goes to the play offered first. A heal on someone
     /// with nothing missing, or an attack that does nothing, is worth nothing for sure, so those are offered left out first.
     /// </summary>
-    private static readonly HashSet<string> FreeToPlay = new(StringComparer.Ordinal) { "Shield", "Retaliate" };
+    private static readonly HashSet<string> FreeToPlay = new(StringComparer.Ordinal) { "Shield", "Retaliate", "AttackersGainDisadvantage", Prevention };
 
     private const string AreaKey = "AreaEffect";
 
@@ -119,23 +149,47 @@ public static class LegalPlays
 
     private static IEnumerable<(PlayStep Step, TurnState Next)> Choices(TurnState state, CardEffect effect)
     {
+        // A bonus left on the board is checked before the type it is printed as: a buff written as an attack strikes no one.
+        if (PersistentBonuses.Of(effect) is { } bonus)
+            return [(new BonusStep(effect.Type, bonus), state)];
+
         if (effect.Type == "Move")
-            return Reach.Of(state, effect.Amount, effect.Jump, effect.Fly).Select(end => ((PlayStep)new MoveStep(end.Hex, end.Cost), state.MovedTo(end.Hex)));
+            return Reach.Of(state, effect.Amount, effect.Jump, effect.Fly).Select(end => ((PlayStep)new MoveStep(end.Hex, end.Cost) { Way = end.Way }, state.Walked(end)));
 
         if (effect.Type == "Attack")
         {
             if (AreaOf(effect) is { } area)
-                return Placed(state, effect, area);
+                return ThenPushed(effect, Placed(state, effect, area));
             if (OtherTargetingOf(effect) is { } reason)
                 return [(new UnchosenStep(effect.Type, reason), state)];
             var foes = state.Actor.Has("Disarm") ? [] : Targeting.Foes(state, state.ActorHex, effect.Range);
             var ownSide = CardConditions.OwnSideOf(effect);
-            return SetsOf(state, effect, foes, effect.Targets)
-                .Select(set => ((PlayStep)Attacking(effect, set, ownSide == OwnSidePoison.BesideTarget ? Beside(state, set) : []), state));
+            return ThenPushed(effect, SetsOf(state, effect, foes, effect.Targets)
+                .Select(set => ((PlayStep)Attacking(effect, set, ownSide == OwnSidePoison.BesideTarget ? Beside(state, set) : []), state)));
         }
 
+        if (effect.Type is "Push" or "Pull" && effect.Forced is { } move)
+            return PushedAlone(state, effect, move);
+
+        if (effect.Type == "Summon" && Summonings(state, effect) is { } summonings)
+            return summonings;
+
+        // An enemy you are given control of for a move goes where you send it (§3q).
+        if (effect.Type == Command.Type && Command.FoeMove(effect) is var steered and > 0)
+            return Steered(state, effect, new ForcedMove(steered, Pulls: false) { Steered = true });
+
+        // Direct damage and Kill are no attacks: a disarm does not stop them (§3q).
+        if (effect.Type is "Damage" or "Kill" && FoeFilter.Of(effect) is { } taken)
+            return Struck(state, effect, taken);
+
+        if (Rare(state, effect) is { } rare)
+            return rare;
+        if (CardConditions.IsForAll(effect))
+            return OnEveryone(state, effect);
+        if (CardConditions.IsForFriends(effect))
+            return Bestowed(state, effect);
         if (CardConditions.IsAimed(effect))
-            return Conditioned(state, effect);
+            return ThenPushed(effect, Conditioned(state, effect));
         // Strengthening yourself costs nothing and can only help the attacks after it, so it is always played.
         if (CardConditions.IsSelfStrengthen(effect))
             return [(new TargetStep(effect.Type, effect.Amount, [state.ActorIndex]) { Inflicts = [CardConditions.Strengthen] }, state)];
@@ -155,6 +209,70 @@ public static class LegalPlays
         return [(new UnchosenStep(effect.Type, "played as printed"), state)];
     }
 
+    /// <summary>The choices of an ability that pushes or pulls whom it hits, each once for each way the pushes can go; the rest as they are.</summary>
+    private static IEnumerable<(PlayStep Step, TurnState Next)> ThenPushed(CardEffect effect, IEnumerable<(PlayStep Step, TurnState Next)> choices)
+    {
+        if (effect.Forced is not { } move)
+            return choices;
+
+        // An attack on every target in reach, one after another, goes through them in the game's order; for any other, you set it.
+        var inOrder = effect.Type == "Attack" && effect.MultiPass && !PicksOrder(effect);
+        return choices.SelectMany(choice => choice.Step is TargetStep { Targets.IsEmpty: false } step
+            ? PushChoices.Of(choice.Next, inOrder ? GamesOrder(choice.Next, step.Targets) : step.Targets, move, step.Targets.Length, inOrder)
+                .Select(way => ((PlayStep)(step with { Pushes = way.Pushes }), way.State))
+            : [choice]);
+    }
+
+    /// <summary>A push or a pull of its own: leaving it out first, then each way it can go. Its targets are the figures it moves.</summary>
+    private static IEnumerable<(PlayStep Step, TurnState Next)> PushedAlone(TurnState state, CardEffect effect, ForcedMove move)
+    {
+        var foes = Targeting.Foes(state, state.ActorHex, effect.Range);
+        var most = effect.Targets == EveryTargetInReach ? foes.Length : Math.Max(effect.Targets ?? 1, 1);
+        return PushChoices.Of(state, foes, move, most, inOrder: false)
+            .Select(way => ((PlayStep)new TargetStep(effect.Type, effect.Amount, [.. way.Pushes.Select(push => push.Figure)]) { Pushes = way.Pushes }, way.State));
+    }
+
+    /// <summary>
+    /// A move of enemies you are given control of (§3q): each it may pick, or each placement of its area, sent where you choose, or left
+    /// where they are, which comes first. Its targets are the figures it moves.
+    /// </summary>
+    private static IEnumerable<(PlayStep Step, TurnState Next)> Steered(TurnState state, CardEffect effect, ForcedMove move)
+    {
+        IEnumerable<PushChoices.Way> ways;
+        if (AreaOf(effect) is { } area)
+        {
+            if (AreaAttacks.Placements(state, effect, area, false) is not { } placements)
+                return [Unplaced(state, effect, area)];
+            ways = placements.Select(caught => caught.Foes)
+                .DistinctBy(foes => string.Join(',', foes.Order()))
+                .SelectMany(foes => PushChoices.Of(state, foes, move, foes.Length, inOrder: false).Skip(1))
+                .Prepend(new PushChoices.Way([], state));
+        }
+        else
+        {
+            var foes = Targeting.Foes(state, state.ActorHex, effect.Range);
+            ways = PushChoices.Of(state, foes, move, Math.Max(effect.Targets ?? 1, 1), inOrder: false);
+        }
+
+        return ways.Select(way => ((PlayStep)new TargetStep(effect.Type, move.Distance, [.. way.Pushes.Select(push => push.Figure)]) { Pushes = way.Pushes }, way.State));
+    }
+
+    /// <summary>
+    /// The order the game goes through the targets of an ability that takes them all (<c>GameState.cs:2868-2885</c>): nearest to the acting
+    /// figure first, then lower initiative, then by row and column.
+    /// </summary>
+    internal static ImmutableArray<int> GamesOrder(TurnState state, ImmutableArray<int> targets)
+    {
+        var distances = state.Grid.ProximityDistances(state.ActorHex);
+        return
+        [
+            .. targets.OrderBy(target => distances[state.HexOf(target)])
+                .ThenBy(state.InitiativeOf)
+                .ThenBy(target => state.Live.Figures[target].Y)
+                .ThenBy(target => state.Live.Figures[target].X),
+        ];
+    }
+
     /// <summary>
     /// A heal, shield or retaliate on your side. An aura goes to everyone its own filter and reach name at once, however its ability is filtered
     /// (Echoing Aria's bottom is <c>Filter: Self</c>), and judged from the one who plays it. A filter the advisor can't read is not guessed.
@@ -166,10 +284,14 @@ public static class LegalPlays
         if (!filter.Unread.IsEmpty)
             return [(new UnchosenStep(effect.Type, $"a filter the advisor does not read: {string.Join(", ", filter.Unread)}"), state)];
 
+        var amount = effect.Type == Prevention ? RoundGuards.PreventionsOf(effect) : effect.Amount;
+        if (effect.Type == Prevention && amount == 0)
+            return [(new UnchosenStep(effect.Type, "a prevention the advisor does not price"), state)];
+
         var reach = aura is null ? Targeting.ReachOf(effect) : Targeting.AuraReachOf(effect);
         var friends = Targeting.Friends(state, state.ActorHex, filter, reach);
         return SetsOf(state, effect, friends, aura is null ? effect.Targets : EveryTargetInReach)
-            .Select(set => ((PlayStep)new TargetStep(effect.Type, effect.Amount, set), state));
+            .Select(set => ((PlayStep)new TargetStep(effect.Type, amount, set), state));
     }
 
     /// <summary>
@@ -251,6 +373,90 @@ public static class LegalPlays
 
         var inflicts = CardConditions.PutBy(effect);
         return sets.Select(set => ((PlayStep)new TargetStep(effect.Type, effect.Amount, set) { Inflicts = inflicts }, state));
+    }
+
+    /// <summary>
+    /// Direct damage or a kill: each set of enemies its filter passes that it may pick, and leaving it out, which comes first so that a tie
+    /// wakes no one.
+    /// </summary>
+    private static IEnumerable<(PlayStep Step, TurnState Next)> Struck(TurnState state, CardEffect effect, FoeFilter filter)
+    {
+        var everywhere = effect.Raw.Str("Targeting") == "All";
+        var reached = everywhere && effect.Range is null ? EveryFoe(state) : Targeting.Foes(state, state.ActorHex, effect.Range);
+        ImmutableArray<int> foes = [.. reached.Where(foe => filter.Passes(state, foe))];
+        return SetsOf(state, effect, foes, everywhere && effect.Targets is null ? EveryTargetInReach : effect.Targets)
+            .Select(set => ((PlayStep)new TargetStep(effect.Type, effect.Amount, set), state));
+    }
+
+    /// <summary>
+    /// Where summons go: the free hexes in reach of <paramref name="from"/> nearest an enemy, or farthest from one for a
+    /// <paramref name="ranged"/> summon, as many as <paramref name="count"/> or as there is room for.
+    /// </summary>
+    internal static IEnumerable<int> SummonHexes(TurnState state, int from, int? range, int count, bool ranged)
+    {
+        var taken = Enumerable.Range(0, state.Live.Figures.Length).Select(state.HexOf).Append(from).ToHashSet();
+        var steps = EveryFoe(state).Select(foe => state.Grid.ProximityDistances(state.HexOf(foe))).ToList();
+        int[] free =
+        [
+            .. Targeting.Hexes(state, from, range)
+                .Where(hex => !taken.Contains(hex) && state.Board.ContentAt(hex) is BoardGrid.Floor or BoardGrid.Difficult)
+                .OrderBy(hex => steps.Count == 0 ? 0 : steps.Min(distances => distances[hex]))
+                .ThenBy(hex => hex),
+        ];
+        var placed = Math.Min(count, free.Length);
+        return ranged ? free.TakeLast(placed).Reverse() : free.Take(placed);
+    }
+
+    /// <summary>
+    /// A summon (§3q): its figures on the hexes of <see cref="SummonHexes"/>, as many as the card summons. There is one placement, so that a summon does not multiply the boards a turn is weighed on.
+    /// Null when the advisor does not have its stats, which leaves it played as printed.
+    /// </summary>
+    private static IEnumerable<(PlayStep Step, TurnState Next)>? Summonings(TurnState state, CardEffect effect)
+    {
+        if (state.Summoning is not { } rules
+            || effect.Raw.Str("Summon") is not { } classId
+            || !rules.Summons.TryGetValue(classId, out var summon)
+            || summon.HealthAt(state.Actor.Level) is not { } health)
+        {
+            return null;
+        }
+
+        var hexes = SummonHexes(state, state.ActorHex, effect.Range, Math.Max(effect.Targets ?? 1, 1), summon.Range > 1);
+
+        BoardFigure Placed(int hex)
+        {
+            var (x, y) = state.Board.TileOf(hex);
+            return new BoardFigure(FigureRole.HeroSummon, classId, "", x, y, state.Actor.Level, [], false, [], $"summoned:{classId}@{x},{y}", health) { MaxHealth = health };
+        }
+
+        return [(new SummonStep(effect.Type, [.. hexes.Select(Placed)]), state)];
+    }
+
+    /// <summary>A Bless or a Strengthen on your allies (§3q): each set it may pick, then leaving it out. It costs nothing, so it is offered first.</summary>
+    private static IEnumerable<(PlayStep Step, TurnState Next)> Bestowed(TurnState state, CardEffect effect)
+    {
+        var filter = FriendFilter.Of(effect);
+        if (!filter.Unread.IsEmpty)
+            return [(new UnchosenStep(effect.Type, $"a filter the advisor does not read: {string.Join(", ", filter.Unread)}"), state)];
+
+        var friends = Targeting.Friends(state, state.ActorHex, filter, Targeting.ReachOf(effect));
+        var inflicts = CardConditions.PutBy(effect);
+        return SetsOf(state, effect, friends, effect.Targets)
+            .Select(set => ((PlayStep)new TargetStep(effect.Type, effect.Amount, set) { Inflicts = inflicts }, state));
+    }
+
+    /// <summary>
+    /// A condition on every enemy and every ally in reach at once (§3q): played, or left out, since what it does to your own side may cost
+    /// more than what it does to theirs.
+    /// </summary>
+    private static IEnumerable<(PlayStep Step, TurnState Next)> OnEveryone(TurnState state, CardEffect effect)
+    {
+        var everywhere = effect.Raw.Str("Targeting") == "All";
+        var foes = everywhere && effect.Range is null ? EveryFoe(state) : Targeting.Foes(state, state.ActorHex, effect.Range);
+        var friends = Targeting.Friends(state, state.ActorHex, FriendFilter.Of(effect), Targeting.ReachOf(effect));
+        var inflicts = CardConditions.PutBy(effect);
+        return SetsOf(state, effect, [.. foes, .. friends], EveryTargetInReach)
+            .Select(set => ((PlayStep)new TargetStep(effect.Type, effect.Amount, set) { Inflicts = inflicts }, state));
     }
 
     /// <summary>Every enemy that can be picked, wherever it is: what "all enemies" with no range means.</summary>

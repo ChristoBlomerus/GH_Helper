@@ -159,6 +159,78 @@ public sealed class SummonWearTests
         Assert.Equal(0.2775 * 0.15, third.Hits[0].KillChance, precision: 9);
     }
 
+    // ---- the attacks that come while it lives (§3k) ----
+
+    [Theory]
+    [InlineData(1, 9.0, 3.0, 1.0 / 3)] // one of the three takes its 1
+    [InlineData(4, 6.0, 2.0, 11.0 / 12)] // 4 health over 3 an attack, plus a half, is 1.83 of the 2
+    [InlineData(4, 19.91, 5.4, 0.2935)]
+    [InlineData(4, 5.0, 2.0, 1.0)] // nothing is passed on below 4 × 2 / 1.5, which is 5.33
+    public void An_unhurt_summon_takes_the_attacks_its_health_lasts_for_and_half_of_one_more(int health, double damage, double attacks, double share)
+    {
+        Assert.Equal(share, SummonWear.Unhurt.LivingShare(damage, attacks, health), tolerance: 0.0005);
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(0.5)]
+    public void With_one_attack_or_less_to_come_nothing_is_passed_on(double attacks)
+    {
+        Assert.Equal(1.0, SummonWear.Unhurt.LivingShare(50.0, attacks, 3), precision: 9);
+    }
+
+    [Fact]
+    public void A_summon_that_is_gone_or_has_nothing_left_passes_on_every_attack_even_a_single_one()
+    {
+        Assert.Equal(0.0, SummonWear.Gone.LivingShare(9.0, 3.0, 5), precision: 9);
+        Assert.Equal(0.0, SummonWear.Spent(1).LivingShare(9.0, 1.0, 1), precision: 9);
+    }
+
+    [Fact]
+    public void A_summon_whose_health_is_not_known_lives_through_them_all()
+    {
+        Assert.Equal(1.0, SummonWear.Unhurt.LivingShare(90.0, 3.0, 0), precision: 9);
+    }
+
+    [Fact]
+    public void Each_way_retaliate_may_have_left_it_takes_the_share_its_health_then_lasts_for()
+    {
+        // On 4: unhurt 0.0225 of the time, taking 0.65 of the 2 attacks, and left with 1 0.255 of the time, taking half of them.
+        var wear = AfterTwoRetaliates().WearOf(0);
+
+        Assert.Equal(0.0225 * 0.65 + 0.255 * 0.5, wear.LivingShare(10.0, 2.0, 4), precision: 9);
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(2.0)]
+    [InlineData(3.5)]
+    [InlineData(6.0)]
+    public void The_share_never_rises_with_the_damage_nor_falls_with_the_health(double attacks)
+    {
+        var damages = Enumerable.Range(0, 301).Select(step => step * 0.1).ToList();
+
+        foreach (var health in Enumerable.Range(1, 12))
+        {
+            var shares = damages.Select(damage => SummonWear.Unhurt.LivingShare(damage, attacks, health)).ToList();
+            var healthier = damages.Select(damage => SummonWear.Unhurt.LivingShare(damage, attacks, health + 1)).ToList();
+
+            Assert.All(shares.Zip(shares.Skip(1)), pair => Assert.True(pair.Second <= pair.First + 1e-12));
+            Assert.All(shares.Zip(healthier), pair => Assert.True(pair.Second >= pair.First - 1e-12));
+        }
+    }
+
+    [Theory]
+    [InlineData(4, 3.0)]
+    [InlineData(7, 5.4)]
+    public void The_share_has_no_step_where_passing_on_starts(int health, double attacks)
+    {
+        var start = health * attacks / (attacks - 0.5);
+
+        Assert.Equal(1.0, SummonWear.Unhurt.LivingShare(start - 1e-6, attacks, health), precision: 9);
+        Assert.Equal(1.0, SummonWear.Unhurt.LivingShare(start + 1e-6, attacks, health), precision: 5);
+    }
+
     // ---- one attack on several ----
 
     [Fact]
@@ -301,25 +373,8 @@ public sealed class SummonWearTests
         var after = HypotheticalBoard.Next(wolf, Of(wolf, [AttackOf(2)], [], Strike(2, 2)));
 
         Assert.Equal(0.0, after.ShareAlive(1), precision: 9);
-        Assert.Empty(rules.PickedBy(CommandOfAll(), after.WithLive(after.Live, 0)).Summons);
-        Assert.Equal([1], rules.PickedBy(CommandOfAll(), state).Summons);
-    }
-
-    [Fact]
-    public void Its_share_of_the_monsters_reply_counts_for_the_chance_it_is_there()
-    {
-        var reply = new MonsterReply(ImmutableDictionary<string, double>.Empty.Add("BeastTyrantBearID", 4.0).Add("KnightID", 2.0))
-        {
-            Attacks = ImmutableDictionary<string, ImmutableDictionary<string, ImmutableDictionary<int, double>>>.Empty.Add(
-                "HoundEliteID@0,0",
-                ImmutableDictionary<string, ImmutableDictionary<int, double>>.Empty.Add("BeastTyrantBearID", ImmutableDictionary<int, double>.Empty.Add(1, 2.0))),
-        };
-
-        var coming = new GreedyTurn.ExposureCache(_ => reply).ComingAfter(AfterTwoRetaliates());
-
-        Assert.Equal(4.0 * 0.2775, coming.Damage["BeastTyrantBearID"], precision: 9);
-        Assert.Equal(2.0, coming.Damage["KnightID"], precision: 9);
-        Assert.Equal(2.0 * 0.2775, coming.AttacksOn("BeastTyrantBearID"), precision: 9);
+        Assert.Empty(rules.PickedBy(CommandOfAll(), after.WithLive(after.Live, 0)).Figures);
+        Assert.Equal([1], rules.PickedBy(CommandOfAll(), state).Figures);
     }
 
     // ---- a summon has no more to take than the health it has left ----

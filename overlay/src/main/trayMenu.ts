@@ -1,4 +1,5 @@
 import type { MenuItemConstructorOptions } from 'electron'
+import { CARD_SHARING_LABELS, CARD_SHARING_MODES, type CardSharing } from '../shared/cardSharing'
 import type { OverlayMode } from '../shared/overlayMode'
 import type { Hotkeys } from './hotkeys'
 
@@ -23,6 +24,10 @@ export interface TrayMenuState {
   statusLine: string
   /** The game folder, BepInEx and plugin versions, one line each (see describeModStatus). */
   gamePluginLines: readonly string[]
+  /** Whose cards the plugin lists, as the user chose (docs/phase-4-plan.md §4c). */
+  cardSharing: CardSharing
+  /** The plugin's folder is known, so the choice can reach the plugin; otherwise the choices are shown but disabled. */
+  canChooseSharing: boolean
 }
 
 export interface TrayMenuActions {
@@ -39,6 +44,8 @@ export interface TrayMenuActions {
   installGamePlugin(): void
   removeGamePlugin(): void
   chooseGameFolder(): void
+  /** Tells the plugin whose cards to list (it takes effect at the next phase) and remembers the choice. */
+  setCardSharing(mode: CardSharing): void
   openDataFolder(): void
   quit(): void
 }
@@ -113,7 +120,26 @@ export function buildTrayMenu(
         { type: 'separator' },
         { label: 'Install or update plugin', click: actions.installGamePlugin },
         { label: 'Remove plugin…', click: actions.removeGamePlugin },
-        { label: 'Choose game folder…', click: actions.chooseGameFolder }
+        { label: 'Choose game folder…', click: actions.chooseGameFolder },
+        { type: 'separator' },
+        {
+          label: 'Cards shared',
+          submenu: [
+            ...CARD_SHARING_MODES.map((mode) => ({
+              label: CARD_SHARING_LABELS[mode],
+              type: 'radio' as const,
+              checked: state.cardSharing === mode,
+              enabled: state.canChooseSharing,
+              click: () => actions.setCardSharing(mode)
+            })),
+            ...(state.canChooseSharing
+              ? []
+              : [
+                  { type: 'separator' as const },
+                  { label: 'Needs the game plugin: install it first', enabled: false }
+                ])
+          ]
+        }
       ]
     },
     { label: state.statusLine, enabled: false },

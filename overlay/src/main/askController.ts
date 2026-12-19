@@ -1,5 +1,5 @@
 import { IDLE_ASK, type AskView } from '../shared/ask'
-import type { AdviceMessage } from '../shared/protocol'
+import type { AdviceMessage, PlanMessage } from '../shared/protocol'
 import type { HostCommand, Scheduler } from './hostSupervisor'
 
 /**
@@ -8,6 +8,9 @@ import type { HostCommand, Scheduler } from './hostSupervisor'
  * lost the question gets here.
  */
 export const ASK_TIMEOUT_MS = 20_000
+
+/** How long it waits for a party plan the answer said would follow. The host gives a plan 10 s, and says so when there is none. */
+export const PLAN_TIMEOUT_MS = 30_000
 
 export interface AskControllerDeps {
   /** Sends a command to the host; false when there is no host to send it to. */
@@ -25,6 +28,8 @@ export interface AskController {
   ask(): void
   /** The host's answer. One that is not to the ask being waited for (a late one, after the timeout) is dropped. */
   onAdvice(message: AdviceMessage): void
+  /** The party's plan after an answer. One that is not to the answer being shown is dropped. */
+  onPlan(message: PlanMessage): void
   /** The host went away: an ask outstanding will not be answered. */
   hostStopped(): void
   /** Pushes the current view again, for a page that loads later; nothing while there is nothing to show. */
@@ -60,6 +65,17 @@ export function createAskController(deps: AskControllerDeps): AskController {
     }
   }
 
+  /** The answer on show is waiting for its party plan. */
+  const awaitingPlan = (): boolean =>
+    view.phase === 'answered' && view.plan === undefined && !!view.message.advice?.planFollows
+
+  /** Ends the wait for a plan with what came: the plan, or null for none. */
+  const planned = (plan: PlanMessage['plan']): void => {
+    if (view.phase !== 'answered') return
+    clearTimer()
+    show({ ...view, plan })
+  }
+
   const fail = (reason: string): void => {
     clearTimer()
     show({ phase: 'failed', reason })
@@ -72,6 +88,8 @@ export function createAskController(deps: AskControllerDeps): AskController {
 
     ask() {
       if (view.phase === 'asking') return
+      // A plan still being waited for belongs to the last question, which this one replaces.
+      clearTimer()
       const id = ++lastId
       if (!deps.sendCommand({ type: 'ask', id })) {
         fail('The host is not running, so there is nothing to ask. See the tray menu for why.')
@@ -90,11 +108,23 @@ export function createAskController(deps: AskControllerDeps): AskController {
       if (view.phase !== 'asking' || view.id !== message.id) return
       clearTimer()
       show({ phase: 'answered', message })
+      if (awaitingPlan()) {
+        timer = deps.scheduler.setTimeout(() => {
+          timer = null
+          if (awaitingPlan()) planned(null)
+        }, PLAN_TIMEOUT_MS)
+      }
+    },
+
+    onPlan(message) {
+      if (view.phase !== 'answered' || view.message.id !== message.id || !awaitingPlan()) return
+      planned(message.plan)
     },
 
     hostStopped() {
       if (view.phase === 'asking')
         fail('The host stopped before it answered. It starts again by itself.')
+      else if (awaitingPlan()) planned(null)
     },
 
     sendCurrent() {

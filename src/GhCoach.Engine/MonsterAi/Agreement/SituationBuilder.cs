@@ -116,14 +116,33 @@ public static class SituationBuilder
         var figures = Enumerable.Repeat(' ', board.Size).ToArray();
         var contents = board.CopyContents();
         var initiatives = new int[board.Size];
-        var blocked = false;
+        // Whether the contents differ from the prepared board's: an obstacle put in a figure's place, or a trap used up.
+        var changed = false;
+        foreach (var (x, y) in live.SprungTraps)
+        {
+            if (x < board.Rows && y < board.Columns && contents[board.HexOf(x, y)] == BoardGrid.Trap)
+            {
+                contents[board.HexOf(x, y)] = BoardGrid.Floor;
+                changed = true;
+            }
+        }
         for (var i = 0; i < live.Figures.Length; i++)
         {
             var figure = live.Figures[i];
             var hex = board.HexOf(figure.X, figure.Y);
+            // Monsters probably dead are put back after the rest (TurnState.LiveWithCasualties), where a figure may since have been moved:
+            // the one that is there keeps the hex. The acting figure takes its own.
+            if (i != actor && figures[hex] != ' ')
+                continue;
             if (i == actor)
             {
                 figures[hex] = 'A';
+            }
+            else if (side == ActingSide.Monsters && IsTarget(figure) && figure.Has("Sleep"))
+            {
+                // A monster does not go for a sleeping figure (CAbilityAttack.cs:337), which is still in its way.
+                contents[hex] = BoardGrid.Obstacle;
+                changed = true;
             }
             else if (side == ActingSide.Party ? IsPartyTarget(figure) : IsTarget(figure))
             {
@@ -133,7 +152,7 @@ public static class SituationBuilder
             else if (side == ActingSide.Party && !IsTarget(figure))
             {
                 contents[hex] = BoardGrid.Obstacle;
-                blocked = true;
+                changed = true;
             }
             else
             {
@@ -142,8 +161,8 @@ public static class SituationBuilder
         }
 
         var actorFigure = live.Figures[actor];
-        // What is shared is worked out on the board's own contents, which an obstacle put in a figure's place is not among.
-        var situation = new MonsterSituation(board.Columns, board.Rows, rules, action, figures, contents, initiatives, board.CopyWalls()) { Shared = blocked ? null : shared };
+        // What is shared is worked out on the board's own contents, which changed ones are not.
+        var situation = new MonsterSituation(board.Columns, board.Rows, rules, action, figures, contents, initiatives, board.CopyWalls()) { Shared = changed ? null : shared };
         return new BuiltSituation(situation, board.Rows, board.HexOf(actorFigure.X, actorFigure.Y));
     }
 

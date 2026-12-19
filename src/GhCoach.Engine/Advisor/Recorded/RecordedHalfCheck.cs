@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using GhCoach.Engine.Journal;
 using GhCoach.Engine.RulesData;
+using GhCoach.Engine.RulesData.Model;
 
 namespace GhCoach.Engine.Advisor.Recorded;
 
@@ -97,12 +98,24 @@ public static class RecordedHalfCheck
             return [new Side("default attack", LegalPlays.DefaultTop, HalfSlot.Top)];
         if (!rules.AbilityCards.TryGetValue(half.CardId, out var card))
             return [];
-        return
+        List<Side> printed =
         [
             new Side($"card {card.Id} top", [.. LegalPlays.PlayedBy(CardEffects.Of(card.Top))], HalfSlot.Top),
             new Side($"card {card.Id} bottom", [.. LegalPlays.PlayedBy(CardEffects.Of(card.Bottom))], HalfSlot.Bottom),
         ];
+        if (half.ElementsUsed.IsEmpty)
+            return printed;
+
+        // A half that used elements is one of the card's with a consume that takes those; with none that does, it is checked as printed.
+        var used = Consuming(half, card.Top, printed[0]).Concat(Consuming(half, card.Bottom, printed[1])).ToList();
+        return used.Count > 0 ? used : printed;
     }
+
+    /// <summary>The side with each use of its consumes that takes exactly the elements the half used.</summary>
+    private static IEnumerable<Side> Consuming(RecordedHalf half, CardHalf card, Side side) =>
+        ElementPlays.Uses(half.Before.Elements, CardEffects.Of(card), card.Consumes)
+            .Where(use => use.Elements.Order(StringComparer.Ordinal).SequenceEqual(half.ElementsUsed.Order(StringComparer.Ordinal)))
+            .Select(use => new Side($"{side.Label}, using {string.Join(" and ", use.Elements)}", [.. LegalPlays.PlayedBy(use.Effects)], side.Slot));
 
     /// <summary>
     /// The slot of its card a half was played in, which is what says what the half after it can be: a turn is the top of one card and the

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { adviceMessageSchema } from './protocol'
+import { adviceMessageSchema, planBodySchema } from './protocol'
 
 /**
  * What the Ask tile shows (docs/phase-3-plan.md, P3-M6): the one question the player asked last, and where it is. The main process owns it
@@ -11,8 +11,15 @@ export const askViewSchema = z.discriminatedUnion('phase', [
   z.object({ phase: z.literal('idle') }),
   /** Asked; the host is weighing the plays (a few seconds at most). */
   z.object({ phase: z.literal('asking'), id: z.number().int() }),
-  /** The host answered. Its `status` says whether that is advice or the reason there is none. */
-  z.object({ phase: z.literal('answered'), message: adviceMessageSchema }),
+  /**
+   * The host answered. Its `status` says whether that is advice or the reason there is none. `plan` is the party's plan that came after an
+   * answer that said one would: absent while it is still being worked out, null when there turned out to be none.
+   */
+  z.object({
+    phase: z.literal('answered'),
+    message: adviceMessageSchema,
+    plan: planBodySchema.nullable().optional()
+  }),
   /** No answer could come: no host running, it stopped, or it never answered. */
   z.object({ phase: z.literal('failed'), reason: z.string() })
 ])

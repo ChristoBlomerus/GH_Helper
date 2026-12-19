@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using GhCoach.Engine.Journal;
 
 namespace GhCoach.Engine.Evaluators;
@@ -19,7 +20,11 @@ public sealed record WinOutlook(
     string? LimitedBy,
     double? DamageNeeded,
     double? RoundsNeeded,
-    double? RoundsToSurvive);
+    double? RoundsToSurvive)
+{
+    /// <summary>What the chance rests on, for the reasons and the what-ifs (docs/phase-4-review-plan.md §4h); null for a chance that is not worked out from a race.</summary>
+    public WinRace? Race { get; init; }
+}
 
 /// <summary>V(s) v1: the damage race. Hand-tuned, explainable, not calibrated.</summary>
 public static class WinChance
@@ -86,7 +91,29 @@ public static class WinChance
             var (kind, by) = LimitOfRace();
             var damage = hardest is { Kind: NeedKind.Damage } ? hardest.Amount : (double?)null;
             var survive = hardest is { Kind: NeedKind.Survive } ? hardest.Amount : (double?)null;
-            return new WinOutlook(chance, _party.DamagePerRound, Math.Min(End, _settings.NoLimit), kind, by, damage, damage is { } n ? RoundsToDeal(n) : null, survive);
+            // A walk to goal hexes is rounds the scenario still needs, as the damage is (§3s).
+            var walk = hardest is { Kind: NeedKind.Survive, Type: "ActorReachPosition" or "AnyActorReachPosition" } ? hardest.Amount : (double?)null;
+            return new WinOutlook(chance, _party.DamagePerRound, Math.Min(End, _settings.NoLimit), kind, by, damage, damage is { } n ? RoundsToDeal(n) : walk, survive)
+            {
+                Race = RaceOf(hardest),
+            };
+        }
+
+        /// <summary>The figures the chance is made of, as they stand now.</summary>
+        private WinRace RaceOf(WinNeed? hardest)
+        {
+            var end = Math.Min(End, _settings.NoLimit);
+            var characters = _party.Characters
+                .Select(c => new RaceCharacter(c.ClassId, c.DamagePerRound, c.Horizon, c.CardRounds, c.HealthRounds, c.Loss, c.Taken, c.Limit))
+                .ToImmutableArray();
+            return new WinRace(
+                characters,
+                _party.PartyHorizon,
+                _fallen,
+                _deadline,
+                end,
+                hardest,
+                _party.Characters.Sum(c => c.DamagePerRound * Math.Min(c.Horizon, end)));
         }
 
         private (double Chance, WinNeed? Need) Weakest(List<WinNeed> needs)

@@ -54,6 +54,15 @@ public sealed class StaminaMathTests
         Assert.Equal(turns, StaminaMath.LostCardCost(hand, discard));
 
     [Theory]
+    [InlineData(0, 8, 2, 0)]
+    [InlineData(1, 8, 2, 4)]
+    [InlineData(2, 8, 2, 8)] // the second card leaves one fewer in the discard pile to be lost: floor(8/2) again
+    [InlineData(3, 8, 2, 11)] // the third comes from the hand: floor(7/2)
+    [InlineData(1, 0, 0, 0)]
+    public void TurnsLostTo_adds_up_the_cards_lost_one_after_another_each_leaving_one_fewer(int lost, int hand, int discard, int turns) =>
+        Assert.Equal(turns, StaminaMath.TurnsLostTo(lost, hand, discard));
+
+    [Theory]
     [InlineData(8, 0, 22)] // 16 turns, and 6 long rests between them, each leading to another turn
     [InlineData(10, 0, 33)] // 25 turns and 8 rests
     [InlineData(3, 0, 3)] // turn, rest, turn

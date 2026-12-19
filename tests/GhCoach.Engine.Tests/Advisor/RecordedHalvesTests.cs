@@ -137,11 +137,84 @@ public sealed class RecordedHalvesTests
         Event($"'$type':'SEventActorDamaged','ActorGuid':'{guid}','ActorClassID':'OozeID','CardID':{card},'AbilityType':'Attack',"
             + $"'ActedOnByClassID':'{attacker}','Health':{healthAfter},'DamageTaken':{damage}");
 
+    /// <summary>The game's record of a shield applied to one figure (one event for each figure it reaches).</summary>
+    private static string Shielded(string target, int strength, int card = 901, string cardType = "CharacterAbility") =>
+        Event($"'$type':'SEventAbilityTargeting','AbilitySubType':'ApplyToActor','CardType':'{cardType}','CardID':{card},'ActorClassID':'KnightID',"
+            + $"'ActorType':'Player','AbilityType':'Shield','Strength':{strength},'ActedOnByClassID':'{target}','ActedOnType':'Player'");
+
     private static readonly string ItemUsed = Event("'$type':'SEventActorUsedItem','ActorClassID':'KnightID'");
 
     private static readonly string DefaultMove = Event("'$type':'SEventAction','SubTypeAction':'ActionOnFirstAbilityStarted','DefaultAbility':'GUI_DEFAULT_MOVE'");
 
     private static IReadOnlyList<JournalEvent> Journal(params string[] lines) => JournalReader.Read(lines).Events;
+
+    // ---- elements (docs/phase-3-completion-plan.md §3o) ----
+
+    /// <summary>A card whose attack 2 reaches 3 further for Air.</summary>
+    private const string GustCard = """
+        Parser: AbilityCard
+        Name: $ABILITY_CARD_Gust$
+        Character: KnightID
+        ID: 905
+        Level: 1
+        Initiative: 30
+        Discard: [Discard,Discard]
+        Data:
+            Top:
+                Abilities:
+                    TAttack:
+                        Attack: 2
+                Consumes:
+                    TCAir:
+                        Elements: Air
+                        AbilityOverrides:
+                            Buff:
+                                ParentName: TAttack
+                                Range: 3
+            Bottom:
+                Abilities:
+                    BMove:
+                        Move: 1
+        """;
+
+    private static RulesDatabase WithGust() =>
+        Rules() with { AbilityCards = Rules().AbilityCards.Add(905, AbilityCardParser.Parse(Samples.Root(GustCard))) };
+
+    /// <summary>A half in which the knight hits an ooze four hexes off, with Air strong at its start.</summary>
+    private static RecordedHalf FarHit(params string[] used) =>
+        Assert.Single(RecordedHalfExtractor.Extract(Journal(
+            [
+                Corridor,
+                Live("ActionSelection", 0).Replace("\"phase\":", "\"elements\":{\"Air\":\"Strong\"},\"phase\":", StringComparison.Ordinal),
+                Start("Attack", card: 905),
+                .. used.Select(element => Event($"'$type':'SEventElement','ElementSubType':'Consumed','Element':'{element}','ActorClassID':'KnightID','ActorType':'Player'")),
+                Hit("g1", 3, 2, card: 905),
+                Live("EndTurn", 0),
+            ])));
+
+    [Fact]
+    public void The_elements_a_half_used_are_read_with_it()
+    {
+        Assert.Equal(["Air"], FarHit("Air").ElementsUsed);
+        Assert.Empty(FarHit().ElementsUsed);
+    }
+
+    [Fact]
+    public void A_half_that_used_an_element_is_checked_with_its_consume()
+    {
+        var result = RecordedHalfCheck.Check(FarHit("Air"), WithGust());
+
+        Assert.Equal((HalfOutcome.Agree, "card 905 top, using Air"), (result.Outcome, result.Detail));
+        Assert.Equal(HalfSlot.Top, RecordedHalfCheck.SlotPlayed(FarHit("Air"), WithGust()));
+    }
+
+    [Fact]
+    public void A_half_that_used_none_is_checked_as_printed()
+    {
+        var result = RecordedHalfCheck.Check(FarHit(), WithGust());
+
+        Assert.Equal(HalfOutcome.Disagree, result.Outcome);
+    }
 
     private static string[] ChargeBottom(int endsAt) =>
         [Corridor, Live("ActionSelection", 0), Start("Move"), Start("Attack"), Hit("g1", 3, 2), Live("EndTurn", endsAt)];
@@ -170,6 +243,33 @@ public sealed class RecordedHalvesTests
 
         Assert.Same(entries[1], half.BeforeLine);
         Assert.Equal(1, half.EntriesBefore);
+    }
+
+    [Fact]
+    public void A_shield_the_half_gives_is_noted_for_each_figure_that_got_it()
+    {
+        var half = Assert.Single(RecordedHalfExtractor.Extract(Journal(
+            Corridor, Live("ActionSelection", 0), Start("Shield", strength: 2), Shielded("KnightID", 2), Shielded("WolfID", 1), Shielded("WolfID", 1), Live("EndTurn", 0))));
+
+        Assert.Equal([new RecordedShield("KnightID", 2), new RecordedShield("WolfID", 1), new RecordedShield("WolfID", 1)], half.Shielded);
+    }
+
+    [Fact]
+    public void A_shield_of_another_card_or_a_monsters_is_not_the_halfs()
+    {
+        var half = Assert.Single(RecordedHalfExtractor.Extract(Journal(
+            Corridor, Live("ActionSelection", 0), Start("Shield", strength: 2), Shielded("KnightID", 2),
+            Shielded("KnightID", 1, card: 905), Shielded("OozeID", 2, cardType: "MonsterAbility"), Live("EndTurn", 0))));
+
+        Assert.Equal([new RecordedShield("KnightID", 2)], half.Shielded);
+    }
+
+    [Fact]
+    public void A_half_that_gives_no_shield_notes_none()
+    {
+        var half = Assert.Single(RecordedHalfExtractor.Extract(Journal(ChargeBottom(endsAt: 3))));
+
+        Assert.Empty(half.Shielded);
     }
 
     [Fact]
@@ -522,12 +622,33 @@ public sealed class RecordedHalvesRealTests(RealExportFixture fixture, ITestOutp
             output.WriteLine($"    {detail}");
         foreach (var detail in results.Where(r => r.Outcome == HalfOutcome.Agree && r.Detail.Contains("the game's", StringComparison.Ordinal)).Select(r => r.Detail))
             output.WriteLine($"  agree with the game's move: {detail}");
+        foreach (var result in results.Where(r => !r.Half.ElementsUsed.IsEmpty))
+        {
+            output.WriteLine($"  used {string.Join("+", result.Half.ElementsUsed)} (round {result.Half.Round}, card {result.Half.CardId}): {result.Outcome}, {result.Detail}");
+            foreach (var line in ConsumeValues(result.Half, fixture.Database!))
+                output.WriteLine(line);
+        }
         var disagreements = results.Where(r => r.Outcome == HalfOutcome.Disagree).ToList();
         foreach (var result in disagreements)
             output.WriteLine($"  DISAGREE round {result.Half.Round} {result.Half.Actor} [{string.Join(",", result.Half.Abilities)}]: {result.Detail}");
 
         Assert.SkipWhen(results.Count(r => r.Outcome != HalfOutcome.Skipped) == 0, "None of the saved journals has a half that can be checked.");
         Assert.Empty(disagreements.Select(result => $"round {result.Half.Round} {result.Half.Actor}: {result.Detail}"));
+    }
+
+    /// <summary>The half with the elements it used against the half without them, in health on the printed numbers (§3o).</summary>
+    private static IEnumerable<string> ConsumeValues(RecordedHalf half, RulesDatabase rules)
+    {
+        if (RecordedHalfCheck.SlotPlayed(half, rules) is not { } slot || !rules.AbilityCards.TryGetValue(half.CardId, out var card))
+            return [];
+
+        var side = slot == HalfSlot.Top ? card.Top : card.Bottom;
+        var printed = CardEffects.Of(side);
+        return ElementPlays.Uses(half.Before.Elements, printed, side.Consumes)
+            .Where(use => use.Elements.Order(StringComparer.Ordinal).SequenceEqual(half.ElementsUsed.Order(StringComparer.Ordinal)))
+            .Select(use => string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"      worth {CardValues.HealthOf(printed, []):0.0} without, {CardValues.HealthOf(use.Effects, []):0.0} with ({string.Join(", ", use.Changes)})"));
     }
 
     /// <summary>Whether any figure that acted in the half stands somewhere else after it.</summary>

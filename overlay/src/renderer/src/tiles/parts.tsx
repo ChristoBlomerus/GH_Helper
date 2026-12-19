@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { TileId } from '../../../shared/layout'
+import { allHandsShared, type Sharing } from './sharingText'
 import './tileContent.css'
 
 interface TileShellProps {
@@ -43,6 +44,22 @@ export function ResumedNote({
 }): React.JSX.Element | null {
   if (resumedAtRound === undefined || resumedAtRound === null) return null
   return <p className="t-sub">Counted from round {resumedAtRound}: the game was resumed.</p>
+}
+
+/** A footnote that says all hands are shared when they are (docs/phase-4-plan.md §4c C8); nothing otherwise. */
+export function SharingNote({
+  sharing,
+  text
+}: {
+  sharing: Sharing
+  text: string
+}): React.JSX.Element | null {
+  if (!allHandsShared(sharing)) return null
+  return (
+    <p className="t-foot t-muted" data-testid="sharing-note">
+      {text}
+    </p>
+  )
 }
 
 /** The first cell of a character's row: the name, marked when it is a hero's summon. */

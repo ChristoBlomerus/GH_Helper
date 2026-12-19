@@ -28,81 +28,49 @@ public static class OverlayStateBuilder
 
     /// <param name="rules">The rules data, or null while it isn't available; names fall back to class IDs and the Deck tile says why it is empty.</param>
     /// <param name="rulesState">Why <paramref name="rules"/> is null, for the Deck tile.</param>
-    public static OverlayState Build(ScenarioSegment segment, RulesDatabase? rules, RulesState rulesState)
+    /// <param name="review">The moments of the scenario judged so far (docs/phase-4-plan.md §4f); none when the caller has no review to show.</param>
+    /// <param name="records">The campaign's records and which attempt this scenario is (docs/phase-4-review-plan.md §4l); null when records are off.</param>
+    public static OverlayState Build(ScenarioSegment segment, RulesDatabase? rules, RulesState rulesState, ReviewSnapshot? review = null, RecordsInput? records = null)
     {
         ArgumentNullException.ThrowIfNull(segment);
-        var live = segment.Live is { } line ? LiveState.From(line) : null;
-        var cards = rules is null ? null : CardOwnership.From(rules);
-        var report = ScenarioStats.From(segment.Events, segment.Round > 0 ? segment.Round : null, segment.Finished, cards, segment.ActiveCards);
+        var (live, party, report, conditions) = Analyse(segment, rules);
         var luck = rules is null ? ImmutableDictionary<ActorKey, LuckResult>.Empty : LuckIndex.From(segment.ModifierDraws, rules.Modifiers);
-        var context = new Context(segment, live, report, rules, rulesState, Members(segment.Events, live, rules), luck);
+        var context = new Context(segment, live, report, rules, rulesState, party.Rows, luck, conditions);
 
-        var scenario = new ScenarioInfo(segment.Index, segment.Round, segment.Phase, segment.ResumedAtRound, segment.Finished);
-        var tiles = new TileSet(Board(live), Damage(context), Support(context), Pace(context), Deck(context), Threat(context), Win(context), Cards(context));
-        return new OverlayState(scenario, tiles);
+        var scenario = new ScenarioInfo(segment.Index, segment.Round, segment.Phase, segment.ResumedAtRound, segment.Finished, live?.Sharing);
+        var tiles = new TileSet(Board(live), Damage(context), Support(context), Pace(context), Deck(context), Threat(context), Win(context), Cards(context), ReviewTileBuilder.Build(rules, rulesState, review ?? ReviewSnapshot.Empty), GoalTileBuilder.Build(segment, report, party.Rows, context.NameOf), Moments(context), Records(context, records));
+        return new OverlayState(scenario, tiles, CharactersOf(party.Rows));
     }
 
-    private sealed record Context(ScenarioSegment Segment, LiveState? Live, ScenarioReport Report, RulesDatabase? Rules, RulesState RulesState, ImmutableArray<ActorKey> Members, ImmutableDictionary<ActorKey, LuckResult> Luck)
+    /// <summary>
+    /// Each character's figures for the records, from the lines read so far (docs/phase-4-review-plan.md §4l). Worked out the way <see cref="Build"/>
+    /// does it, so what is saved is what the Records tile showed.
+    /// </summary>
+    internal static ImmutableDictionary<string, ImmutableDictionary<string, int>> RecordFigures(ScenarioSegment segment, RulesDatabase? rules)
+    {
+        ArgumentNullException.ThrowIfNull(segment);
+        var (_, party, report, conditions) = Analyse(segment, rules);
+        return RecordStats.Of(segment.Events, report, conditions, CharactersOf(party.Rows));
+    }
+
+    private static (LiveState? Live, PartyMembers Party, ScenarioReport Report, ConditionReport Conditions) Analyse(ScenarioSegment segment, RulesDatabase? rules)
+    {
+        var live = segment.Live is { } line ? LiveState.From(line) : null;
+        var cards = rules is null ? null : CardOwnership.From(rules);
+        var party = PartyMembers.Of(segment.Events, live, rules);
+        var report = ScenarioStats.From(segment.Events, segment.Round > 0 ? segment.Round : null, segment.Finished, cards, segment.ActiveCards, party.Classes);
+        return (live, party, report, ConditionLedger.From(segment));
+    }
+
+    /// <summary>The party's characters (not their summons), each once.</summary>
+    private static ImmutableArray<string> CharactersOf(ImmutableArray<ActorKey> members) =>
+        [.. members.Where(key => key.Type == PlayerType).Select(key => key.ClassId).Distinct(StringComparer.Ordinal)];
+
+    private sealed record Context(ScenarioSegment Segment, LiveState? Live, ScenarioReport Report, RulesDatabase? Rules, RulesState RulesState, ImmutableArray<ActorKey> Members, ImmutableDictionary<ActorKey, LuckResult> Luck, ConditionReport Conditions)
     {
         public ActorStats StatsOf(ActorKey key) => Report.Actors.TryGetValue(key, out var stats) ? stats : ActorStats.None(key);
 
         public string NameOf(ActorKey key) => ActorNames.Of(Rules, key.ClassId, key.Type == SummonType);
-    }
-
-    // ---- who gets a row ----
-
-    /// <summary>
-    /// Players and hero summons in order of first appearance (the live player order changes), live-only ones last. The game logs some
-    /// of a summon's own actions (its moves, say) with the actor type <c>Player</c>, so a class that is known to be a summon, from a
-    /// <c>HeroSummon</c> event, the live summons list or the rules, never gets a player row.
-    /// </summary>
-    private static ImmutableArray<ActorKey> Members(IReadOnlyList<JournalEvent> events, LiveState? live, RulesDatabase? rules)
-    {
-        var summonClasses = SummonClasses(events, live, rules);
-        var order = new List<ActorKey>();
-        var seen = new HashSet<ActorKey>();
-        void Note(string? classId, string? type)
-        {
-            if (string.IsNullOrEmpty(classId) || type is not (PlayerType or SummonType))
-                return;
-            if (type == PlayerType && summonClasses.Contains(classId))
-                return;
-            var key = new ActorKey(classId, type);
-            if (seen.Add(key))
-                order.Add(key);
-        }
-
-        foreach (var entry in events)
-        {
-            Note(entry.Str("ActorClassID"), entry.Str("ActorType"));
-            Note(entry.Str("ActedOnByClassID"), entry.Str("ActedOnType"));
-            Note(entry.Str("ActorClass"), entry.Str("ActorType"));
-        }
-        foreach (var player in live?.Players ?? [])
-            Note(player.ClassId, PlayerType);
-        foreach (var summon in live?.HeroSummons ?? [])
-            Note(summon.ClassId, SummonType);
-        return [.. order];
-    }
-
-    private static HashSet<string> SummonClasses(IReadOnlyList<JournalEvent> events, LiveState? live, RulesDatabase? rules)
-    {
-        var classes = new HashSet<string>(rules?.Summons.Keys ?? [], StringComparer.Ordinal);
-        foreach (var summon in live?.HeroSummons ?? [])
-            classes.Add(summon.ClassId);
-        foreach (var entry in events)
-        {
-            AddIfSummon(classes, entry.Str("ActorClassID"), entry.Str("ActorType"));
-            AddIfSummon(classes, entry.Str("ActedOnByClassID"), entry.Str("ActedOnType"));
-            AddIfSummon(classes, entry.Str("ActorClass"), entry.Str("ActorType"));
-        }
-        return classes;
-    }
-
-    private static void AddIfSummon(HashSet<string> classes, string? classId, string? type)
-    {
-        if (type == SummonType && !string.IsNullOrEmpty(classId))
-            classes.Add(classId);
     }
 
     // ---- tiles ----
@@ -143,7 +111,68 @@ public static class OverlayStateBuilder
                 stats.DamageAssist);
         });
         var (first, byRound) = RoundSeries(context.Report.EffectiveDamageByRound);
-        return new DamageTile([.. rows], first, byRound);
+        return new DamageTile([.. rows], first, byRound)
+        {
+            Conditions = ConditionRows(context, context.Conditions.OnMonsters),
+            Taken = ConditionRows(context, context.Conditions.OnYourSide),
+        };
+    }
+
+    /// <summary>
+    /// The ledger's rows by who put the condition on, one per applier and condition. The game types a summon as a player in some events and as
+    /// a hero summon in others, so rows of one class are added together, and the party's own are named from the party list.
+    /// </summary>
+    private static ImmutableArray<ConditionDamageRow> ConditionRows(Context context, IEnumerable<ConditionRow> rows) =>
+    [
+        .. rows
+            .GroupBy(row => (row.Applier.ClassId, row.Condition))
+            .Select(group =>
+            {
+                var (name, isSummon) = ApplierName(context, group.First().Applier);
+                var rounds = group.Sum(row => row.RoundsActive);
+                var damage = group.Sum(row => row.Damage);
+                return new ConditionDamageRow(group.Key.ClassId, name, isSummon, group.Key.Condition, group.Sum(row => row.PutOn), rounds, damage, rounds == 0 ? null : Math.Round((double)damage / rounds, LuckDigits), group.Sum(row => row.Cured));
+            })
+            .OrderByDescending(row => row.Damage)
+            .ThenBy(row => row.Name, StringComparer.Ordinal)
+            .ThenBy(row => row.Condition, StringComparer.Ordinal),
+    ];
+
+    private static MomentsTile Moments(Context context) =>
+        MomentsTileBuilder.Build(
+            context.Segment,
+            context.Rules,
+            context.RulesState,
+            classId => MemberName(context, classId),
+            classId => GhCoach.Engine.Advisor.ActorNames.OfMonster(context.Rules, classId));
+
+    private static RecordsTile Records(Context context, RecordsInput? records)
+    {
+        var characters = CharactersOf(context.Members);
+        return RecordsBook.TileOf(
+            context.Segment,
+            records,
+            [.. characters.Select(classId => (classId, MemberName(context, classId)))],
+            () => RecordStats.Of(context.Segment.Events, context.Report, context.Conditions, characters));
+    }
+
+    /// <summary>A party member's name from its class id: the party list says whether it is a summon, and a class it does not list is named as a character.</summary>
+    private static string MemberName(Context context, string classId)
+    {
+        var member = context.Members.FirstOrDefault(key => key.ClassId == classId);
+        return context.NameOf(member.ClassId is null ? new ActorKey(classId, PlayerType) : member);
+    }
+
+    private static (string Name, bool IsSummon) ApplierName(Context context, ActorKey applier)
+    {
+        if (string.IsNullOrEmpty(applier.ClassId))
+            return ("Unknown", false);
+        if (applier.Type is "Enemy" or "Enemy2")
+            return (GhCoach.Engine.Advisor.ActorNames.OfMonster(context.Rules, applier.ClassId), false);
+
+        var member = context.Members.FirstOrDefault(key => key.ClassId == applier.ClassId);
+        var key = member.ClassId is null ? applier : member;
+        return (context.NameOf(key), key.Type == SummonType);
     }
 
     private static (int FirstRound, ImmutableArray<int> Values) RoundSeries(ImmutableSortedDictionary<int, int> byRound)
@@ -227,7 +256,7 @@ public static class OverlayStateBuilder
     {
         var name = context.NameOf(key);
         if (player.ModifierDeck is not { } deck)
-            return new DeckRow(key.ClassId, name, Hidden: true, Math.Max(0, player.ModifierDeckCount), 0, 0, 0, 0, false, 0, false, []);
+            return new DeckRow(key.ClassId, name, Hidden: true, Math.Max(0, player.ModifierDeckCount), 0, 0, 0, 0, false, 0, false, [], player.IsMine);
 
         var summary = DeckSummarizer.Summarize(deck, rules.Modifiers, BaseAttacks);
         return new DeckRow(
@@ -242,7 +271,8 @@ public static class OverlayStateBuilder
             summary.ShufflePending,
             summary.UnknownCards,
             summary.AfterReshuffle,
-            [.. summary.Odds.Select(RoundedOdds)]);
+            [.. summary.Odds.Select(RoundedOdds)],
+            player.IsMine);
     }
 
     private static ThreatTile Threat(Context context)

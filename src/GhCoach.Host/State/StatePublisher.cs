@@ -1,3 +1,4 @@
+using GhCoach.Engine.RulesData;
 using GhCoach.Host.Protocol;
 using GhCoach.Host.Rules;
 
@@ -25,6 +26,8 @@ public sealed class StatePublisher(
     private readonly DateTimeOffset _startedAt = time.GetUtcNow();
     private int _catchUpReads;
     private long _sequence;
+    private RulesDatabase? _cataloguedRules;
+    private string _cataloguedClasses = string.Empty;
 
     /// <summary>
     /// Sends status and state at once, then on the clock until cancelled (a normal end) or until stdout is gone. Anything else that goes
@@ -97,7 +100,27 @@ public sealed class StatePublisher(
             else
                 _lagSamples.Add(lag);
         }
+        PublishCatalogue(state);
         writer.Write(new StateMessage(ProtocolVersion.Current, "state", ++_sequence, state.Scenario, state.Tiles), ProtocolJson.Default.StateMessage);
+    }
+
+    /// <summary>
+    /// Sends the party classes' cards (docs/phase-4-plan.md §4d D5) the first time the rules and the party are both known, and again when
+    /// either changes, ahead of the state that may name those cards. The overlay keeps the latest, so a reloaded page gets it too.
+    /// </summary>
+    private void PublishCatalogue(OverlayState state)
+    {
+        var database = rules.Current.Database;
+        if (database is null || state.PartyClasses.IsDefaultOrEmpty)
+            return;
+        var classes = string.Join('|', state.PartyClasses);
+        if (ReferenceEquals(database, _cataloguedRules) && classes == _cataloguedClasses)
+            return;
+        _cataloguedRules = database;
+        _cataloguedClasses = classes;
+        var message = CatalogueBuilder.Build(database, state.PartyClasses);
+        if (!message.Classes.IsEmpty)
+            writer.Write(message, ProtocolJson.Default.CatalogueMessage);
     }
 
     public void PublishStatus()

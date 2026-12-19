@@ -33,31 +33,41 @@ internal sealed record CardChoice(
     Func<LiveBoard, MonsterReply> Reply,
     Func<LiveBoard, MonsterReply>? Next,
     MonsterReply Forecast,
-    Func<LiveBoard, int, MonsterByCard?>? Solve = null);
+    Func<LiveBoard, int, MonsterByCard?>? Solve = null)
+{
+    /// <summary>What a card the choice sends to the lost pile costs the character (§3i, item 16).</summary>
+    public StaminaPrice Stamina { get; init; } = StaminaPrice.Free;
+}
 
 /// <summary>
-/// The start each lead of a card choice is weighed on (docs/phase-3-plan.md §3i, items 8 to 12a; §3j, A6 and A7). The kinds likelier than
-/// not to act before the lead have moved (<see cref="OpeningBoard"/>) and the damage expected first has come off the party; what the
-/// monsters still do is their cards from the lead up. Another character's summon takes a monster out of that reply card by card, by when
-/// its owner acts against the card (item 12a), and counts against your own plays on it by when its owner acts against your lead (A7).
-/// Then your summons act, just before you do (A6); one the monsters are expected to kill before you does not. Leads that come to the same
-/// share one start, made once, from whichever thread asks first.
+/// The starts each lead of a card choice is weighed on (docs/phase-3-plan.md §3i, items 8 to 12a; §3j, A6 and A7; §3l), one for each of
+/// its cases (<see cref="LeadCases"/>). The kinds that come first in a case have moved (<see cref="OpeningBoard"/>) and the damage expected
+/// first has come off the party; what the monsters still do is their cards from the lead up. A split deck draws only the cards on its side
+/// of the lead in each case, and every other deck any of its cards. Another character's summon takes a monster out of that reply card by
+/// card, by when its owner acts against the card (item 12a), and counts against your own plays on it by when its owner acts against your
+/// lead (A7). Then your summons act, just before you do (A6); one the monsters are expected to kill before you does not. Leads that come to
+/// the same share one start, made once, from whichever thread asks first.
 /// </summary>
 internal static class LeadStarts
 {
     private static readonly ImmutableDictionary<string, double> NoShields = ImmutableDictionary<string, double>.Empty;
 
-    /// <summary>The start of a lead at an initiative; it may be asked from several threads.</summary>
-    public static Func<int, LeadStart> AtChoice(CardChoice choice)
+    /// <summary>The start of each case of a lead at an initiative, likeliest first; it may be asked from several threads.</summary>
+    public static Func<int, ImmutableArray<LeadStart>> AtChoice(CardChoice choice)
     {
         ArgumentNullException.ThrowIfNull(choice);
+
+        // The leads and their cases move the monsters over many of the same boards: each monster is solved once on each. A board's forecast
+        // needs no such care here, being remembered where it is made (TurnAdvisor.MonstersReply).
+        if (choice.Solve is { } solve)
+            choice = choice with { Solve = OncePerBoard(solve) };
         var state = StateOn(choice, choice.Board, choice.Reply, ImmutableHashSet<string>.Empty);
         var hands = OtherSummons.AtChoice(state, choice.Commands)
             .Select(summon => choice.Commands.Owners[state.Live.Figures[summon].ClassId])
             .Distinct(StringComparer.Ordinal)
             .ToImmutableDictionary(owner => owner, owner => HandOf(choice, owner), StringComparer.Ordinal);
         var made = new ConcurrentDictionary<string, Lazy<LeadStart>>(StringComparer.Ordinal);
-        var openings = new ConcurrentDictionary<string, Lazy<OpeningBoard>>(StringComparer.Ordinal); // where the monsters go turns on the cards' split alone
+        var cases = new ConcurrentDictionary<string, Lazy<ImmutableArray<LeadCase>>>(StringComparer.Ordinal); // where the monsters go turns on the cards' split alone
 
         return initiative =>
         {
@@ -65,10 +75,16 @@ internal static class LeadStarts
             var first = hands.ToImmutableDictionary(pair => pair.Key, pair => OtherSummons.ChanceFirstAtChoice(pair.Value, initiative), StringComparer.Ordinal);
             var chances = first.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => string.Create(CultureInfo.InvariantCulture, $"{pair.Key}={pair.Value:R}"));
             var signature = $"{lead.Signature}|{string.Join(';', chances)}";
-            OpeningBoard Opening() => openings.GetOrAdd(
+            LeadStart Start(LeadCase one)
+            {
+                var own = one.Splits.IsEmpty ? signature : $"{signature}|{string.Join(',', one.Splits.Select(side => $"{side.Deck}{(side.First ? '+' : '-')}"))}";
+                return made.GetOrAdd(own, _ => new Lazy<LeadStart>(() => Make(choice, own, lead, one, hands, first), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+            }
+
+            var ofLead = cases.GetOrAdd(
                 lead.Signature,
-                _ => new Lazy<OpeningBoard>(() => OpeningBoard.For(choice.Board, choice.Forecast, lead, choice.Solve), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
-            return made.GetOrAdd(signature, _ => new Lazy<LeadStart>(() => Make(choice, signature, lead, Opening(), hands, first), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+                _ => new Lazy<ImmutableArray<LeadCase>>(() => LeadCases.Of(choice.Board, choice.Forecast, lead, choice.Solve), LazyThreadSafetyMode.ExecutionAndPublication));
+            return [.. ofLead.Value.Select(Start)];
         };
     }
 
@@ -76,38 +92,69 @@ internal static class LeadStarts
         CardChoice choice,
         string signature,
         Lead lead,
-        OpeningBoard opening,
-        ImmutableDictionary<string, int[]> hands,
+        LeadCase one,
+        ImmutableDictionary<string, ImmutableArray<int>> hands,
         ImmutableDictionary<string, double> first)
     {
-        var moved = StateOn(choice, opening.Board, choice.Reply, opening.Acted);
+        // In a case, a split deck draws only the cards on its side of the lead (§3l, decision 4); every other deck draws any of its own.
+        MonsterReply InCase(MonsterReply reply) =>
+            one.Splits.Aggregate(reply, (cut, side) => cut.Keeping(side.Deck, part => side.First == (part.Initiative < lead.Initiative)));
+        MonsterReply Drawn(LiveBoard board) => InCase(choice.Reply(board));
+
+        var opening = one.Opening;
+        var moved = StateOn(choice, opening.Board, Drawn, opening.Acted);
         // The others' summons act on the board the monsters that come first leave, whenever their owners do.
         var others = OtherSummons.Played(
             moved,
             OtherSummons.AtChoice(moved, choice.Commands),
             choice.Commands,
             owner => TurnAdvisor.DeckOf(choice.Rules, choice.Players, owner),
-            new GreedyTurn.ExposureCache(choice.Reply));
+            new GreedyTurn.ExposureCache(Drawn));
         var survives = OtherSummons.Survives(others, (owner, initiative) => OtherSummons.ChanceByAtChoice(hands[owner], initiative));
 
-        // What comes first is forecast from where the monsters stood, so what the summons may kill is looked up where they ended up.
-        var movedTo = opening.From.ToImmutableDictionary(pair => pair.Value, pair => pair.Key, StringComparer.Ordinal);
-        var comingFirst = choice.Forecast.Thinned((monster, initiative) => survives(movedTo.GetValueOrDefault(monster, monster), initiative)).Before(lead);
-        var damage = SongPricing.TakenByClass(Coming.Of(comingFirst, choice.Board), moved.Songs, moved, NoShields).ToList();
+        // What comes first is forecast from where the monsters stood. It can be forecast again without a summon, for the attacks that come
+        // after the summon's death (§3k).
+        Coming ComingFirst(MonsterReply reply, LiveBoard board) =>
+            Coming.Of(reply.Thinned(survives).Before(lead), board)
+                .RemadeBy(figures =>
+                {
+                    var rest = Coming.BoardWithout(board, figures);
+                    return ComingFirst(Drawn(rest), rest);
+                });
+
+        var damage = SongPricing.TakenByClass(ComingFirst(InCase(choice.Forecast), choice.Board), moved.Songs, moved, NoShields).ToList();
         var forecast = damage.ToImmutableDictionary(of => of.ClassId, of => of.Forecast, StringComparer.Ordinal);
 
-        MonsterReply After(LiveBoard board) => choice.Reply(board).Thinned(survives).After(lead);
+        MonsterReply After(LiveBoard board) => Drawn(board).Thinned(survives).After(lead);
         var start = Spent(StateOn(choice, opening.Hurt(forecast).Board, After, opening.Acted), choice.Board, forecast);
         start = OtherSummons.Before(start, others, owner => first[owner]);
         var yours = Standing(choice.Board, OpeningSummons.BeforeChoice(start, choice.Commands), forecast);
         start = OpeningSummons.Play(start, yours, choice.Commands, choice.Deck, new GreedyTurn.ExposureCache(After));
 
-        return new LeadStart(signature, start, After) { TakenBefore = damage.Sum(of => of.Taken), Timing = lead.Decks };
+        return new LeadStart(signature, start, After)
+        {
+            Weight = one.Weight,
+            Splits = one.Splits,
+            TakenBefore = damage.Sum(of => of.Taken),
+            Timing = lead.Decks,
+        };
+    }
+
+    /// <summary>
+    /// The solver asked once for each monster on each board: where a monster goes turns on the two alone, and boards are told apart as the
+    /// forecast tells them apart (<see cref="TurnAdvisor.ForecastKey"/>). Safe from several threads.
+    /// </summary>
+    private static Func<LiveBoard, int, MonsterByCard?> OncePerBoard(Func<LiveBoard, int, MonsterByCard?> solve)
+    {
+        var solved = new ConcurrentDictionary<(string Board, int Figure), Lazy<MonsterByCard?>>();
+        return (board, figure) => solved.GetOrAdd(
+            (TurnAdvisor.ForecastKey(board), figure),
+            _ => new Lazy<MonsterByCard?>(() => solve(board, figure), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
     }
 
     private static TurnState StateOn(CardChoice choice, LiveBoard board, Func<LiveBoard, MonsterReply> reply, ImmutableHashSet<string> moved) =>
         TurnAdvisor.WithLasting(
-            TurnState.For(choice.Map, board, choice.Actor), choice.Rules, choice.Players, choice.Commands, reply, choice.Next, choice.Before, choice.Round, moved);
+            TurnState.For(choice.Map, board, choice.Actor), choice.Rules, choice.Players, choice.Commands, reply, choice.Next, choice.Before, choice.Round, moved, choice.Stamina);
 
     /// <summary>
     /// The start with every summon the damage expected first takes all of left with nothing more to lose: the board keeps it on 1
@@ -130,16 +177,5 @@ internal static class LeadStarts
         return figure.Health > 0 && forecast.GetValueOrDefault(figure.ClassId) / Math.Max(1, ofClass) >= figure.Health;
     }
 
-    /// <summary>
-    /// The initiatives of the cards a character chooses from: the hand, with any already chosen put back, so that the choice itself is not
-    /// read. Empty when the line does not list them.
-    /// </summary>
-    private static int[] HandOf(CardChoice choice, string classId) =>
-    [
-        .. choice.Players
-            .Where(player => player.ClassId == classId)
-            .SelectMany(player => player.HandCards.Concat(player.RoundCards))
-            .Where(choice.Rules.AbilityCards.ContainsKey)
-            .Select(id => choice.Rules.AbilityCards[id].Initiative),
-    ];
+    private static ImmutableArray<int> HandOf(CardChoice choice, string classId) => AllyTiming.Of(choice.Rules, choice.Players, choice.Board, classId);
 }

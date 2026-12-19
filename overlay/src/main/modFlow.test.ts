@@ -310,6 +310,44 @@ describe('the default journal folder', () => {
   })
 })
 
+describe('the plugin’s own folder', () => {
+  test('is not known before the host has been asked', () => {
+    expect(rig([answer()]).flow.pluginFolder).toBeNull()
+  })
+
+  test('is BepInEx\\GhCoach in the game folder once a status shows the game and the plugin', async () => {
+    const r = rig([answer()])
+
+    await r.flow.refresh()
+
+    expect(r.flow.pluginFolder).toBe(join(GAME, 'BepInEx', 'GhCoach'))
+  })
+
+  test('is not known while the plugin is not installed', async () => {
+    const r = rig([answer(MISSING)])
+
+    await r.flow.refresh()
+
+    expect(r.flow.pluginFolder).toBeNull()
+  })
+
+  test('is not known when the game was not found', async () => {
+    const r = rig([answer({ gameFound: false, pluginInstalled: false, pluginVersion: null })])
+
+    await r.flow.refresh()
+
+    expect(r.flow.pluginFolder).toBeNull()
+  })
+
+  test('is not known when the host could not answer', async () => {
+    const r = rig([{ ok: false, outcome: 'Failed', message: 'the host did not answer' }])
+
+    await r.flow.refresh()
+
+    expect(r.flow.pluginFolder).toBeNull()
+  })
+})
+
 describe('the Export YML hint', () => {
   test('is shown once when the game’s export folder is missing, and remembered', async () => {
     const r = rig([answer()], { settings: { exportHintShown: false }, exportFolderExists: false })

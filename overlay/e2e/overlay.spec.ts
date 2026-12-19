@@ -62,15 +62,20 @@ test('the renderer is isolated: only the fixed calls exist, no Node, and a stric
   }))
 
   expect([...probe.bridge].sort()).toEqual([
+    'getCardSharing',
+    'getCatalogue',
     'getDisplay',
     'getLayout',
     'onAsk',
+    'onCardSharing',
+    'onCatalogue',
     'onCommand',
     'onDisplay',
     'onMode',
     'onState',
     'onStatus',
-    'saveLayout'
+    'saveLayout',
+    'setCardSharing'
   ])
   expect(probe.require).toBe('undefined')
   expect(probe.process).toBe('undefined')

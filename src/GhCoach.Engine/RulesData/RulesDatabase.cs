@@ -22,6 +22,9 @@ public sealed record RulesDatabase(
     LocalizationTable Text,
     ImportDiagnostics Diagnostics)
 {
+    /// <summary>What a trap and hazardous terrain do by scenario level, from the played mode's <c>Headquarters.yml</c>.</summary>
+    public GroundDamageTable GroundDamage { get; init; } = GroundDamageTable.None;
+
     /// <summary>A class's ability cards in ID order.</summary>
     public ImmutableArray<AbilityCard> CardsOf(string classId) =>
         [.. AbilityCards.Values.Where(card => card.ClassId == classId).OrderBy(card => card.Id)];

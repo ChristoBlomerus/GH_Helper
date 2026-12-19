@@ -17,6 +17,15 @@ public enum SongKind
 
     /// <summary>The enemies attack with disadvantage.</summary>
     Disadvantage,
+
+    /// <summary>The covered figures' attacks are stronger (§3q): Power Ballad, Captivating Performance.</summary>
+    AttackBonus,
+
+    /// <summary>The covered figures' attacks wound (§3q): Wistful Wounding.</summary>
+    Wounding,
+
+    /// <summary>The singer curses an enemy at the start of each of her turns (§3q): Nightmare Serenade.</summary>
+    Cursing,
 }
 
 /// <summary>Whom a song covers, judged from the singer: <see cref="Allies"/> are everyone on her side but her.</summary>
@@ -40,6 +49,9 @@ public sealed record Song(int CardId, SongKind Kind, int Amount, int Range, Song
 
     /// <summary>How much the song adds to the range of every ranged attack of a figure it covers (Song of Speed adds 1).</summary>
     public int RangeBonus { get; init; }
+
+    /// <summary>An attack bonus that each covered figure gets on one attack of its turn (Power Ballad), not on every one.</summary>
+    public bool OncePerTurn { get; init; }
 
     /// <summary>Whether the advisor can say what the song is worth.</summary>
     public bool IsPriced => Kind != SongKind.Other;

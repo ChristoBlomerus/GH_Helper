@@ -81,6 +81,12 @@ public sealed class ScenarioSegment
     /// <summary>The latest <c>map</c> line (the revealed board), if any; the plugin writes a new one when doors open or tiles are revealed.</summary>
     public JournalEvent? Map { get; private set; }
 
+    /// <summary>
+    /// Which campaign and scenario this is, from the latest <c>scenario</c> line (plugin 0.4.0); null for a journal from before it. The line
+    /// comes right after the phase line that starts the scenario, so it belongs to the segment that line opened.
+    /// </summary>
+    public ScenarioKey? Scenario { get; private set; }
+
     /// <summary>The scenario has reached its first card selection, so it is properly under way.</summary>
     internal bool ReachedCardSelection { get; private set; }
 
@@ -181,6 +187,9 @@ public sealed class ScenarioSegment
                 break;
             case JournalKind.Map:
                 Map = entry;
+                break;
+            case JournalKind.Scenario:
+                Scenario = ScenarioKey.From(entry);
                 break;
         }
     }

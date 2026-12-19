@@ -16,10 +16,17 @@ import { homedir } from 'os'
 import { join } from 'path'
 import icon from '../../resources/icon.png?asset'
 import { describeStatus } from '../shared/appStatus'
-import { ASK_CHANNEL, COMMAND_CHANNEL, DISPLAY_CHANNEL } from '../shared/channels'
+import type { CardSharing, CardSharingView } from '../shared/cardSharing'
+import {
+  ASK_CHANNEL,
+  CARD_SHARING_CHANNEL,
+  COMMAND_CHANNEL,
+  DISPLAY_CHANNEL
+} from '../shared/channels'
 import { toggleEdit, toggleVisibility, type OverlayMode } from '../shared/overlayMode'
 import { createAskController } from './askController'
 import { toDisplayInfo } from './displayInfo'
+import { createCardSharing } from './cardSharing'
 import { errorForLog, errorSummary } from './errorText'
 import { nodeFileOps } from './fileOps'
 import { registerHotkeys } from './hotkeys'
@@ -28,6 +35,7 @@ import { createCappedLog, HOST_LOG_MAX_BYTES, spawnHost } from './hostProcess'
 import { createHostRelay } from './hostRelay'
 import { createHostSupervisor, type Scheduler } from './hostSupervisor'
 import { registerLayoutIpc } from './layoutIpc'
+import { registerSharingIpc } from './sharingIpc'
 import { createLayoutStore } from './layoutStore'
 import { createModDialogs } from './modDialogs'
 import { createModFlow } from './modFlow'
@@ -143,12 +151,14 @@ async function start(): Promise<void> {
   let statusLine = ''
   // Only the end-to-end tests set this, to stand in for a second monitor; see the test hook at the end of start().
   let forcedDisplayKey: string | undefined
+  // The same, for the size: tiles are laid out as on a display of this size (the fit test measures them on 2560x1440 and 1920x1080).
+  let forcedDisplaySize: { width: number; height: number } | undefined
 
   const currentDisplayInfo = (): ReturnType<typeof toDisplayInfo> =>
     toDisplayInfo(
       {
-        width: selectedDisplay.bounds.width,
-        height: selectedDisplay.bounds.height,
+        width: forcedDisplaySize?.width ?? selectedDisplay.bounds.width,
+        height: forcedDisplaySize?.height ?? selectedDisplay.bounds.height,
         scaleFactor: selectedDisplay.scaleFactor
       },
       forcedDisplayKey
@@ -158,6 +168,7 @@ async function start(): Promise<void> {
   registerLayoutIpc(ipcMain, {
     owns: (sender) => overlay.owns(sender),
     display: currentDisplayInfo,
+    catalogue: () => relay.catalogue,
     store: layoutStore
   })
 
@@ -169,7 +180,8 @@ async function start(): Promise<void> {
       statusLine = next
       refreshTraySoon()
     },
-    onAdvice: (message) => asks.onAdvice(message)
+    onAdvice: (message) => asks.onAdvice(message),
+    onPlan: (message) => asks.onPlan(message)
   })
 
   const scheduler: Scheduler = {
@@ -210,6 +222,7 @@ async function start(): Promise<void> {
       relay.sendCurrent()
       asks.sendCurrent()
       pushDisplay()
+      pushSharing(true) // a reloaded page has forgotten the choice
     }
   })
   overlay.setOpacity(settings.current.opacity)
@@ -243,12 +256,15 @@ async function start(): Promise<void> {
             hotkeys: settings.current.hotkeys,
             opacity: settings.current.opacity,
             statusLine: statusLine || describeStatus(relay.status),
-            gamePluginLines: modFlow.lines
+            gamePluginLines: modFlow.lines,
+            cardSharing: cardSharing.mode,
+            canChooseSharing: cardSharing.canChoose
           },
           actions
         )
       )
     )
+    pushSharing() // the tray and the toolbar show the same choice; whatever changes one refreshes the other
   }
 
   // The status line changes with almost every status message; rebuilding the menu that often would flicker or close an open one.
@@ -320,8 +336,54 @@ async function start(): Promise<void> {
       await supervisor.restart()
       refreshTray()
     },
-    onChange: refreshTraySoon,
+    // A status that shows the plugin in place is also when its sharing file can be put right with the saved choice.
+    onChange: () => {
+      refreshTraySoon()
+      void cardSharing.sync()
+    },
     log
+  })
+
+  // Whose cards the plugin lists (docs/phase-4-plan.md §4c): the choice is saved here and told to the plugin through its sharing.json.
+  const cardSharing = createCardSharing({
+    files: nodeFileOps,
+    folder: () => modFlow.pluginFolder,
+    current: () => settings.current.cardSharing,
+    save: async (mode) => {
+      await settings.update({ cardSharing: mode })
+    },
+    log,
+    onChange: refreshTray
+  })
+
+  // The toolbar's copy of the tray's "Cards shared" choice (§4c C8): the same choice, the same error, the same tray refresh.
+  const sharingView = (): CardSharingView => ({
+    mode: cardSharing.mode,
+    canChoose: cardSharing.canChoose
+  })
+  let lastSharingSent = ''
+  function pushSharing(force = false): void {
+    const view = sharingView()
+    const key = `${view.mode}:${view.canChoose}`
+    if (!force && key === lastSharingSent) return
+    lastSharingSent = key
+    overlay.send(CARD_SHARING_CHANNEL, view)
+  }
+  const chooseSharing = async (mode: CardSharing): Promise<boolean> => {
+    const chosen = await cardSharing.choose(mode)
+    if (!chosen) {
+      dialog.showErrorBox(
+        'GhCoach',
+        'Could not change which cards are shared. Details are in the log (Tray > Open data folder).'
+      )
+    }
+    refreshTray() // a failed choice must not leave the tray, or the toolbar, showing the new one
+    return chosen
+  }
+  registerSharingIpc(ipcMain, {
+    owns: (sender) => overlay.owns(sender),
+    view: sharingView,
+    choose: chooseSharing
   })
 
   const chooseFolder = async (title: string, key: 'journalDir' | 'rulesDir'): Promise<void> => {
@@ -372,6 +434,10 @@ async function start(): Promise<void> {
     removeGamePlugin: () => runInBackground('Removing the game plugin', () => modFlow.remove()),
     chooseGameFolder: () =>
       runInBackground('Choosing the game folder', () => modFlow.chooseGameFolder()),
+    setCardSharing: (mode) =>
+      runInBackground('Choosing which cards are shared', async () => {
+        await chooseSharing(mode)
+      }),
     openDataFolder: () => void shell.openPath(dataDir),
     quit: () => app.quit()
   }
@@ -412,6 +478,11 @@ async function start(): Promise<void> {
         gamePluginLines: () => modFlow.lines,
         setDisplayKey: (key: string | null) => {
           forcedDisplayKey = key ?? undefined
+          pushDisplay()
+        },
+        setDisplaySize: (width: number, height: number) => {
+          forcedDisplaySize = { width, height }
+          forcedDisplayKey = `e2e-${width}x${height}`
           pushDisplay()
         }
       }

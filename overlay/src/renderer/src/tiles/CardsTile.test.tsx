@@ -38,6 +38,17 @@ describe('CardsTile', () => {
     expect(screen.getByText('No cards in hand')).toBeInTheDocument()
   })
 
+  it('says there are no cards in hand when only a discard or lost pile is listed', () => {
+    const spent = berserker.cards.map((card) => ({
+      ...card,
+      inRound: false,
+      pile: 'discard' as const
+    }))
+    render(<CardsTile tile={{ ...tile, characters: [{ ...berserker, cards: spent }] }} />)
+
+    expect(screen.getByText('No cards in hand')).toBeInTheDocument()
+  })
+
   it('shows a dash where no card can do that', () => {
     const attackOnly = { ...berserker, cards: [berserker.cards[0]] }
     render(<CardsTile tile={{ ...tile, characters: [attackOnly] }} />)
@@ -70,6 +81,33 @@ describe('CardsTile', () => {
 
     expect(screen.getByText(text)).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('marks a character that is another player’s as an ally, and not one of yours', () => {
+    render(<CardsTile tile={tile} />)
+
+    expect(
+      within(screen.getByRole('row', { name: /Sawbones/ })).getByText('ally')
+    ).toBeInTheDocument()
+    expect(within(screen.getByRole('row', { name: /Berserker/ })).queryByText('ally')).toBeNull()
+  })
+
+  it('says all hands are shared when they are, and nothing about it otherwise', () => {
+    const { rerender } = render(<CardsTile tile={tile} sharing="all" />)
+    expect(screen.getByTestId('sharing-note')).toHaveTextContent('All hands shared')
+
+    rerender(<CardsTile tile={tile} sharing="yours" />)
+
+    expect(screen.queryByTestId('sharing-note')).not.toBeInTheDocument()
+  })
+
+  it('says why a hand is hidden: another player’s, or sharing is off', () => {
+    const { rerender } = render(<CardsTile tile={tile} sharing="yours" />)
+    expect(screen.getByText(/co-op: only your own are shown/)).toBeInTheDocument()
+
+    rerender(<CardsTile tile={tile} sharing="none" />)
+
+    expect(screen.getByText(/card sharing is off/)).toBeInTheDocument()
   })
 
   it('says so when the live data has no characters yet', () => {

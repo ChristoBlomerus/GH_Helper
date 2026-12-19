@@ -56,6 +56,7 @@ public static class CardConditions
     public const string Curse = "Curse";
     public const string Wound = "Wound";
     public const string Strengthen = "Strengthen";
+    public const string Bless = "Bless";
 
     private const string AttackType = "Attack";
     private const string OnAttackKey = "OnAttackCondition";
@@ -121,9 +122,30 @@ public static class CardConditions
         return [.. Written(ability).Distinct(StringComparer.Ordinal)];
     }
 
+    /// <summary>Whether an ability puts a Bless or a Strengthen on its own side, and on no enemy (§3q).</summary>
+    public static bool IsForFriends(CardEffect ability)
+    {
+        ArgumentNullException.ThrowIfNull(ability);
+        var filter = FilterOf(ability.Raw);
+        return IsCondition(ability.Type)
+            && filter.Contains("Ally")
+            && !filter.Contains("Enemy")
+            && PutBy(ability) is var put
+            && !put.IsEmpty
+            && put.All(condition => condition is Bless or Strengthen);
+    }
+
+    /// <summary>Whether an ability puts conditions on every enemy and every ally alike (§3q, Mass Extinction).</summary>
+    public static bool IsForAll(CardEffect ability)
+    {
+        ArgumentNullException.ThrowIfNull(ability);
+        var filter = FilterOf(ability.Raw);
+        return IsCondition(ability.Type) && ability.Targets < 0 && filter.Contains("Enemy") && filter.Contains("Ally") && PutBy(ability).Any(IsPriced);
+    }
+
     /// <summary>
     /// Whether the advisor picks targets for a condition ability: it puts one the advisor counts, on enemies only. One that also lands on its
-    /// own side (Mass Extinction) is left as printed, since counting only what it does to the enemies would overrate it.
+    /// own side is taken whole (<see cref="IsForAll"/>), since counting only what it does to the enemies would overrate it.
     /// </summary>
     public static bool IsAimed(CardEffect ability)
     {

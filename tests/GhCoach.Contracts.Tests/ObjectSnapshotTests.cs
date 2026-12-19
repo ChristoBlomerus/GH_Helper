@@ -147,6 +147,137 @@ public sealed class ObjectSnapshotTests
         Assert.Equal(ObjectSnapshot.MaxListItems, json.Split("\"Numbers\":[")[1].Split(']')[0].Split(',').Length);
     }
 
+    // The shapes of docs/phase-4-plan.md §4c, decision 6. The classes are named as the game's types are, because the plugin matches by name.
+
+    private sealed class TileIndex
+    {
+        public int X;
+
+        public int Y;
+    }
+
+    private enum Condition
+    {
+        Poison,
+        Wound,
+    }
+
+    private sealed class NegativeConditionPair
+    {
+        public Condition NegativeCondition;
+
+        public int RoundDuration = 2;
+    }
+
+    private sealed class PushedActorStats
+    {
+        public string Name = "Jane's Hero";
+
+        public int DistanceMoved;
+
+        public TileIndex? MovedFromPoint;
+
+        public TileIndex? MovedToPoint;
+    }
+
+    private sealed class MoveEvent
+    {
+        public TileIndex MovedFromPoint { get; set; } = new() { X = 2, Y = 5 };
+
+        public TileIndex MovedToPoint { get; set; } = new() { X = 4, Y = 5 };
+
+        public int TilesMoved { get; set; } = 2;
+    }
+
+    private sealed class PushEvent
+    {
+        public List<PushedActorStats> ActorsDistanceMoved { get; set; } = [];
+    }
+
+    private sealed class ConditionEvent
+    {
+        public List<NegativeConditionPair> NegativeConditions { get; set; } = [];
+    }
+
+    private static PushedActorStats Push(int distance, TileIndex? from, TileIndex? to) =>
+        new() { DistanceMoved = distance, MovedFromPoint = from, MovedToPoint = to };
+
+    [Fact]
+    public void Writes_the_two_hexes_of_a_move_as_x_and_y()
+    {
+        var json = Json(new MoveEvent());
+
+        Assert.Contains("\"MovedFromPoint\":[2,5]", json, StringComparison.Ordinal);
+        Assert.Contains("\"MovedToPoint\":[4,5]", json, StringComparison.Ordinal);
+        Assert.Contains("\"TilesMoved\":2", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Writes_a_push_as_distance_and_two_hexes_and_never_the_name()
+    {
+        var json = Json(new PushEvent
+        {
+            ActorsDistanceMoved =
+            [
+                Push(1, new TileIndex { X = 3, Y = 3 }, new TileIndex { X = 4, Y = 3 }),
+                Push(2, new TileIndex { X = 6, Y = 1 }, new TileIndex { X = 6, Y = 3 }),
+            ],
+        });
+
+        Assert.Contains("\"ActorsDistanceMoved\":[[1,[3,3],[4,3]],[2,[6,1],[6,3]]]", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("Jane", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("Name", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Writes_null_for_a_pushed_hex_that_cant_be_read_and_keeps_the_distance()
+    {
+        var json = Json(new PushEvent { ActorsDistanceMoved = [Push(1, null, new TileIndex { X = 4, Y = 3 })] });
+
+        Assert.Contains("\"ActorsDistanceMoved\":[[1,null,[4,3]]]", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Writes_each_condition_by_its_name_without_its_duration()
+    {
+        var json = Json(new ConditionEvent
+        {
+            NegativeConditions =
+            [
+                new NegativeConditionPair { NegativeCondition = Condition.Poison, RoundDuration = 3 },
+                new NegativeConditionPair { NegativeCondition = Condition.Wound },
+            ],
+        });
+
+        Assert.Contains("\"NegativeConditions\":[\"Poison\",\"Wound\"]", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("RoundDuration", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Writes_an_empty_list_of_conditions_as_an_empty_list()
+    {
+        Assert.Contains("\"NegativeConditions\":[]", Json(new ConditionEvent()), StringComparison.Ordinal);
+    }
+
+    private sealed class MixedList
+    {
+        public List<object> Items { get; set; } = [new TileIndex { X = 1, Y = 1 }, new Sample()];
+    }
+
+    [Fact]
+    public void Skips_a_list_that_holds_an_object_other_than_the_known_shapes()
+    {
+        Assert.DoesNotContain("Items", Json(new MixedList()), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Limits_a_long_list_of_conditions()
+    {
+        var json = Json(new ConditionEvent { NegativeConditions = [.. Enumerable.Range(0, 500).Select(_ => new NegativeConditionPair())] });
+
+        Assert.Equal(ObjectSnapshot.MaxListItems, json.Split("\"NegativeConditions\":[")[1].Split(']')[0].Split(',').Length);
+    }
+
     [Fact]
     public void Writes_infinity_and_nan_as_null_so_the_line_stays_valid_json()
     {

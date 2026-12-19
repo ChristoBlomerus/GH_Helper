@@ -19,11 +19,15 @@ internal readonly record struct ClassDamage(string ClassId, double Taken, double
 /// </summary>
 internal static class SongPricing
 {
+    /// <summary>How much below all of its attacks a summon must live through to count as dying before they have all come.</summary>
+    private const double AllOfThem = 1e-9;
+
     /// <summary>
     /// The damage the party is still expected to take: for each class, its damage (times the share the enemies' disadvantage leaves) less the
     /// shield per attack, which is the songs' and the turn's cards' together, over the attacks made on it, and never below nothing. A figure
     /// cured of Poison since the forecast was made takes 1 less from each attack on it, and one poisoned since then takes 1 more
-    /// (docs/phase-3-plan.md §3h). A summon takes no more than the health it has left (§3j, A5).
+    /// (docs/phase-3-plan.md §3h). A summon takes no more than the health it has left (§3j, A5), and the attacks that come after it dies
+    /// go to whoever the monsters would attack without it (§3k).
     /// </summary>
     /// <param name="cardShields">The shield the turn's cards give each class, by class id.</param>
     /// <param name="nextRound">
@@ -55,30 +59,118 @@ internal static class SongPricing
         IReadOnlyList<string>? poisoned = null,
         LiveBoard? summonsOn = null)
     {
-        var shields = ShieldsOf(songs, state.Live);
+        var reductions = ReductionsOf(songs, state, cardShields, nextRound, cured, poisoned);
         var summonBoard = summonsOn ?? state.Live;
-        var unpoisoned = ShareOfClass(cured ?? CuredBySongs(songs, state, state.Live, nextRound), state.Live);
-        var newlyPoisoned = ShareOfClass(poisoned ?? [], state.Live);
-        var ratios = songs.Up.Any(song => song.Song.Kind == SongKind.Disadvantage)
-            ? nextRound ? state.Ahead.Ratios : songs.Ratios
-            : ImmutableDictionary<string, double>.Empty;
-        return coming.Damage.Select(pair =>
+        var worn = nextRound ? null : state;
+        var doomed = Doomed(coming, reductions, summonBoard, worn);
+        var landed = LaterAttacks.Landed(coming, doomed);
+        // Passing the attacks on can bring damage to a class the monsters had none for.
+        var classes = ReferenceEquals(landed, coming) ? coming.Damage.Keys : coming.Damage.Keys.Union(landed.Damage.Keys);
+        return classes.Select(classId =>
         {
-            var off = shields.GetValueOrDefault(pair.Key) + cardShields.GetValueOrDefault(pair.Key)
-                + unpoisoned.GetValueOrDefault(pair.Key) - newlyPoisoned.GetValueOrDefault(pair.Key);
-            var ratio = ratios.GetValueOrDefault(pair.Key, 1.0);
-            double Left(Coming of) => Math.Max(0, ratio * of.Damage.GetValueOrDefault(pair.Key) - off * of.AttacksOn(pair.Key));
-            var summons = SummonsOf(summonBoard, pair.Key);
+            var summons = SummonsOf(summonBoard, classId);
             if (summons == 0)
             {
-                var left = Left(coming);
-                return new ClassDamage(pair.Key, left, left);
+                var left = reductions.Left(landed, classId);
+                return new ClassDamage(classId, left, left);
             }
 
-            // Their wear says what each is there to take, so it starts from what the monsters have before any share of the wear came off.
-            var forThem = Left(coming.Whole ?? coming);
-            return new ClassDamage(pair.Key, TakenBySummons(summonBoard, pair.Key, forThem / summons, nextRound ? null : state), forThem);
+            // A summon that dies takes from what the monsters had for it before anything was passed on; one that lives takes the attacks
+            // passed on to it too. Neither takes more than the health it has left, and nothing is passed on a second time. Summons of one
+            // class share its figures, so when one of them dies they all count from before.
+            var forThem = reductions.Left(doomed.Any(summon => summon.ClassId == classId) ? coming : landed, classId);
+            return new ClassDamage(classId, TakenBySummons(summonBoard, classId, forThem / summons, worn), forThem);
         });
+    }
+
+    /// <summary>
+    /// The forecast as it lands with these songs and shields, which is what a retaliate and a curse answer: the attacks that come after a
+    /// summon's death are passed on (docs/phase-3-plan.md §3k). The parameters are those of <see cref="Taken"/>, whose damage it goes with.
+    /// </summary>
+    public static Coming Landed(
+        Coming coming,
+        SongBoard songs,
+        TurnState state,
+        ImmutableDictionary<string, double> cardShields,
+        bool nextRound = false,
+        IReadOnlyList<string>? cured = null,
+        IReadOnlyList<string>? poisoned = null,
+        LiveBoard? summonsOn = null) =>
+        LaterAttacks.Landed(
+            coming,
+            Doomed(coming, ReductionsOf(songs, state, cardShields, nextRound, cured, poisoned), summonsOn ?? state.Live, nextRound ? null : state));
+
+    /// <summary><see cref="Retaliated"/> against the forecast as it lands (<see cref="Landed"/>), which is made only when a retaliate song is up.</summary>
+    public static double RetaliatedAsItLands(
+        Coming coming,
+        SongBoard songs,
+        TurnState state,
+        ImmutableDictionary<string, double> cardShields,
+        bool nextRound = false,
+        IReadOnlyList<string>? cured = null,
+        IReadOnlyList<string>? poisoned = null,
+        LiveBoard? summonsOn = null) =>
+        songs.Up.Any(song => song.Song.Kind == SongKind.Retaliate)
+            ? Retaliated(Landed(coming, songs, state, cardShields, nextRound, cured, poisoned, summonsOn), songs, state)
+            : 0;
+
+    /// <summary>What comes off the damage on each class, by class id: the shield per attack, Poison's 1 included, and the share the enemies' disadvantage leaves.</summary>
+    private sealed record Reductions(
+        Dictionary<string, double> Shields,
+        ImmutableDictionary<string, double> CardShields,
+        ImmutableDictionary<string, double> Unpoisoned,
+        ImmutableDictionary<string, double> NewlyPoisoned,
+        ImmutableDictionary<string, double> Ratios)
+    {
+        /// <summary>The damage of <paramref name="coming"/> on the class that gets through.</summary>
+        public double Left(Coming coming, string classId)
+        {
+            var off = Shields.GetValueOrDefault(classId) + CardShields.GetValueOrDefault(classId)
+                + Unpoisoned.GetValueOrDefault(classId) - NewlyPoisoned.GetValueOrDefault(classId);
+            var ratio = Ratios.GetValueOrDefault(classId, 1.0);
+            return Math.Max(0, ratio * coming.Damage.GetValueOrDefault(classId) - off * coming.AttacksOn(classId));
+        }
+    }
+
+    private static Reductions ReductionsOf(
+        SongBoard songs,
+        TurnState state,
+        ImmutableDictionary<string, double> cardShields,
+        bool nextRound,
+        IReadOnlyList<string>? cured,
+        IReadOnlyList<string>? poisoned) =>
+        new(
+            ShieldsOf(songs, state.Live),
+            cardShields,
+            ShareOfClass(cured ?? CuredBySongs(songs, state, state.Live, nextRound), state.Live),
+            ShareOfClass(poisoned ?? [], state.Live),
+            songs.Up.Any(song => song.Song.Kind == SongKind.Disadvantage)
+                ? nextRound ? state.Ahead.Ratios : songs.Ratios
+                : ImmutableDictionary<string, double>.Empty);
+
+    /// <summary>
+    /// The summons the monsters' attacks take out before they have all come, judged after the shields (docs/phase-3-plan.md §3k, decision 3):
+    /// each of a class has its share of the damage and the attacks, and lives through them for as long as its health left lasts.
+    /// </summary>
+    /// <param name="board">The board whose health says what each summon has left.</param>
+    /// <param name="worn">The state whose retaliates have worn the summons; none have when null.</param>
+    private static List<DoomedSummon> Doomed(Coming coming, Reductions reductions, LiveBoard board, TurnState? worn)
+    {
+        var doomed = new List<DoomedSummon>();
+        for (var index = 0; index < board.Figures.Length; index++)
+        {
+            var figure = board.Figures[index];
+            if (figure.Role != FigureRole.HeroSummon)
+                continue;
+
+            var summons = SummonsOf(board, figure.ClassId);
+            var damage = reductions.Left(coming, figure.ClassId) / summons;
+            var attacks = coming.AttacksOn(figure.ClassId) / summons;
+            var lives = (worn?.WearOf(index) ?? SummonWear.Unhurt).LivingShare(damage, attacks, figure.Health);
+            if (lives < 1 - AllOfThem)
+                doomed.Add(new DoomedSummon(index, figure.ClassId, summons, lives));
+        }
+        return doomed;
     }
 
     // These two loop over the board rather than build anything: damage still to take is worked out for most plays weighed.
@@ -145,7 +237,63 @@ internal static class SongPricing
     }
 
     /// <summary>
-    /// The health the heal songs give at the start of the turns still to come: each figure they cover heals what the songs give together,
+    /// What the songs up add to the allies' attacks and curse (§3q): an attack bonus on each attack of each figure it covers (one a turn for
+    /// Power Ballad), a Wound on an enemy for each such attack, none twice, and Nightmare Serenade's curse next round. This round counts the
+    /// figures with a turn still to come, next round every one; which enemy an ally will attack is not known, so the Wounds go on those with
+    /// the most health.
+    /// </summary>
+    /// <param name="coming">What the monsters are expected to do in the round counted, for what a curse keeps off.</param>
+    public static double Aided(Coming coming, SongBoard songs, TurnState state, bool nextRound)
+    {
+        var aided = songs.Up.Where(up => up.Song.Kind is SongKind.AttackBonus or SongKind.Wounding or SongKind.Cursing).ToList();
+        if (aided.Count == 0)
+            return 0;
+
+        var selecting = state.Live.Phase == ScenarioSegmenter.CardSelection;
+        var figures = state.Live.Figures
+            .Select((figure, index) => (Figure: figure, Index: index))
+            .Where(pair => SituationBuilder.IsTarget(pair.Figure))
+            .ToList();
+        var toCome = figures.Where(pair => pair.Index != state.ActorIndex && TurnToCome(pair.Figure, state, songs, selecting)).Select(pair => pair.Figure).ToList();
+        var counted = nextRound ? [.. figures.Select(pair => pair.Figure)] : toCome;
+
+        var worth = 0.0;
+        foreach (var up in aided)
+        {
+            worth += up.Song.Kind switch
+            {
+                SongKind.AttackBonus => counted.Where(figure => Covers(up, figure))
+                    .Sum(figure => up.Song.Amount * (up.Song.OncePerTurn ? Math.Min(1, state.AttackOf(figure).PerTurn) : state.AttackOf(figure).PerTurn)),
+                SongKind.Wounding => Wounded(state, AttacksBy(state, up, toCome), nextRound ? AttacksBy(state, up, counted) : 0),
+                _ => nextRound ? ConditionPricing.CurseValue(coming, state.ConditionRules) : 0,
+            };
+        }
+        return worth;
+    }
+
+    private static int AttacksBy(TurnState state, BoardSong up, IEnumerable<BoardFigure> figures) =>
+        (int)figures.Where(figure => Covers(up, figure)).Sum(figure => state.AttackOf(figure).PerTurn);
+
+    /// <summary>
+    /// What Wounds from <paramref name="now"/> attacks this round take, or, with <paramref name="later"/> attacks next round, what those add:
+    /// only enemies not wounded already count, and one wounded this round is not wounded again.
+    /// </summary>
+    private static double Wounded(TurnState state, int now, int later)
+    {
+        var open = state.Live.Figures
+            .Select((figure, index) => (Figure: figure, Index: index))
+            .Where(pair => state.SideOf(pair.Index) == Side.Foe
+                && !state.HasCondition(pair.Index, CardConditions.Wound)
+                && !state.ConditionRules.IsImmune(pair.Figure, CardConditions.Wound))
+            .Select(pair => (1 - state.TakenBefore(pair.Index))
+                * (pair.Figure.Health > 0 ? Math.Min(pair.Figure.Health, Wounds.TicksPriced(false)) : Wounds.TicksPriced(false)))
+            .OrderDescending()
+            .ToList();
+        return later == 0 ? open.Take(now).Sum() : open.Skip(now).Take(later).Sum();
+    }
+
+    /// <summary>
+    /// The health the heal songs give at the start of the turns still to come:each figure they cover heals what the songs give together,
     /// never more than it is missing. A character has a turn to come when she has cards left to play (every character does while the cards
     /// are chosen), and a summon takes its turn with its owner. The one who is acting is not counted: a song she sings now has no turn of
     /// hers to start this round. This round, the first heal on a poisoned figure only cures it; which of two songs heals first is not
@@ -179,9 +327,10 @@ internal static class SongPricing
     }
 
     /// <summary>
-    /// The damage the Wounds on the party are still to do as next round is weighed (docs/phase-3-plan.md §3h, Step 3): 1 at the start of
-    /// each wounded figure's turn still to come this round, the acting figure's own having started already, and 1 next round unless a heal
-    /// song up will have cured it. Which comes first at the start of a turn, a song's heal or the Wound, is not weighed.
+    /// The damage the Wounds on the party are still to do as next round is weighed (docs/phase-3-plan.md §3h, Step 3, and §3i, item 15): 1
+    /// at the start of each wounded figure's turn still to come this round, the acting figure's own having started already, and 1 at each
+    /// turn from next round for as long as it keeps the Wound (<see cref="TurnState.RoundsKept"/>), none of them when a heal song up will have
+    /// cured it. Which comes first at the start of a turn, a song's heal or the Wound, is not weighed.
     /// </summary>
     /// <param name="board">The board the figures are judged on: the state's, or one the same figures stand on after or before the plays.</param>
     public static double WoundTicks(SongBoard songs, TurnState state, LiveBoard board)
@@ -194,7 +343,29 @@ internal static class SongPricing
             .Where(figure => SituationBuilder.IsTarget(figure) && figure.Has(CardConditions.Wound))
             .Sum(figure =>
                 (!(figure.Role == actor.Role && figure.ClassId == actor.ClassId) && TurnToCome(figure, state, songs, selecting) ? 1.0 : 0.0)
-                + (heals.Any(heal => Covers(heal, figure)) ? 0.0 : 1.0));
+                + (heals.Any(heal => Covers(heal, figure)) ? 0 : state.RoundsKept(figure)));
+    }
+
+    /// <summary>
+    /// What Poison on the party adds from the round after next, over what next round's forecast has: 1 for each attack on the figure's class
+    /// each round, for as long as it keeps the Poison (<see cref="TurnState.RoundsKept"/>); a heal song up cures it. A figure that rests this
+    /// round keeps it for no round, so the 1 next round's forecast has for it comes off.
+    /// </summary>
+    /// <param name="coming">What the monsters are expected to do next round, which says how often each class is attacked.</param>
+    /// <param name="board">The board the figures are judged on, as for <see cref="WoundTicks"/>.</param>
+    public static double PoisonLater(Coming coming, SongBoard songs, TurnState state, LiveBoard board)
+    {
+        var heals = HealSongs(songs);
+        var later = 0.0;
+        foreach (var figure in board.Figures)
+        {
+            if (!SituationBuilder.IsTarget(figure) || !figure.IsPoisoned || heals.Any(heal => Covers(heal, figure)))
+                continue;
+            // The forecast counts attacks by class, so each of two summons of one class takes half of them.
+            var ofClass = board.Figures.Count(other => SituationBuilder.IsTarget(other) && other.ClassId == figure.ClassId);
+            later += (state.RoundsKept(figure) - 1) * coming.AttacksOn(figure.ClassId) / ofClass;
+        }
+        return later;
     }
 
     private static List<BoardSong> HealSongs(SongBoard songs) => [.. songs.Up.Where(song => song.Song.Kind == SongKind.Heal)];

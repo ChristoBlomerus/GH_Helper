@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using GhCoach.Engine.Advisor;
+using GhCoach.Engine.Advisor.Summons;
 using GhCoach.Engine.Journal;
 using GhCoach.Engine.MonsterAi;
 using GhCoach.Engine.RulesData;
@@ -44,6 +46,51 @@ public sealed class MonsterDeckTrackerTests
         $"{{\"v\":1,\"kind\":\"event\",\"data\":{{\"$type\":\"SEventAbilityMove\",\"AbilitySubType\":\"AbilityStart\",\"ActorType\":\"Enemy\",\"CardType\":\"MonsterAbility\",\"ActorClassID\":\"{classId}\",\"CardID\":{card},\"Round\":{round}}}}}";
 
     private static IReadOnlyList<JournalEvent> Journal(params string[] lines) => JournalReader.Read(lines).Events;
+
+    private static BoardFigure Showing(int? card) =>
+        new(FigureRole.Monster, "OozeID", "enemy", 0, 0, 1, [], false, [], "g1", 6) { Card = card };
+
+    [Fact]
+    public void A_card_the_live_line_shows_is_this_rounds_before_any_of_its_monsters_acts()
+    {
+        var decks = MonsterDeckTracker.From(Plain, Journal(), round: 3);
+
+        Assert.Equal(903, decks.CardOf(Showing(903), boardRound: 3));
+        Assert.Null(decks.StateOf("OozeID")!.DrawnThisRound); // it has not had its turn for that
+    }
+
+    [Fact]
+    public void A_card_shown_on_a_board_of_another_round_says_nothing_of_this_one()
+    {
+        var decks = MonsterDeckTracker.From(Plain, Journal(), round: 4);
+
+        Assert.Null(decks.CardOf(Showing(903), boardRound: 3));
+    }
+
+    [Fact]
+    public void Without_a_card_on_the_line_it_is_known_only_once_the_class_has_acted()
+    {
+        Assert.Null(MonsterDeckTracker.From(Plain, Journal(), round: 1).CardOf(Showing(null), boardRound: 1));
+        Assert.Equal(902, MonsterDeckTracker.From(Plain, Journal(Draw("OozeID", 902, 1)), round: 1).CardOf(Showing(null), boardRound: 1));
+    }
+
+    [Fact]
+    public void The_initiative_a_monster_is_ranked_by_is_that_of_the_card_it_shows()
+    {
+        var initiativeOf = SummonAi.MonsterInitiative(Plain, MonsterDeckTracker.From(Plain, Journal(), round: 1));
+
+        Assert.Equal(54, initiativeOf(Showing(904))); // each test card's initiative is its id less 850
+        Assert.Equal(52, initiativeOf(Showing(null))); // else the lower middle of the deck
+    }
+
+    [Fact]
+    public void Boards_that_differ_only_in_a_monsters_card_are_forecast_apart()
+    {
+        var board = new LiveBoard(1, "StartTurn", [Showing(901)]);
+        var other = new LiveBoard(1, "StartTurn", [Showing(902)]);
+
+        Assert.NotEqual(TurnAdvisor.ForecastKey(board), TurnAdvisor.ForecastKey(other));
+    }
 
     [Fact]
     public void A_deck_nobody_has_drawn_from_is_whole()

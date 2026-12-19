@@ -10,9 +10,10 @@ using GhCoach.Engine.Tests.Advisor.Songs;
 namespace GhCoach.Engine.Tests.Advisor.Conditions;
 
 /// <summary>
-/// What a Wound is worth (docs/phase-3-plan.md §3h, Step 3): 1 damage at each of the monster's turns this round and next, capped with
-/// Poison at its health; a monster left on 1 health that is yet to act dies before it acts; and a heal that takes a Wound off one of the
-/// party saves the damage of the turns it has still to start. And Strengthen on yourself, which gives the turn's later attacks advantage.
+/// What a Wound is worth (docs/phase-3-plan.md §3h, Step 3, and §3i, item 15): 1 damage at each of the monster's turns this round and for
+/// the rounds after it is priced for, capped with Poison at its health; a monster left on 1 health that is yet to act dies before it acts;
+/// and a heal that takes a Wound off one of the party saves the damage of the turns it has still to start. And Strengthen on yourself, which
+/// gives the turn's later attacks advantage. How long a Wound is priced for is in <see cref="ConditionHorizonTests"/>.
 /// </summary>
 public sealed class ConditionWoundTests
 {
@@ -137,21 +138,21 @@ public sealed class ConditionWoundTests
     // ---- its ticks ----
 
     [Fact]
-    public void A_wound_on_a_monster_yet_to_act_ticks_this_round_and_next()
+    public void A_wound_on_a_monster_yet_to_act_ticks_this_round_and_the_rounds_after()
     {
         var best = Top(Ahead(NothingComing, Medic(), Ooze(), Ally()), WoundCard, NothingComing);
 
-        Assert.Equal(2.0, best.NextRound, precision: 9);
-        Assert.Equal(2.0, best.Score, precision: 9);
+        Assert.Equal(1 + Horizon.Cap, best.NextRound, precision: 9);
+        Assert.Equal(1 + Horizon.Cap, best.Score, precision: 9);
         Assert.Equal(0.0, best.Damage);
     }
 
     [Fact]
-    public void A_wound_on_a_monster_that_has_had_its_turn_ticks_next_round_only()
+    public void A_wound_on_a_monster_that_has_had_its_turn_ticks_the_rounds_after_only()
     {
         var best = Top(HavingActed(NothingComing, Medic(), Ooze(), Ally()), WoundCard, NothingComing);
 
-        Assert.Equal(1.0, best.NextRound, precision: 9);
+        Assert.Equal(Horizon.Cap, best.NextRound, precision: 9);
     }
 
     [Fact]
@@ -309,14 +310,15 @@ public sealed class ConditionWoundTests
     }
 
     [Fact]
-    public void Strengthening_an_ally_is_still_not_counted()
+    public void Strengthening_an_ally_within_reach_is_counted()
     {
         var state = BoardSketch.State(Row, Medic(), Ooze(), Ally(2));
         var half = CardEffects.Of(Half("Strengthen", null, "Strengthen: True\nRange: 1\nTarget: -1\nFilter: Ally\n"));
 
-        var play = Assert.Single(LegalPlays.Of(state, half));
+        var play = LegalPlays.Of(state, half).First(one => one.Steps.OfType<TargetStep>().Any(step => !step.Targets.IsEmpty));
+        var value = PlayValues.Of(state, half, play, []);
 
-        Assert.IsType<UnchosenStep>(Assert.Single(play.Steps));
-        Assert.Equal(["Strengthen"], PlayValues.Of(state, half, play, []).Unpriced);
+        Assert.Equal(new ConditionPut(2, "Strengthen", true), Assert.Single(value.Inflicted));
+        Assert.Empty(value.Unpriced);
     }
 }

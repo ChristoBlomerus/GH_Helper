@@ -4,15 +4,19 @@ import {
   bestAttack,
   bestSupport,
   halfParts,
+  isPlayable,
   lossText,
   type CharacterCards,
   type Pick
 } from './cardPicks'
 import { oneDecimal } from './format'
-import { Note, RowName, TileShell } from './parts'
+import { Note, RowName, SharingNote, TileShell } from './parts'
+import { ALL_HANDS_NOTE, allyDetail, hiddenCardsText, type Sharing } from './sharingText'
 
 interface CardsTileProps {
   tile: TileSet['cards']
+  /** Whose cards the plugin listed (the scenario's `sharing`): the tile says so when all hands are shared. */
+  sharing?: Sharing
 }
 
 function Loss({ pick }: { pick: Pick }): React.JSX.Element | null {
@@ -52,20 +56,28 @@ function SupportCell({ character }: { character: CharacterCards }): React.JSX.El
   )
 }
 
-function CharacterRow({ character }: { character: CharacterCards }): React.JSX.Element {
-  if (character.hidden || character.cards.length === 0) {
+function CharacterRow({
+  character,
+  sharing
+}: {
+  character: CharacterCards
+  sharing: Sharing
+}): React.JSX.Element {
+  const name = <RowName name={character.name} detail={allyDetail(character.yours)} />
+  // The discard, the board and the lost pile are listed too (for the full view), but only what can still be played is picked from.
+  if (character.hidden || !character.cards.some(isPlayable)) {
     return (
       <tr>
-        <RowName name={character.name} />
+        {name}
         <td colSpan={2} className="t-muted">
-          {character.hidden ? 'Cards hidden (co-op: only your own are shown)' : 'No cards in hand'}
+          {character.hidden ? hiddenCardsText(sharing) : 'No cards in hand'}
         </td>
       </tr>
     )
   }
   return (
     <tr>
-      <RowName name={character.name} />
+      {name}
       <AttackCell character={character} />
       <SupportCell character={character} />
     </tr>
@@ -76,7 +88,7 @@ function CharacterRow({ character }: { character: CharacterCards }): React.JSX.E
  * Each character's strongest card halves right now: the best attack and the best heal or shield, with what losing the card costs.
  * The full view (Shift+F9, then Cards) lists every card with both halves.
  */
-export function CardsTile({ tile }: CardsTileProps): React.JSX.Element {
+export function CardsTile({ tile, sharing }: CardsTileProps): React.JSX.Element {
   const unavailable = UNAVAILABLE_NOTES.get(tile.availability)
   if (unavailable !== undefined) {
     return (
@@ -111,7 +123,7 @@ export function CardsTile({ tile }: CardsTileProps): React.JSX.Element {
         </thead>
         <tbody>
           {tile.characters.map((character) => (
-            <CharacterRow key={character.id} character={character} />
+            <CharacterRow key={character.id} character={character} sharing={sharing} />
           ))}
         </tbody>
       </table>
@@ -119,6 +131,7 @@ export function CardsTile({ tile }: CardsTileProps): React.JSX.Element {
         Damage is the average to one target from the modifier cards left; perks, items and the board
         are not counted. Every card, both halves: Shift+F9, then Cards.
       </p>
+      <SharingNote sharing={sharing} text={ALL_HANDS_NOTE} />
     </TileShell>
   )
 }

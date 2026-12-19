@@ -4,9 +4,12 @@ import type {
   AdviceCharacter,
   AdviceMessage,
   AdvicePlay,
+  Plan,
   ScenarioInfo
 } from '../../../shared/protocol'
 import './ask.css'
+import type { CardFaceSize } from './CardFace'
+import { PlayCards } from './PlayCards'
 import {
   answerNote,
   askedAt,
@@ -15,7 +18,8 @@ import {
   staleness,
   type FigureTone
 } from './askText'
-import { Note, TileShell } from './parts'
+import { Note, SharingNote, TileShell } from './parts'
+import { ALL_HANDS_PLAN_NOTE, type Sharing } from './sharingText'
 
 interface AskTileProps {
   view: AskView
@@ -40,11 +44,13 @@ const TONE_CLASSES: Record<FigureTone, string> = {
 function Play({
   play,
   rank,
-  showSteps
+  showSteps,
+  size
 }: {
   play: AdvicePlay
   rank: number
   showSteps: boolean
+  size: CardFaceSize
 }): React.JSX.Element {
   return (
     <li className={rank === 1 ? 'ask-play ask-play--best' : 'ask-play'} data-testid="ask-play">
@@ -62,6 +68,7 @@ function Play({
           </span>
         ))}
       </p>
+      <PlayCards cards={play.cards} lead={play.lead} size={size} />
       <p className="ask-why">{play.why}</p>
       {showSteps && play.steps.length > 0 && (
         <ol className="ask-steps">
@@ -116,6 +123,7 @@ function CharacterPlays({
               play={play}
               rank={index + 1}
               showSteps={full || index === 0}
+              size={full ? 'full' : 'compact'}
             />
           ))}
         </ol>
@@ -129,12 +137,84 @@ function CharacterPlays({
   )
 }
 
+const PLAN_LABELS: Record<Plan['mode'], string> = {
+  selection: 'cards together',
+  turn: 'with your allies'
+}
+
+/**
+ * The party's plan where it changes the separate advice: what it gains, then a line for each character in the order they act. Each line has
+ * its steps in the full view, and in the tile when there is only one.
+ */
+function PartyPlan({
+  plan,
+  headingId,
+  full,
+  sharing
+}: {
+  plan: Plan
+  headingId: string
+  full: boolean
+  sharing: Sharing
+}): React.JSX.Element {
+  const showSteps = full || plan.characters.length === 1
+  return (
+    <section className="ask-character" aria-labelledby={headingId} data-testid="ask-party">
+      <h3 id={headingId} className="ask-character__name">
+        Party plan
+        <span className="t-tag">{PLAN_LABELS[plan.mode]}</span>
+      </h3>
+      <p className="ask-party__summary">{plan.summary}</p>
+      <ol className="ask-plays">
+        {plan.characters.map((seat) => (
+          <li
+            key={seat.classId}
+            className={seat.changed ? 'ask-play ask-play--best' : 'ask-play'}
+            data-testid="ask-party-seat"
+          >
+            <p className="ask-party__who">
+              {seat.name}
+              {seat.ally && (
+                <span
+                  className="t-tag"
+                  title={
+                    seat.fixed
+                      ? "Another player's character, which has chosen these cards: the plan keeps them"
+                      : "Another player's character: this is a suggestion to pass on"
+                  }
+                >
+                  {seat.fixed ? 'ally, chosen' : 'ally'}
+                </span>
+              )}
+              {seat.changed && <span className="t-tag">changed</span>}
+            </p>
+            <p className="ask-party__cards">{seat.title}</p>
+            <PlayCards cards={seat.cards} lead={seat.lead} size={full ? 'full' : 'compact'} />
+            {showSteps && seat.steps.length > 0 && (
+              <ol className="ask-steps">
+                {seat.steps.map((step, index) => (
+                  <li key={`${index}-${step}`}>{step}</li>
+                ))}
+              </ol>
+            )}
+          </li>
+        ))}
+      </ol>
+      {plan.characters.some((seat) => seat.ally) && (
+        <SharingNote sharing={sharing} text={ALL_HANDS_PLAN_NOTE} />
+      )}
+    </section>
+  )
+}
+
 function Answer({
   message,
+  plan,
   scenario,
   full
 }: {
   message: AdviceMessage
+  plan: Plan | null | undefined
   scenario: ScenarioInfo | null
   full: boolean
 }): React.JSX.Element {
@@ -148,6 +228,9 @@ function Answer({
   const stale = staleness(advice, scenario)
   const nothing = advice.characters.length === 0 && advice.note === null
   const limit = playsShown(advice.characters, full)
+  // A plan that changes something takes the place of the separate advice; one that does not only says so.
+  const changes = plan?.characters.some((seat) => seat.changed) ?? false
+  const separate = full || !changes
   return (
     <>
       <p className="ask-when">{askedAt(advice)}</p>
@@ -159,16 +242,27 @@ function Answer({
       )}
       {advice.note !== null && <Note>{advice.note}</Note>}
       {nothing && <Note>Nothing to advise right now.</Note>}
-      {advice.characters.map((character) => (
-        <CharacterPlays
-          key={character.classId}
-          character={character}
-          headingId={`${idPrefix}-${character.classId}`}
+      {advice.planFollows && plan === undefined && <Note>Working out the party plan…</Note>}
+      {plan && changes && (
+        <PartyPlan
+          plan={plan}
+          headingId={`${idPrefix}-party`}
           full={full}
-          limit={limit}
+          sharing={scenario?.sharing}
         />
-      ))}
-      {!full && advice.characters.length > 1 && (
+      )}
+      {plan && !changes && <Note>{plan.summary}</Note>}
+      {separate &&
+        advice.characters.map((character) => (
+          <CharacterPlays
+            key={character.classId}
+            character={character}
+            headingId={`${idPrefix}-${character.classId}`}
+            full={full}
+            limit={limit}
+          />
+        ))}
+      {!full && (advice.characters.length > 1 || changes) && (
         <p className="t-foot t-muted">Every play and every step: Shift+F9, then What next?</p>
       )}
     </>
@@ -184,7 +278,7 @@ function Body({ view, scenario, full }: Required<AskTileProps>): React.JSX.Eleme
     case 'failed':
       return <Note tone="warn">{view.reason}</Note>
     case 'answered':
-      return <Answer message={view.message} scenario={scenario} full={full} />
+      return <Answer message={view.message} plan={view.plan} scenario={scenario} full={full} />
   }
 }
 

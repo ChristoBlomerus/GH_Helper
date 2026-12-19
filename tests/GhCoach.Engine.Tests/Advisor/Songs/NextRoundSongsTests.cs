@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using GhCoach.Engine.Advisor;
+using GhCoach.Engine.Advisor.Progress;
 using GhCoach.Engine.Advisor.Songs;
 using GhCoach.Engine.Journal;
 using GhCoach.Engine.RulesData.Model;
@@ -279,5 +280,56 @@ public sealed class NextRoundSongsTests
 
         Assert.Contains(DittyId, new[] { ranked.Pairs[0].First.Id, ranked.Pairs[0].Second.Id });
         Assert.Equal(4.0, ranked.Pairs[0].Best.NextRound, 9);
+    }
+
+    // ---- a room with no enemy (§3s) ----
+
+    private static readonly Song SongOfSpeed = new(350, SongKind.Other, 0, 0, SongCover.Allies) { MoveBonus = 1, RangeBonus = 1 };
+
+    /// <summary>A round of the singer worth 6, over a usual move of 3: a hex is worth 2.</summary>
+    private static ProgressGoals ToTheDoor(TurnState state) =>
+        new(GoalKind.Door, Singer, [.. Enumerable.Repeat(0, state.Grid.Size)], 0, 3, 6);
+
+    private static TurnState Heading(SongBoard songs, params BoardFigure[] others)
+    {
+        var state = BoardSketch.State(Row, [SingerAt(), Axe(), Bow(), .. others]);
+        return state.WithGoals(ToTheDoor(state)).WithSongs(songs);
+    }
+
+    [Fact]
+    public void A_song_of_speed_sung_in_an_empty_room_is_worth_a_hex_for_each_allys_move_still_to_come()
+    {
+        // Axe has a turn this round and next; Bow has had theirs, so only next round's.
+        var sung = Heading(SongBoard.None.Sung(Singer, SongOfSpeed, 0));
+
+        Assert.Equal(3 * 2.0, Walking.Speed(sung), 9);
+    }
+
+    [Fact]
+    public void A_song_of_speed_left_as_it_was_or_sung_with_an_enemy_in_view_adds_no_walking()
+    {
+        var up = SongBoard.Of([new BoardSong(Singer, SongOfSpeed)]);
+
+        Assert.Equal(0.0, Walking.Speed(Heading(up)));
+        Assert.Equal(0.0, Walking.Speed(Heading(SongBoard.None.Sung(Singer, SongOfSpeed, 0), Ooze())));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_song_slot_in_an_empty_room_is_worth_the_song_it_adds_against_the_enemies_last_seen(bool seen)
+    {
+        // Song of Speed is up for the walk and does nothing against monsters; the slot still lets her sing the shield song too.
+        var room = BoardSketch.State(Row, SingerAt(), Axe(), Bow())
+            .WithSongs(SongBoard.Of([new BoardSong(Singer, SongOfSpeed)], new Dictionary<string, int> { [Singer] = 1 }));
+        var fought = BoardSketch.State(Row, SingerAt(), Axe(), Bow(), Ooze()).Live;
+        MonsterReply Reply(LiveBoard board) =>
+            board.Figures.Any(figure => figure.Role == FigureRole.Monster) ? Attacked(4.0, 2.0, 1) : Nothing(board);
+        var ahead = new RoundAhead(Reply, room.Live, [SongReader.Of(Ditty)!], fought: seen ? fought : null);
+        var end = room.WithAhead(ahead).WithSongs(room.Songs.WithSlots(Singer, 1));
+
+        var worth = ahead.Worth(end, []);
+
+        Assert.Equal(seen, worth > 0);
     }
 }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using GhCoach.Engine.Advisor;
 using GhCoach.Engine.Advisor.Live;
 
 namespace GhCoach.Engine.Tests.Advisor;
@@ -48,6 +49,42 @@ public sealed class PlayWhyTests
     public void A_play_weighed_without_the_monsters_cards_says_nothing_about_timing()
     {
         Assert.Equal("", Timed(0));
+    }
+
+    // ---- more than one board (docs/phase-3-plan.md §3l, L6) ----
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void A_card_choice_weighed_on_more_than_one_board_says_its_figures_average_them(int boards)
+    {
+        var only = Play(damage: 3, kills: 1, healing: 0, taken: 2, stamina: 0, score: 1) with { Boards = boards };
+
+        Assert.Equal(
+            $"Trades the most health: 3 damage, 1 kill, 2 still to take. The figures average {boards} boards; the steps are for the likeliest.",
+            PlayWhy.Of(1, only, only, null));
+    }
+
+    [Fact]
+    public void A_play_weighed_on_one_board_says_nothing_about_boards()
+    {
+        var only = Play(damage: 3, kills: 1, healing: 0, taken: 2, stamina: 0, score: 1);
+
+        Assert.Equal((1, "Trades the most health: 3 damage, 1 kill, 2 still to take."), (only.Boards, PlayWhy.Of(1, only, only, null)));
+    }
+
+    // ---- traps and hazardous terrain (docs/phase-3-plan.md §3j, C7) ----
+
+    [Theory]
+    [InlineData(8, true, false, "12 damage (8 of it from traps)")]
+    [InlineData(4, false, true, "12 damage (4 of it from hazardous terrain)")]
+    [InlineData(10.5, true, true, "12 damage (10.5 of it from traps and hazardous terrain)")]
+    [InlineData(0.1, true, false, "12 damage")]
+    public void A_play_that_pushes_through_traps_says_how_much_of_its_damage_they_do(double ground, bool traps, bool hazard, string damage)
+    {
+        var only = Play(damage: 12, kills: 1, healing: 0, taken: 2, stamina: 0, score: 10) with { Ground = new GroundShare(ground, traps, hazard) };
+
+        Assert.Equal($"Trades the most health: {damage}, 1 kill, 2 still to take.", PlayWhy.Of(1, only, only, null));
     }
 
     // ---- next round (docs/phase-3-plan.md §3g, Step 2) ----
@@ -144,6 +181,40 @@ public sealed class PlayWhyTests
         Assert.Equal(
             "1 health traded below the best: deals 1 less damage, takes 3 less damage, saves 2 turns of stamina.",
             PlayWhy.Of(3, lower, best, null));
+    }
+
+    [Fact]
+    public void A_play_that_loses_a_card_says_what_the_turns_it_takes_away_are_worth()
+    {
+        var best = Play(damage: 6, kills: 2, healing: 0, taken: 1, stamina: 0, score: 5);
+        var lower = Play(damage: 6, kills: 2, healing: 0, taken: 1, stamina: 1, score: 2.6) with { StaminaWorth = 2.4 };
+
+        Assert.Equal(
+            "2.4 health traded below the best: costs 1 more turn of stamina, worth 2.4.",
+            PlayWhy.Of(2, lower, best, null));
+    }
+
+    [Fact]
+    public void A_play_that_keeps_a_card_the_best_loses_says_what_that_saves()
+    {
+        var best = Play(damage: 6, kills: 2, healing: 0, taken: 1, stamina: 2, score: 5) with { StaminaWorth = 4.8 };
+        var lower = Play(damage: 6, kills: 2, healing: 0, taken: 1, stamina: 0, score: 4.9);
+
+        Assert.Equal(
+            "0.1 health traded below the best: saves 2 turns of stamina, worth 4.8.",
+            PlayWhy.Of(2, lower, best, null));
+    }
+
+    [Fact]
+    public void A_price_that_rounds_to_nothing_is_left_out()
+    {
+        var best = Play(damage: 6, kills: 2, healing: 0, taken: 1, stamina: 0, score: 5);
+        var lower = Play(damage: 6, kills: 2, healing: 0, taken: 1, stamina: 1, score: 4.97) with { StaminaWorth = 0.03 };
+
+        var why = PlayWhy.Of(2, lower, best, null);
+
+        Assert.Contains("costs 1 more turn of stamina", why, StringComparison.Ordinal);
+        Assert.DoesNotContain("worth", why, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -7,8 +7,12 @@ import { BoardTile } from './BoardTile'
 import { CardsTile } from './CardsTile'
 import { DamageTile } from './DamageTile'
 import { DeckTile } from './DeckTile'
+import { GoalTile } from './GoalTile'
+import { MomentsTile } from './MomentsTile'
 import { PaceTile } from './PaceTile'
 import { Note, TileShell } from './parts'
+import { RecordsTile } from './RecordsTile'
+import { ReviewTile } from './ReviewTile'
 import { SupportTile } from './SupportTile'
 import { ThreatTile } from './ThreatTile'
 import { WinTile } from './WinTile'
@@ -30,7 +34,11 @@ const TITLES: Record<Exclude<TileId, 'board' | 'ask'>, string> = {
   deck: 'Deck',
   threat: 'Threat',
   win: 'Win chance',
-  cards: 'Cards'
+  cards: 'Cards',
+  review: 'Review',
+  goal: 'Goal',
+  moments: 'Key moments',
+  records: 'Records'
 }
 
 /** What goes inside a tile's frame: the tile for its id, or a waiting note until the game has sent a first snapshot. */
@@ -53,20 +61,38 @@ export function TileContent({
   }
   switch (id) {
     case 'damage':
-      return <DamageTile tile={state.tiles.damage} resumedAtRound={state.scenario.resumedAtRound} />
+      return (
+        <DamageTile
+          tile={state.tiles.damage}
+          resumedAtRound={state.scenario.resumedAtRound}
+          records={state.tiles.records}
+        />
+      )
     case 'support':
       return (
-        <SupportTile tile={state.tiles.support} resumedAtRound={state.scenario.resumedAtRound} />
+        <SupportTile
+          tile={state.tiles.support}
+          resumedAtRound={state.scenario.resumedAtRound}
+          records={state.tiles.records}
+        />
       )
     case 'pace':
       return <PaceTile tile={state.tiles.pace} />
     case 'deck':
-      return <DeckTile tile={state.tiles.deck} />
+      return <DeckTile tile={state.tiles.deck} sharing={state.scenario.sharing} />
     case 'threat':
       return <ThreatTile tile={state.tiles.threat} />
     case 'win':
       return <WinTile tile={state.tiles.win} />
     case 'cards':
-      return <CardsTile tile={state.tiles.cards} />
+      return <CardsTile tile={state.tiles.cards} sharing={state.scenario.sharing} />
+    case 'review':
+      return <ReviewTile tile={state.tiles.review} />
+    case 'goal':
+      return <GoalTile tile={state.tiles.goal} />
+    case 'moments':
+      return <MomentsTile tile={state.tiles.moments} records={state.tiles.records} />
+    case 'records':
+      return <RecordsTile tile={state.tiles.records} />
   }
 }

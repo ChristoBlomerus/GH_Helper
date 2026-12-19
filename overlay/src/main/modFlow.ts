@@ -45,9 +45,16 @@ interface ModFlowDeps {
   log(message: string): void
 }
 
+/** Where the plugin writes its journals, and reads `sharing.json`: its own folder inside the game's `BepInEx`. */
+export function pluginFolderOf(gameDirectory: string): string {
+  return join(gameDirectory, 'BepInEx', 'GhCoach')
+}
+
 export interface ModFlow {
   /** What the tray shows under Game plugin. */
   readonly lines: string[]
+  /** The plugin's own folder; null until a status has shown the game and the plugin to be there. */
+  readonly pluginFolder: string | null
   /** Asks the host about the game folder again. */
   refresh(): Promise<ModStatusAnswer>
   /** At app start: offers to install or update the plugin, and sets up the journal folder. */
@@ -100,7 +107,7 @@ export function createModFlow(deps: ModFlowDeps): ModFlow {
   /** The journal folder follows the plugin: once it is installed and none was chosen, use the one the plugin writes to. */
   async function settleJournalFolder(status: ModStatus): Promise<void> {
     if (!status.gameFound || !status.pluginInstalled || deps.settings().journalDir !== null) return
-    const folder = join(status.gameDirectory, 'BepInEx', 'GhCoach')
+    const folder = pluginFolderOf(status.gameDirectory)
     if (await deps.update({ journalDir: folder })) await deps.restartHost()
   }
 
@@ -240,6 +247,11 @@ The previous game folder could not be saved back either; choose it again under G
   return {
     get lines() {
       return describeModStatus(last)
+    },
+    get pluginFolder() {
+      return last?.ok && last.status.gameFound && last.status.pluginInstalled
+        ? pluginFolderOf(last.status.gameDirectory)
+        : null
     },
     refresh,
     checkAtStart: () => exclusive(async () => atStart(await refresh())),

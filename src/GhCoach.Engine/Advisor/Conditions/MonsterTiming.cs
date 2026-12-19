@@ -11,7 +11,8 @@ namespace GhCoach.Engine.Advisor.Conditions;
 /// </summary>
 internal static class MonsterTiming
 {
-    private static readonly ImmutableHashSet<string> OffAfterItsTurn =
+    /// <summary>The conditions a monster loses at the end of its turn.</summary>
+    internal static readonly ImmutableHashSet<string> OffAfterItsTurn =
         ImmutableHashSet.Create(StringComparer.OrdinalIgnoreCase, "Stun", "Disarm", "Immobilize", "Muddle", "Strengthen", "Invisible");
 
     /// <summary>The monsters on the board that have had their turn this round, by <see cref="MonsterReply.KeyOf"/>.</summary>

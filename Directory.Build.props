@@ -10,6 +10,6 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <Deterministic>true</Deterministic>
     <!-- One version for the app, host, plugin and installer. scripts/build-installer.ps1 passes -p:Version from overlay/package.json. -->
-    <Version>0.2.0</Version>
+    <Version>0.4.0</Version>
   </PropertyGroup>
 </Project>

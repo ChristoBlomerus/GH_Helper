@@ -19,12 +19,19 @@ public enum CardPile
 public sealed record CardHalf(ImmutableArray<Ability> Abilities, int Xp, ImmutableArray<string> Infusions, YMapping Raw)
 {
     public static CardHalf Empty { get; } = new([], 0, [], YMapping.Empty);
+
+    /// <summary>What elements may be used up for, each a choice of the player's (docs/phase-3-completion-plan.md §3o).</summary>
+    public ImmutableArray<ElementConsume> Consumes { get; init; } = [];
 }
 
 /// <summary>A class ability card (<c>Parser: AbilityCard</c>).</summary>
 /// <param name="Level">"1"–"9", "X", or "0" (one card in the game).</param>
 /// <param name="TopPile">Where the card goes after its top half is used.</param>
 /// <param name="BottomPile">Where the card goes after its bottom half is used.</param>
+/// <param name="Layout">
+/// The <c>Layout:</c> block, which draws the card's face: for each half, a list of rows, trackers and other marks. Kept for
+/// <see cref="CardFaces"/>; the rules never read it. Null when the card has none (a card written by hand, as in the tests).
+/// </param>
 public sealed record AbilityCard(
     int Id,
     string ClassId,
@@ -34,7 +41,8 @@ public sealed record AbilityCard(
     CardPile TopPile,
     CardPile BottomPile,
     CardHalf Top,
-    CardHalf Bottom);
+    CardHalf Bottom,
+    YMapping? Layout = null);
 
 /// <summary>
 /// A card every class has (<c>Character: All</c>), with no halves or piles. The export has one: the long rest,

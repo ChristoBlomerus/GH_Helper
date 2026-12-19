@@ -13,8 +13,16 @@ export interface Pick {
   half: Half
 }
 
+/** The piles a card can still be played from this round: the cards chosen for it and the hand. */
+const PLAYABLE_PILES: readonly CardRow['pile'][] = ['round', 'hand']
+
+/** Whether the card can still be played now; one in the discard, on the board or lost cannot be the best play. */
+export function isPlayable(card: CardRow): boolean {
+  return PLAYABLE_PILES.includes(card.pile)
+}
+
 function halvesOf(cards: readonly CardRow[]): Pick[] {
-  return cards.flatMap((card): Pick[] => [
+  return cards.filter(isPlayable).flatMap((card): Pick[] => [
     { card, side: 'top', half: card.top },
     { card, side: 'bottom', half: card.bottom }
   ])

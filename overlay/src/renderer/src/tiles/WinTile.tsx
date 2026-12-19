@@ -10,6 +10,8 @@ interface WinTileProps {
 
 type Drivers = NonNullable<TileSet['win']['drivers']>
 type ObjectiveRow = TileSet['win']['objectives'][number]
+type Why = TileSet['win']['why']
+type Levers = TileSet['win']['levers']
 
 /** How a finished scenario reads. A surrender is neither a win nor a loss, so it takes the quiet tone. */
 const OUTCOMES = new Map<string, { text: string; tone: string }>([
@@ -26,14 +28,16 @@ const OBJECTIVE_NAMES = new Map([
   ['ReachRound', 'Reach round'],
   ['LootX', 'Loot'],
   ['DestroyXObjects', 'Destroy objects'],
-  ['XCharactersDie', 'Characters die']
+  ['XCharactersDie', 'Characters die'],
+  ['ActorReachPosition', 'Reach the goal'],
+  ['AnyActorReachPosition', 'Reach the goal']
 ])
 
 /** Below this chance the figure is danger red, above the next one it is green (the same 25% as the Threat tile). */
 const LOW = 0.25
 const HIGH = 0.75
-/** The host's longest horizon: a race this long is not limited by anything. */
-const NO_LIMIT_ROUNDS = 90
+/** The host's longest horizon (`OutlookSettings.NoLimit`): a race this long is not limited by anything. */
+const NO_LIMIT_ROUNDS = 99
 
 function objectiveName(type: string): string {
   const known = OBJECTIVE_NAMES.get(type)
@@ -57,10 +61,11 @@ function limitPhrase(drivers: Drivers): string {
   const left = rounds(drivers.roundsLeft)
   const who = drivers.limitedByName ?? drivers.limitedById ?? 'one character'
   switch (drivers.limitKind) {
+    // The host names the character that lasts longest, so the party's cards or health run out when it does.
     case 'cards':
-      return `cards last about ${left} (${who}’s cards first)`
+      return `the party’s cards last about ${left} (${who}’s are the last to run out)`
     case 'health':
-      return `health lasts about ${left} (${who} falls first)`
+      return `the party’s health lasts about ${left} (${who} is the last to fall)`
     case 'characters':
       return `enough characters fall in about ${left}`
     default:
@@ -86,6 +91,36 @@ function driversSentence(drivers: Drivers): string {
   }
   parts.push(limitPhrase(drivers))
   return `${parts.join('; ')}.`
+}
+
+/** The reasons under the number: the deciding need, what ends the race, and which way the chance moved. */
+function WhyLines({ why }: { why: NonNullable<Why> }): React.JSX.Element {
+  return (
+    <ul className="t-win-why" data-testid="win-why">
+      <li>{why.need}</li>
+      <li>{why.ends}</li>
+      {why.change !== null && (
+        <li className={why.change.startsWith('+') ? 't-moss' : 't-blood'}>{why.change}</li>
+      )}
+    </ul>
+  )
+}
+
+/** What would raise the chance, best first. Each gain is a whole percent; the host hides anything under one. */
+function LeverList({ levers }: { levers: Levers }): React.JSX.Element {
+  return (
+    <div className="t-win-levers" data-testid="win-levers">
+      <span className="t-sub">To raise it:</span>
+      <ul>
+        {levers.map((lever) => (
+          <li key={lever.text}>
+            <span className="t-win-gain t-moss">+{percent(lever.gain)}</span>
+            {lever.text}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }
 
 function ObjectiveLine({ row }: { row: ObjectiveRow }): React.JSX.Element {
@@ -182,11 +217,13 @@ export function WinTile({ tile }: WinTileProps): React.JSX.Element {
           </tbody>
         </table>
       )}
-      {tile.availability !== 'over' && tile.drivers !== null && (
+      {tile.availability !== 'over' && tile.why !== null && <WhyLines why={tile.why} />}
+      {tile.availability !== 'over' && tile.why === null && tile.drivers !== null && (
         <p className="t-win-drivers" data-testid="win-drivers">
           {driversSentence(tile.drivers)}
         </p>
       )}
+      {tile.availability !== 'over' && tile.levers.length > 0 && <LeverList levers={tile.levers} />}
       {!tile.objectivesKnown && (
         <Note>
           Objectives assumed: kill all enemies. Update GhCoach and the game plugin to read the

@@ -1,9 +1,15 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { IDLE_ASK, type AskView } from '../../../shared/ask'
-import type { Advice, AdviceMessage, ScenarioInfo } from '../../../shared/protocol'
-import { fixtureAdvice, fixtureState } from '../../../shared/protocolFixtures'
+import type { Advice, AdviceMessage, Plan, ScenarioInfo } from '../../../shared/protocol'
+import {
+  fixtureAdvice,
+  fixtureCatalogue,
+  fixturePlan,
+  fixtureState
+} from '../../../shared/protocolFixtures'
 import { AskTile } from './AskTile'
+import { CatalogueProvider } from './CatalogueProvider'
 
 function bodyOf(message: AdviceMessage): Advice {
   if (message.advice === null) throw new Error('the fixture has no advice')
@@ -219,6 +225,244 @@ describe('an answer', () => {
     render(<AskTile view={answeredWith({ provisional: true })} scenario={sameMoment} />)
 
     expect(screen.getByTestId('tile-ask')).toHaveTextContent('not known yet')
+  })
+})
+
+describe('the party plan', () => {
+  /** The golden answer saying a plan follows; `plan` is what came after it, or null for none, and absent while it is awaited. */
+  function planned(plan?: Plan | null): AskView {
+    const message = fixtureAdvice()
+    const view = {
+      phase: 'answered' as const,
+      message: { ...message, advice: { ...bodyOf(message), planFollows: true } }
+    }
+    return plan === undefined ? view : { ...view, plan }
+  }
+
+  function goldenPlan(): Plan {
+    const plan = fixturePlan().plan
+    if (plan === null) throw new Error('the fixture has no plan')
+    return plan
+  }
+
+  /** The golden plan with nothing in it changed. */
+  const unchanged: Plan = {
+    ...goldenPlan(),
+    summary: 'Each character’s own best is also the best together.',
+    characters: goldenPlan().characters.map((seat) => ({ ...seat, changed: false }))
+  }
+
+  test('says one is being worked out, with the answer already on show', () => {
+    render(<AskTile view={planned()} scenario={sameMoment} />)
+
+    expect(screen.getByTestId('tile-ask')).toHaveTextContent('Working out the party plan')
+    expect(screen.getAllByTestId('ask-play')).toHaveLength(2)
+  })
+
+  test('takes the place of the separate advice when it changes it, a line for each character', () => {
+    render(<AskTile view={planned(goldenPlan())} scenario={sameMoment} />)
+
+    const seats = screen.getAllByTestId('ask-party-seat')
+    expect(seats).toHaveLength(2)
+    expect(seats[0]).toHaveTextContent('Plagueherald')
+    expect(seats[0]).not.toHaveTextContent('changed')
+    expect(seats[1]).toHaveTextContent('Soothsinger')
+    expect(seats[1]).toHaveTextContent('changed')
+    expect(screen.getByTestId('ask-party')).toHaveTextContent('worth 3.4 more')
+    expect(screen.queryByTestId('ask-character')).not.toBeInTheDocument()
+    expect(screen.getByTestId('tile-ask')).not.toHaveTextContent('Working out')
+  })
+
+  test("marks another player's character as an ally, and says when it has chosen its cards", () => {
+    render(<AskTile view={planned(goldenPlan())} scenario={sameMoment} />)
+
+    const [plagueherald, soothsinger] = screen.getAllByTestId('ask-party-seat')
+    expect(plagueherald).toHaveTextContent('ally, chosen')
+    expect(soothsinger).not.toHaveTextContent('ally')
+  })
+
+  test('marks an ally that has not chosen yet as an ally only, a suggestion', () => {
+    const plan = goldenPlan()
+    const suggested: Plan = {
+      ...plan,
+      characters: plan.characters.map((seat, index) =>
+        index === 0 ? { ...seat, fixed: false } : seat
+      )
+    }
+    render(<AskTile view={planned(suggested)} scenario={sameMoment} />)
+
+    const [plagueherald] = screen.getAllByTestId('ask-party-seat')
+    expect(plagueherald).toHaveTextContent('ally')
+    expect(plagueherald).not.toHaveTextContent('chosen')
+  })
+
+  test('says all hands are shared under a plan that has an ally in it, and only then', () => {
+    const { rerender } = render(
+      <AskTile view={planned(goldenPlan())} scenario={{ ...sameMoment, sharing: 'all' }} />
+    )
+    expect(screen.getByTestId('ask-party')).toContainElement(screen.getByTestId('sharing-note'))
+    expect(screen.getByTestId('sharing-note')).toHaveTextContent('All hands shared')
+
+    rerender(
+      <AskTile view={planned(goldenPlan())} scenario={{ ...sameMoment, sharing: 'yours' }} />
+    )
+    expect(screen.queryByTestId('sharing-note')).not.toBeInTheDocument()
+
+    const noAlly: Plan = {
+      ...goldenPlan(),
+      characters: goldenPlan().characters.map((seat) => ({ ...seat, ally: false }))
+    }
+    rerender(<AskTile view={planned(noAlly)} scenario={{ ...sameMoment, sharing: 'all' }} />)
+    expect(screen.queryByTestId('sharing-note')).not.toBeInTheDocument()
+  })
+
+  test('has every step and keeps the separate advice under it in the full view', () => {
+    render(<AskTile view={planned(goldenPlan())} scenario={sameMoment} full />)
+
+    expect(screen.getByTestId('ask-party')).toHaveTextContent('Echoing Aria top: Shield 2')
+    expect(screen.getAllByTestId('ask-character')).toHaveLength(2)
+  })
+
+  test('that changes nothing only adds its sentence to the advice', () => {
+    render(<AskTile view={planned(unchanged)} scenario={sameMoment} />)
+
+    expect(screen.getByTestId('tile-ask')).toHaveTextContent('also the best together')
+    expect(screen.queryByTestId('ask-party')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('ask-play')).toHaveLength(2)
+  })
+
+  test('that did not come leaves the answer as it was', () => {
+    render(<AskTile view={planned(null)} scenario={sameMoment} />)
+
+    expect(screen.getByTestId('tile-ask')).not.toHaveTextContent('party plan')
+    expect(screen.getAllByTestId('ask-play')).toHaveLength(2)
+  })
+})
+
+describe('the cards of a play', () => {
+  /** The tile with the host's catalogue, as the app gives it. */
+  function withCards(view: AskView, full = false): ReturnType<typeof render> {
+    return render(
+      <CatalogueProvider catalogue={fixtureCatalogue()}>
+        <AskTile view={view} scenario={sameMoment} full={full} />
+      </CatalogueProvider>
+    )
+  }
+
+  function faceNamed(play: HTMLElement, name: string): HTMLElement {
+    return within(play).getByRole('article', { name: new RegExp(`^${name},`) })
+  }
+
+  function halfOf(face: HTMLElement, slot: 'top' | 'bottom'): HTMLElement {
+    const half = within(face)
+      .getAllByTestId('card-half')
+      .find((element) => element.dataset.half === slot)
+    if (half === undefined) throw new Error(`no ${slot} half`)
+    return half
+  }
+
+  test('draws each play’s two cards from the catalogue, the half to play outlined with its order', () => {
+    withCards(answered)
+
+    const [best] = screen.getAllByTestId('ask-play')
+    expect(within(best).getAllByTestId('card-face')).toHaveLength(2)
+    const reckless = faceNamed(best, 'Reckless Offensive')
+    const pact = faceNamed(best, 'Blood Pact')
+    expect(halfOf(reckless, 'top')).toHaveClass('card-half--played')
+    expect(within(halfOf(reckless, 'top')).getByTestId('card-order')).toHaveTextContent('1')
+    expect(halfOf(pact, 'bottom')).toHaveClass('card-half--played')
+    expect(within(halfOf(pact, 'bottom')).getByTestId('card-order')).toHaveTextContent('2')
+    expect(halfOf(pact, 'bottom')).toHaveTextContent('lost')
+  })
+
+  test('marks a default action and the item that lets a half be played', () => {
+    withCards(answered)
+
+    const second = screen.getAllByTestId('ask-play')[1]
+    expect(halfOf(faceNamed(second, 'Blood Pact'), 'top')).toHaveTextContent('default')
+    expect(halfOf(faceNamed(second, 'Reckless Offensive'), 'bottom')).toHaveTextContent(
+      'via Ring of Haste'
+    )
+  })
+
+  test('circles the initiative of the card the play leads with', () => {
+    withCards(answered)
+
+    const [best] = screen.getAllByTestId('ask-play')
+    const initiative = (name: string): HTMLElement =>
+      within(faceNamed(best, name)).getByTestId('card-initiative')
+    expect(initiative('Blood Pact')).toHaveClass('card-face__init--lead')
+    expect(initiative('Reckless Offensive')).not.toHaveClass('card-face__init--lead')
+  })
+
+  test('folds the half not played to one line on the tile, and shows both halves in full in the full view', () => {
+    const { unmount } = withCards(answered)
+    const [best] = screen.getAllByTestId('ask-play')
+    expect(halfOf(faceNamed(best, 'Reckless Offensive'), 'bottom')).toHaveClass('card-half--fold')
+    unmount()
+
+    withCards(answered, true)
+    const [fullBest] = screen.getAllByTestId('ask-play')
+    const bottom = halfOf(faceNamed(fullBest, 'Reckless Offensive'), 'bottom')
+    expect(bottom).toHaveClass('card-half--dim')
+    expect(bottom).not.toHaveClass('card-half--fold')
+  })
+
+  test('gives each character the cards of the one play the tile has room for', () => {
+    const [berserker] = bodyOf(fixtureAdvice()).characters
+    withCards(
+      answeredWith({
+        characters: [berserker, { ...berserker, classId: 'SawbonesID', name: 'Sawbones' }]
+      })
+    )
+
+    const boxes = screen.getAllByTestId('ask-cards')
+    expect(boxes).toHaveLength(2)
+    for (const box of boxes) expect(within(box).getAllByTestId('card-face')).toHaveLength(2)
+  })
+
+  test('draws no cards before the catalogue has arrived, and the title and steps still name them', () => {
+    render(<AskTile view={answered} scenario={sameMoment} />)
+
+    expect(screen.queryByTestId('ask-cards')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('ask-play')[0]).toHaveTextContent(
+      'Reckless Offensive top, then Blood Pact bottom'
+    )
+  })
+
+  test('leaves out a card the catalogue does not have and draws the rest', () => {
+    const [berserker] = bodyOf(fixtureAdvice()).characters
+    const [best, ...rest] = berserker.plays
+    const view = answeredWith({
+      characters: [
+        {
+          ...berserker,
+          plays: [
+            { ...best, cards: [...best.cards, { ...best.cards[0], cardId: 9999, order: 3 }] },
+            ...rest
+          ]
+        }
+      ]
+    })
+    withCards(view)
+
+    expect(within(screen.getAllByTestId('ask-play')[0]).getAllByTestId('card-face')).toHaveLength(2)
+  })
+
+  test('draws the cards of each seat in the party plan, and none for a long rest', () => {
+    const plan = fixturePlan().plan
+    if (plan === null) throw new Error('the fixture has no plan')
+    const message = fixtureAdvice()
+    const view: AskView = {
+      phase: 'answered',
+      message: { ...message, advice: { ...bodyOf(message), planFollows: true } },
+      plan
+    }
+    withCards(view)
+
+    const [plagueherald, soothsinger] = screen.getAllByTestId('ask-party-seat')
+    expect(within(plagueherald).getAllByTestId('card-face')).toHaveLength(2)
+    expect(within(soothsinger).queryByTestId('card-face')).not.toBeInTheDocument()
   })
 })
 

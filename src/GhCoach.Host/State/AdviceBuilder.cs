@@ -17,14 +17,35 @@ internal static class AdviceBuilder
             answer.Provisional,
             answer.Note,
             answer.Millis,
-            [.. answer.Characters.Select(character => Character(character, nameOf))]);
+            [.. answer.Characters.Select(character => Character(character, nameOf))],
+            answer.FollowUp is not null);
     }
+
+    public static PlanBody Build(LivePlan plan, Func<string, string> nameOf)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(nameOf);
+
+        return new PlanBody(
+            Mode(plan.Mode),
+            plan.Summary,
+            Shown.Of(plan.Value),
+            Shown.Of(plan.OwnValue),
+            plan.TimedOut,
+            plan.Millis,
+            [
+                .. plan.Characters.Select(seat =>
+                    new PlanCharacter(seat.ClassId, nameOf(seat.ClassId), seat.Changed, seat.Play.Title, [.. seat.Play.Steps], Cards(seat.Play), Lead(seat.Play), seat.Play.Rest, seat.Ally, seat.Fixed)),
+            ]);
+    }
+
+    private static string Mode(AdviceMode mode) => mode == AdviceMode.Selection ? "selection" : "turn";
 
     private static AdviceCharacter Character(LiveCharacter character, Func<string, string> nameOf) =>
         new(
             character.ClassId,
             nameOf(character.ClassId),
-            character.Mode == AdviceMode.Selection ? "selection" : "turn",
+            Mode(character.Mode),
             character.Unavailable,
             character.Weighed,
             character.Possible,
@@ -43,5 +64,15 @@ internal static class AdviceBuilder
             Shown.Of(play.NextRound),
             play.StaminaTurns,
             Shown.Of(play.Score),
-            play.Why);
+            play.Why,
+            play.Progress,
+            play.OpensDoor,
+            Cards(play),
+            Lead(play),
+            play.Rest);
+
+    private static IReadOnlyList<AdviceCard> Cards(LivePlay play) =>
+        [.. play.Cards.Select(card => new AdviceCard(card.CardId, card.Slot, card.Order, card.IsDefault, card.Loses, card.Item))];
+
+    private static AdviceLead? Lead(LivePlay play) => play.Lead is { } lead ? new AdviceLead(lead.CardId, lead.Initiative) : null;
 }

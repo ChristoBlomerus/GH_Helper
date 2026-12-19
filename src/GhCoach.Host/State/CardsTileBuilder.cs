@@ -30,17 +30,21 @@ internal static class CardsTileBuilder
     private static CharacterCards Character(RulesDatabase rules, string id, string name, LivePlayer player)
     {
         if (player.ModifierDeck is not { } modifierDeck)
-            return new CharacterCards(id, name, Hidden: true, DeckKnown: false, UnknownCards: 0, []);
+            return new CharacterCards(id, name, Hidden: true, DeckKnown: false, UnknownCards: 0, [], player.IsMine);
 
         var deck = DeckSummarizer.DrawGroups(modifierDeck, rules.Modifiers);
         var hand = Math.Max(0, player.HandCount);
         var discard = Math.Max(0, player.DiscardCount) + Math.Max(0, player.RoundCount); // this round's cards are discarded when the round ends
-        var held = player.RoundCards.Order().Select(cardId => (CardId: cardId, InRound: true))
-            .Concat(player.HandCards.Order().Select(cardId => (CardId: cardId, InRound: false)));
+        // Every card the character has, by where it is (§4d D6): the cards that can still be played this round, then those that cannot.
+        var held = Pile(player.RoundCards, RoundPile)
+            .Concat(Pile(player.HandCards, HandPile))
+            .Concat(Pile(player.DiscardCards, DiscardPile))
+            .Concat(Pile(player.ActiveCards, BoardPile))
+            .Concat(Pile(player.LostCards, LostPile));
 
         var rows = new List<CardRow>();
         var unknown = 0;
-        foreach (var (cardId, inRound) in held)
+        foreach (var (cardId, pile) in held)
         {
             if (!rules.AbilityCards.TryGetValue(cardId, out var card))
             {
@@ -48,10 +52,18 @@ internal static class CardsTileBuilder
                 continue;
             }
             var value = CardValues.Of(card, deck, hand, discard);
-            rows.Add(new CardRow(card.Id, CardName(rules, card), card.Initiative, inRound, Half(value.Top, card.TopPile), Half(value.Bottom, card.BottomPile)));
+            rows.Add(new CardRow(card.Id, CardName(rules, card), card.Initiative, pile == RoundPile, Half(value.Top, card.TopPile), Half(value.Bottom, card.BottomPile), pile));
         }
-        return new CharacterCards(id, name, Hidden: false, DeckKnown: !deck.IsDefaultOrEmpty, unknown, [.. rows]);
+        return new CharacterCards(id, name, Hidden: false, DeckKnown: !deck.IsDefaultOrEmpty, unknown, [.. rows], player.IsMine);
     }
+
+    private const string RoundPile = "round";
+    private const string HandPile = "hand";
+    private const string DiscardPile = "discard";
+    private const string BoardPile = "board";
+    private const string LostPile = "lost";
+
+    private static IEnumerable<(int CardId, string Pile)> Pile(IEnumerable<int> ids, string pile) => ids.Order().Select(cardId => (cardId, pile));
 
     internal static string CardName(RulesDatabase rules, AbilityCard card) => CardNames.Of(rules, card);
 
@@ -66,7 +78,8 @@ internal static class CardsTileBuilder
             PileName(pile),
             value.Unpriced);
 
-    private static string PileName(CardPile pile) => pile switch
+    /// <summary>The word the protocol uses for where a half's card goes.</summary>
+    internal static string PileName(CardPile pile) => pile switch
     {
         CardPile.Lost => "lost",
         CardPile.PermanentlyLost => "permanently-lost",

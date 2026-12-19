@@ -9,7 +9,7 @@ public enum JournalKind
     Phase,
     Event,
 
-    /// <summary>The saved scenario state: exact at round start, stale in between. Only its round is kept.</summary>
+    /// <summary>The saved scenario state: exact at round start, stale in between. Only its round and the scenario level are kept.</summary>
     Snapshot,
 
     /// <summary>The running actors, current mid-round. The whole line is kept in <see cref="JournalEvent.Data"/>.</summary>
@@ -20,6 +20,12 @@ public enum JournalKind
 
     /// <summary>How the scenario ended, <c>win</c> or <c>lose</c>, written once by the plugin. The whole line is kept in <see cref="JournalEvent.Data"/>.</summary>
     Result,
+
+    /// <summary>
+    /// Which campaign and scenario the lines after it belong to (plugin 0.4.0), written once per scenario. The whole line is kept in
+    /// <see cref="JournalEvent.Data"/>; <see cref="ScenarioKey"/> reads it.
+    /// </summary>
+    Scenario,
 }
 
 /// <summary>One line of the plugin's journal. Pure data: no file access.</summary>
@@ -30,6 +36,9 @@ public enum JournalKind
 /// <param name="Time">When the plugin wrote the line, in Unix milliseconds; null on journals written before the plugin stamped lines.</param>
 public sealed record JournalEvent(JournalKind Kind, string? Type, string? Phase, int Round, JsonElement Data, long? Time = null)
 {
+    /// <summary>The scenario level a snapshot line says; null on every other line, and when it doesn't say one.</summary>
+    public int? ScenarioLevel { get; init; }
+
     /// <summary>A text field of the event; null when missing or not text.</summary>
     public string? Str(string name) =>
         Data.ValueKind == JsonValueKind.Object && Data.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
@@ -43,7 +52,42 @@ public sealed record JournalEvent(JournalKind Kind, string? Type, string? Phase,
 
     public bool Bool(string name) =>
         Data.ValueKind == JsonValueKind.Object && Data.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+
+    /// <summary>A hex written as <c>[x,y]</c>, such as a move's start and end (plugin 0.4.0); null when the field is missing or not a pair of whole numbers.</summary>
+    public (int X, int Y)? Hex(string name) =>
+        Data.ValueKind == JsonValueKind.Object && Data.TryGetProperty(name, out var value) ? HexOf(value) : null;
+
+    /// <summary>The text items of a list field, such as an actor's condition names (plugin 0.4.0); empty when it is missing or not a list, and an item that isn't text is skipped.</summary>
+    public IReadOnlyList<string> Strings(string name) =>
+        Data.ValueKind == JsonValueKind.Object && Data.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Array
+            ? [.. value.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString()!)]
+            : [];
+
+    /// <summary>
+    /// The figures a push or pull moved, each written as <c>[distance,[fromX,fromY],[toX,toY]]</c> (plugin 0.4.0); empty when the field is
+    /// missing or not a list, and an item of another shape is skipped. A hex the plugin couldn't read is null.
+    /// </summary>
+    public IReadOnlyList<PushedFigure> Pushes(string name) =>
+        Data.ValueKind == JsonValueKind.Object && Data.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Array
+            ? [.. value.EnumerateArray().Select(PushOf).OfType<PushedFigure>()]
+            : [];
+
+    private static (int X, int Y)? HexOf(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Array && value.GetArrayLength() == 2
+            && value[0].ValueKind == JsonValueKind.Number && value[0].TryGetInt32(out var x)
+            && value[1].ValueKind == JsonValueKind.Number && value[1].TryGetInt32(out var y)
+            ? (x, y)
+            : null;
+
+    private static PushedFigure? PushOf(JsonElement item) =>
+        item.ValueKind == JsonValueKind.Array && item.GetArrayLength() == 3
+            && item[0].ValueKind == JsonValueKind.Number && item[0].TryGetInt32(out var distance)
+            ? new PushedFigure(distance, HexOf(item[1]), HexOf(item[2]))
+            : null;
 }
+
+/// <summary>One figure moved by a push or pull: how far, and from and to which hex (null when the plugin couldn't read it).</summary>
+public sealed record PushedFigure(int Distance, (int X, int Y)? From, (int X, int Y)? To);
 
 /// <param name="BadLines">1-based numbers of the lines that weren't valid journal entries (blank lines don't count).</param>
 public sealed record JournalReadResult(ImmutableArray<JournalEvent> Events, ImmutableArray<int> BadLines);
@@ -96,7 +140,10 @@ public static class JournalReader
                     entry = new JournalEvent(JournalKind.Phase, null, Text(root, "phase"), Number(root, "round"), default, time);
                     return true;
                 case "snapshot":
-                    entry = new JournalEvent(JournalKind.Snapshot, null, Text(root, "phase"), Number(root, "round"), default, time);
+                    entry = new JournalEvent(JournalKind.Snapshot, null, Text(root, "phase"), Number(root, "round"), default, time)
+                    {
+                        ScenarioLevel = Number(root, "level") is >= 0 and var level ? level : null,
+                    };
                     return true;
                 case "live":
                     entry = new JournalEvent(JournalKind.Live, null, Text(root, "phase"), Number(root, "round"), root.Clone(), time);
@@ -106,6 +153,9 @@ public static class JournalReader
                     return true;
                 case "result":
                     entry = new JournalEvent(JournalKind.Result, null, null, Number(root, "round"), root.Clone(), time);
+                    return true;
+                case "scenario":
+                    entry = new JournalEvent(JournalKind.Scenario, null, null, -1, root.Clone(), time);
                     return true;
                 case "event":
                     if (!root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object)

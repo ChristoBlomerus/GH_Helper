@@ -84,6 +84,22 @@ public static class StaminaMath
         ArgumentOutOfRangeException.ThrowIfNegative(discard);
         return Math.Max(0, hand + discard - 1) / 2;
     }
+
+    /// <summary>
+    /// The turns <paramref name="lost"/> cards sent to the lost pile take away, one card after another: each leaves one card fewer to be
+    /// lost after it (docs/phase-3-plan.md §3i, item 16). The discard pile is read first, as a card played this round is already in it.
+    /// </summary>
+    public static int TurnsLostTo(int lost, int hand, int discard)
+    {
+        var turns = 0;
+        for (var card = 0; card < lost; card++)
+        {
+            var fromDiscard = Math.Max(0, discard - card);
+            var fromHand = Math.Max(0, hand - Math.Max(0, card - discard));
+            turns += LostCardCost(fromHand, fromDiscard);
+        }
+        return turns;
+    }
 }
 
 /// <summary>What a character's cards pay for.</summary>

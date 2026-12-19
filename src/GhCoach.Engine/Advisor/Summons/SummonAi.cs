@@ -96,8 +96,9 @@ internal static class SummonAi
         new(move, attack?.Range ?? 0, attack is null ? 0 : 1, flying, Jumping: false, summon.Has("Muddle"), Teleport: false, new bool[MonsterAction.AoeSize]);
 
     /// <summary>
-    /// The initiative of each monster, for the AI's tie-break: that of the card its class has drawn this round, or the median of those its deck
-    /// may still draw (the lower of two middle ones). A class with no known deck comes last.
+    /// The initiative of each monster, for the AI's tie-break: that of the card its class has drawn this round or shows face up (§3n), or the
+    /// median of those its deck may still draw (the lower of two middle ones). A class with no known deck comes last. The figures asked
+    /// about are of the round <paramref name="decks"/> are as of.
     /// </summary>
     public static Func<BoardFigure, int> MonsterInitiative(RulesDatabase rules, MonsterDeckTracker decks)
     {
@@ -110,7 +111,7 @@ internal static class SummonAi
         {
             if (decks.StateOf(monster.ClassId) is not { } deck)
                 return FigureInitiative.Last;
-            if (deck.DrawnThisRound is { } drawn && Of(drawn) is { } initiative)
+            if (decks.CardOf(monster, decks.Round) is { } drawn && Of(drawn) is { } initiative)
                 return initiative;
             var remaining = deck.Remaining.Select(Of).OfType<int>().Order().ToList();
             return remaining.Count == 0 ? FigureInitiative.Last : remaining[(remaining.Count - 1) / 2];

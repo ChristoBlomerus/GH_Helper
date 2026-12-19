@@ -39,7 +39,7 @@ public sealed class GreedyTurnCommandTests
 
     private const int PackCardId = 905;
 
-    private static readonly string[] AllSummons = ["Targeting: All", "Filter:", "    ActorType: Summon", "    TargetType: Ally"];
+    private static readonly string[] AllSummons = ["Targeting: All", "Target: -1", "Filter:", "    ActorType: Summon", "    TargetType: Ally"];
 
     /// <summary>A card whose top has summons attack at their own stats, picked as <paramref name="targeting"/> says; its bottom is a move 1.</summary>
     private static AbilityCard PackCard(params string[] targeting) => AbilityCardParser.Parse(Samples.Root($"""
@@ -279,6 +279,45 @@ public sealed class GreedyTurnCommandTests
         Assert.All(
             options.SelectMany(option => option.Halves).Where(half => half.CardId == PackCardId && half.Slot == HalfSlot.Top && !half.IsDefault),
             half => Assert.Contains(step, half.Steps));
+    }
+
+    [Fact]
+    public void A_move_of_an_enemy_with_none_in_reach_is_skipped_in_words_not_by_its_name_in_the_rules()
+    {
+        // The top moves an enemy within 1 hex, and the only ooze is seven hexes off.
+        var mindControl = AbilityCardParser.Parse(Samples.Root($"""
+            Parser: AbilityCard
+            Name: $ABILITY_CARD_Sway$
+            Character: KnightID
+            ID: {PackCardId}
+            Level: 1
+            Initiative: 30
+            Discard: [Discard,Discard]
+            Data:
+                Top:
+                    Abilities:
+                        TControl:
+                            ControlActor:
+                                Abilities:
+                                    EnemyWillDoThis:
+                                        Move: 1
+                                        StrengthIsBase: True
+                                ControlActorType: Player
+                            Range: 1
+                            Target: 1
+                            Filter: Enemy
+                Bottom:
+                    Abilities:
+                        BMove:
+                            Move: 1
+            """));
+        var state = BoardSketch.State(Row, Knight(0), Ooze(7, health: 9));
+
+        var options = GreedyTurn.Rank(state, mindControl, PlainCard, [], ThreeEach);
+
+        var steps = options.SelectMany(option => option.Halves).SelectMany(half => half.Steps).ToList();
+        Assert.Contains("move no enemy", steps);
+        Assert.DoesNotContain("skip the controlactor", steps);
     }
 
     [Fact]

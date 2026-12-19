@@ -107,6 +107,17 @@ internal static class Samples
                 Infuse: Earth
         """;
 
+    /// <summary>The part of a mode's <c>Headquarters.yml</c> the engine reads: what the ground does by scenario level.</summary>
+    public const string Headquarters = """
+        Parser: Headquarters
+        ScenarioLevelTable:
+          # ScenarioLevel:          [ 0,  1,  2,  3,  4,  5,  6,  7]
+            GoldConversion:         [ 2,  2,  3,  3,  4,  4,  5,  6]
+            TrapDamage:             [ 2,  3,  4,  5,  6,  7,  8,  9]
+            BonusXP:                [ 4,  6,  8, 10, 12, 14, 16, 18]
+            HazardousTerrainDamage: [ 1,  1,  2,  2,  3,  3,  4,  4]
+        """;
+
     public const string MonsterNormal = """
         Parser: Enemy
         ID: SentryID

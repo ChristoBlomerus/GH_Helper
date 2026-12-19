@@ -42,6 +42,32 @@ public sealed class BoardMapTests
     }
 
     [Fact]
+    public void Reads_what_each_trap_does()
+    {
+        var map = Read("\"hexes\":[],\"props\":[[4,5,\"Trap\"]],\"traps\":[[4,5,8,[\"Stun\",\"Poison\"],1]]");
+
+        var trap = Assert.Single(map.Traps);
+        Assert.Equal((4, 5, 8, 1), (trap.X, trap.Y, trap.Damage, trap.AdjacentRange));
+        Assert.Equal(["Stun", "Poison"], trap.Conditions);
+    }
+
+    [Fact]
+    public void A_line_written_before_the_plugin_sent_traps_has_none()
+    {
+        Assert.Empty(Read("\"hexes\":[],\"props\":[[4,5,\"Trap\"]]").Traps);
+    }
+
+    [Fact]
+    public void Skips_a_trap_entry_of_the_wrong_shape()
+    {
+        var map = Read("\"hexes\":[],\"props\":[],\"traps\":[[1,1,8,[]],[1,2,\"8\",[],0],[1,3,8,\"Stun\",0],[3,3,4,[1,\"Wound\"],0]]");
+
+        var trap = Assert.Single(map.Traps);
+        Assert.Equal((3, 3, 4), (trap.X, trap.Y, trap.Damage));
+        Assert.Equal(["Wound"], trap.Conditions);
+    }
+
+    [Fact]
     public void The_same_board_ignores_the_loot_but_not_a_hex_or_a_prop()
     {
         var before = Read("\"hexes\":[[2,11,9,0,-1]],\"props\":[[4,9,\"Door\"]],\"loot\":[[2,11,\"MoneyToken\"]]");

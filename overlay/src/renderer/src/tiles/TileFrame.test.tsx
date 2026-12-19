@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
-import { TILE_SPECS, type Rect } from '../layout/layout'
+import { TILE_SPECS, type Rect, type TilePatch } from '../layout/layout'
 import { TileFrame } from './TileFrame'
 
 const SPEC = TILE_SPECS.damage
@@ -41,7 +41,7 @@ afterEach(() => {
 })
 
 interface RenderedFrame {
-  onChange: Mock<(rect: Rect) => void>
+  onChange: Mock<(rect: Rect, patch: TilePatch) => void>
   onHide: Mock<() => void>
   wrapper: HTMLElement
 }
@@ -150,7 +150,7 @@ describe('in edit mode', () => {
       </TileFrame>
     )
     const { rerender } = render(frame(true))
-    const body = screen.getByText('tile content').parentElement as HTMLElement
+    const body = screen.getByText('tile content').closest('.tile-frame__body') as HTMLElement
     body.scrollTop = 120
 
     rerender(frame(true))
@@ -159,4 +159,160 @@ describe('in edit mode', () => {
     rerender(frame(false))
     expect(body.scrollTop).toBe(0)
   })
+
+  it('says when a drag starts and ends, so the tiles do not flow under the mouse', () => {
+    const onInteraction = vi.fn()
+    render(
+      <TileFrame
+        spec={SPEC}
+        rect={RECT}
+        editable
+        onChange={vi.fn()}
+        onHide={vi.fn()}
+        onInteraction={onInteraction}
+      >
+        <p>tile content</p>
+      </TileFrame>
+    )
+
+    drag(screen.getByTestId('frame-damage-handle'), { x: 83, y: 45 })
+
+    expect(onInteraction.mock.calls.map((call) => call[0])).toEqual([true, false])
+  })
+
+  it('says a drag made the tile the users to place', () => {
+    const { onChange } = renderFrame(true)
+
+    drag(screen.getByTestId('frame-damage-handle'), { x: 83, y: 45 })
+
+    expect(onChange.mock.calls[0][1]).toEqual({ placed: 'user' })
+  })
+
+  it('has a Fit button that asks for the tile to follow its content again, and none without a handler', () => {
+    const onFit = vi.fn()
+    const { rerender } = render(
+      <TileFrame spec={SPEC} rect={RECT} editable onChange={vi.fn()} onHide={vi.fn()} onFit={onFit}>
+        <p>tile content</p>
+      </TileFrame>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fit Damage' }))
+    expect(onFit).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <TileFrame spec={SPEC} rect={RECT} editable onChange={vi.fn()} onHide={vi.fn()}>
+        <p>tile content</p>
+      </TileFrame>
+    )
+    expect(screen.queryByRole('button', { name: 'Fit Damage' })).not.toBeInTheDocument()
+  })
 })
+
+/** What the page does with a content size that changes: jsdom has no ResizeObserver, so this one is told when to report. */
+class FakeResizeObserver {
+  static instances: FakeResizeObserver[] = []
+  observe = vi.fn()
+  disconnect = vi.fn()
+  constructor(readonly callback: () => void) {
+    FakeResizeObserver.instances.push(this)
+  }
+}
+
+describe('a tile that follows its content', () => {
+  beforeEach(() => {
+    FakeResizeObserver.instances = []
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function renderMeasured(onMeasure: (height: number) => void): HTMLElement {
+    render(
+      <TileFrame
+        spec={SPEC}
+        rect={RECT}
+        editable={false}
+        onChange={vi.fn()}
+        onHide={vi.fn()}
+        onMeasure={onMeasure}
+      >
+        <p>tile content</p>
+      </TileFrame>
+    )
+    return screen.getByTestId('frame-damage').parentElement as HTMLElement
+  }
+
+  function setSize(element: Element, sizes: Record<string, unknown>): void {
+    for (const [name, value] of Object.entries(sizes)) {
+      Object.defineProperty(element, name, { value, configurable: true })
+    }
+  }
+
+  it('reports how tall it needs to be when its content changes size, on the grid and with the room for the title', () => {
+    const onMeasure = vi.fn()
+    renderMeasured(onMeasure)
+    const content = screen.getByText('tile content').closest('.tile-frame__content') as HTMLElement
+    setSize(content, { offsetHeight: 300 })
+
+    FakeResizeObserver.instances[0].callback()
+
+    expect(onMeasure).toHaveBeenCalledWith(368) // 300 of content, 22 of frame, 40 for the title, up to the next 8
+  })
+
+  it('leaves out the line its own title takes inside it, which edit mode shows in the frame instead', () => {
+    const onMeasure = vi.fn()
+    render(
+      <TileFrame
+        spec={SPEC}
+        rect={RECT}
+        editable={false}
+        onChange={vi.fn()}
+        onHide={vi.fn()}
+        onMeasure={onMeasure}
+      >
+        <h2 className="t-title">Damage</h2>
+        <p>tile content</p>
+      </TileFrame>
+    )
+    const content = screen.getByText('tile content').closest('.tile-frame__content') as HTMLElement
+    const title = screen.getByText('Damage')
+    setSize(content, { offsetHeight: 300 })
+    setSize(title, { offsetHeight: 18, offsetParent: document.body })
+    title.style.marginBottom = '6px' // the page's stylesheet says so; jsdom has not loaded it
+
+    FakeResizeObserver.instances[0].callback()
+
+    expect(onMeasure).toHaveBeenCalledWith(tileHeightForTest(300 - 18 - 6))
+  })
+
+  it('shows a fade when its content is taller than the tile, and not otherwise', () => {
+    const wrapper = renderMeasured(vi.fn())
+    const body = screen.getByText('tile content').closest('.tile-frame__body') as HTMLElement
+
+    setSize(body, { scrollHeight: 500, clientHeight: 300 })
+    act(() => FakeResizeObserver.instances[0].callback())
+    expect(wrapper).toHaveClass('tile-frame--more')
+
+    setSize(body, { scrollHeight: 300, clientHeight: 300 })
+    act(() => FakeResizeObserver.instances[0].callback())
+    expect(wrapper).not.toHaveClass('tile-frame--more')
+  })
+
+  it('stops watching when it goes away', () => {
+    const { unmount } = render(
+      <TileFrame spec={SPEC} rect={RECT} editable={false} onChange={vi.fn()} onHide={vi.fn()}>
+        <p>tile content</p>
+      </TileFrame>
+    )
+
+    unmount()
+
+    expect(FakeResizeObserver.instances[0].disconnect).toHaveBeenCalled()
+  })
+})
+
+/** The height the page gives a tile for this much content (the same sum the layout makes). */
+function tileHeightForTest(content: number): number {
+  return Math.ceil((content + 22 + 40) / 8) * 8
+}

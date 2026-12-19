@@ -195,14 +195,13 @@ public sealed class SongReaderTests
     }
 
     [Fact]
-    public void The_songs_that_add_to_an_attack_or_a_move_are_songs_that_are_not_priced()
+    public void A_song_that_adds_to_attacks_is_priced_and_one_that_adds_to_moves_is_not()
     {
         var ballad = SongReader.Of(PowerBallad);
         var speed = SongReader.Of(SongOfSpeed);
 
-        Assert.Equal(new Song(348, SongKind.Other, 0, 0, SongCover.Allies), ballad);
+        Assert.Equal(new Song(348, SongKind.AttackBonus, 1, 0, SongCover.Allies), ballad);
         Assert.Equal(new Song(350, SongKind.Other, 0, 0, SongCover.Allies) { MoveBonus = 1, RangeBonus = 1 }, speed);
-        Assert.False(ballad!.IsPriced);
         Assert.False(speed!.IsPriced);
     }
 
@@ -271,18 +270,18 @@ public sealed class SongReaderRealTests(RealExportFixture fixture) : IClassFixtu
 {
     private static readonly (int Card, SongKind Kind, int Amount, int Range, SongCover Covers)[] Expected =
     [
-        (348, SongKind.Other, 0, 0, SongCover.Allies),
+        (348, SongKind.AttackBonus, 1, 0, SongCover.Allies),
         (349, SongKind.Shield, 1, 0, SongCover.Allies),
         (350, SongKind.Other, 0, 0, SongCover.Allies),
-        (357, SongKind.Other, 0, 0, SongCover.Allies),
+        (357, SongKind.Wounding, 0, 0, SongCover.Allies),
         (360, SongKind.Heal, 1, 0, SongCover.Allies),
         (362, SongKind.Retaliate, 2, 2, SongCover.Allies),
         (364, SongKind.Disadvantage, 0, 0, SongCover.Enemies),
         (367, SongKind.Other, 0, 0, SongCover.Allies),
         (368, SongKind.Other, 0, 0, SongCover.Self),
-        (370, SongKind.Other, 0, 0, SongCover.Self),
+        (370, SongKind.Cursing, 0, 0, SongCover.Self),
         (372, SongKind.Heal, 2, 0, SongCover.Allies),
-        (374, SongKind.Other, 0, 0, SongCover.Allies),
+        (374, SongKind.AttackBonus, 1, 0, SongCover.Allies),
     ];
 
     [Fact]

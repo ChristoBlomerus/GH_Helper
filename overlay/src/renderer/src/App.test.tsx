@@ -33,9 +33,73 @@ async function mount(ui: React.JSX.Element = <App />): Promise<ReturnType<typeof
 test('shows every tile at its default place, with no edit bar or toolbar, in view mode', async () => {
   await mount()
 
-  for (const id of TILE_IDS) expect(screen.getByTestId(`frame-${id}`)).toBeInTheDocument()
+  // Every tile but the review, the goal, the key moments and the records, which start hidden because a tenth tile does not fit a 1080p screen (docs/phase-4-plan.md §4f).
+  const startsHidden = ['review', 'goal', 'moments', 'records']
+  for (const id of TILE_IDS.filter((tile) => !startsHidden.includes(tile))) {
+    expect(screen.getByTestId(`frame-${id}`)).toBeInTheDocument()
+  }
+  expect(screen.queryByTestId('frame-review')).not.toBeInTheDocument()
+  expect(screen.queryByTestId('frame-goal')).not.toBeInTheDocument()
+  expect(screen.queryByTestId('frame-moments')).not.toBeInTheDocument()
+  expect(screen.queryByTestId('frame-records')).not.toBeInTheDocument()
   expect(screen.queryByRole('complementary', { name: 'Edit layout' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
+})
+
+test('the review tile starts hidden, and the edit bar offers it', async () => {
+  await mount()
+  act(() => bridge.pushMode('edit'))
+
+  fireEvent.click(screen.getByRole('button', { name: 'Show Review' }))
+
+  expect(screen.getByTestId('frame-review')).toBeInTheDocument()
+  expect(bridge.saved.at(-1)?.displays[TEST_DISPLAY.key].hidden).toEqual([
+    'goal',
+    'moments',
+    'records'
+  ])
+})
+
+test('the goal tile starts hidden too, and shows its figures once it is shown', async () => {
+  await mount()
+  act(() => bridge.pushMode('edit'))
+
+  fireEvent.click(screen.getByRole('button', { name: 'Show Goal' }))
+
+  expect(screen.getByTestId('frame-goal')).toBeInTheDocument()
+  expect(bridge.saved.at(-1)?.displays[TEST_DISPLAY.key].hidden).toEqual([
+    'review',
+    'moments',
+    'records'
+  ])
+})
+
+test('the key moments tile starts hidden too, and is offered by the edit bar', async () => {
+  await mount()
+  act(() => bridge.pushMode('edit'))
+
+  fireEvent.click(screen.getByRole('button', { name: 'Show Key moments' }))
+
+  expect(screen.getByTestId('frame-moments')).toBeInTheDocument()
+  expect(bridge.saved.at(-1)?.displays[TEST_DISPLAY.key].hidden).toEqual([
+    'review',
+    'goal',
+    'records'
+  ])
+})
+
+test('the records tile starts hidden too, and is offered by the edit bar', async () => {
+  await mount()
+  act(() => bridge.pushMode('edit'))
+
+  fireEvent.click(screen.getByRole('button', { name: 'Show Records' }))
+
+  expect(screen.getByTestId('frame-records')).toBeInTheDocument()
+  expect(bridge.saved.at(-1)?.displays[TEST_DISPLAY.key].hidden).toEqual([
+    'review',
+    'goal',
+    'moments'
+  ])
 })
 
 test('shows the edit bar and the tiles’ handles while editing, and takes them away again after', async () => {
@@ -195,12 +259,23 @@ test('hiding a tile saves the layout, and the edit bar offers the tile back', as
   fireEvent.click(screen.getByRole('button', { name: 'Hide Damage' }))
 
   expect(screen.queryByTestId('frame-damage')).not.toBeInTheDocument()
-  expect(bridge.saved.at(-1)?.displays[TEST_DISPLAY.key].hidden).toEqual(['damage'])
+  expect(bridge.saved.at(-1)?.displays[TEST_DISPLAY.key].hidden).toEqual([
+    'review',
+    'goal',
+    'moments',
+    'records',
+    'damage'
+  ])
 
   fireEvent.click(screen.getByRole('button', { name: 'Show Damage' }))
 
   expect(screen.getByTestId('frame-damage')).toBeInTheDocument()
-  expect(bridge.saved.at(-1)?.displays[TEST_DISPLAY.key].hidden).toEqual([])
+  expect(bridge.saved.at(-1)?.displays[TEST_DISPLAY.key].hidden).toEqual([
+    'review',
+    'goal',
+    'moments',
+    'records'
+  ])
 })
 
 test('starts with the tiles that were hidden last time still hidden', async () => {
@@ -263,15 +338,42 @@ test('listens on each channel exactly once, also under StrictMode, and stops whe
     </StrictMode>
   )
 
-  for (const channel of ['mode', 'state', 'status', 'display', 'command', 'ask'] as const) {
+  const channels = ['mode', 'state', 'status', 'display', 'command', 'ask', 'cardSharing'] as const
+  for (const channel of channels) {
     expect(bridge.listenerCount(channel)).toBe(1)
   }
 
   unmount()
 
-  for (const channel of ['mode', 'state', 'status', 'display', 'command', 'ask'] as const) {
+  for (const channel of channels) {
     expect(bridge.listenerCount(channel)).toBe(0)
   }
+})
+
+test('the toolbar shows the tray’s cards shared choice once main has said, and a click asks for another', async () => {
+  await mount()
+  act(() => bridge.pushMode('edit'))
+  expect(screen.queryByRole('group', { name: 'Cards shared' })).not.toBeInTheDocument()
+
+  act(() => bridge.pushCardSharing({ mode: 'yours', canChoose: true }))
+  const group = within(screen.getByRole('group', { name: 'Cards shared' }))
+  expect(group.getByRole('button', { name: 'Yours' })).toHaveAttribute('aria-pressed', 'true')
+
+  fireEvent.click(group.getByRole('button', { name: 'Everyone’s' }))
+  expect(bridge.sharingChoices).toEqual(['all'])
+  // The button follows main, not the click: it moves once the tray says the choice was made.
+  expect(group.getByRole('button', { name: 'Yours' })).toHaveAttribute('aria-pressed', 'true')
+  act(() => bridge.pushCardSharing({ mode: 'all', canChoose: true }))
+  expect(group.getByRole('button', { name: 'Everyone’s' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('the toolbar shows the choice main held before the page was listening', async () => {
+  removeFakeBridge()
+  bridge = installFakeBridge({ cardSharing: { mode: 'none', canChoose: true } })
+  await mount()
+  act(() => bridge.pushMode('edit'))
+
+  expect(screen.getByRole('button', { name: 'Nobody’s' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('shows where the question has got to, in the What next? tile, from asking to the answer', async () => {

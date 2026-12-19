@@ -26,6 +26,19 @@ public sealed class DirectoryExportSourceTests : IDisposable
     }
 
     [Fact]
+    public void Lists_the_folders_directly_inside_a_folder_by_name_in_a_fixed_order_and_no_files()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "DLC_Solo", "Global"));
+        Directory.CreateDirectory(Path.Combine(_root, "DLC_JoTL", "Global"));
+        File.WriteAllText(Path.Combine(_root, "LanguageExport.csv"), "x");
+        var source = new DirectoryExportSource(_root);
+
+        Assert.Equal(["DLC_JoTL", "DLC_Solo", "Global"], source.ListDirectories(string.Empty));
+        Assert.Equal(["Character"], source.ListDirectories("Global"));
+        Assert.Empty(source.ListDirectories("Nope"));
+    }
+
+    [Fact]
     public void Lists_nothing_for_a_folder_that_does_not_exist()
     {
         Assert.Empty(new DirectoryExportSource(_root).ListFiles("Nope"));

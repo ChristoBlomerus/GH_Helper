@@ -177,6 +177,78 @@ public sealed class AdviceServiceTests : IDisposable
         Assert.Equal(["answer", "answer"], Messages().Select(Status));
     }
 
+    private static readonly LivePlan Plan = new(
+        AdviceMode.Selection,
+        [new LivePlanSeat("KnightID", new LivePlay("Strike + Step", ["Strike top: Attack 3"], 3, 1, 0, 0, 0, 3, ""), true)],
+        6.04,
+        3,
+        "Party plan.",
+        false,
+        1200);
+
+    private AdviceService Planning(Func<CancellationToken, LivePlan?> followUp) =>
+        new(_pipeline, _rules, new ProtocolWriter(_output), _log, (_, _) => Answer("fake"), _ => followUp);
+
+    [Fact]
+    public async Task A_plan_follows_the_answer_that_says_one_will()
+    {
+        await LoadRules();
+        AScenarioIsUnderWay();
+
+        await Planning(_ => Plan).AskAsync(5);
+
+        var messages = Messages();
+        Assert.Equal(["advice", "plan"], messages.Select(message => message.GetProperty("type").GetString()));
+        Assert.True(messages[0].GetProperty("advice").GetProperty("planFollows").GetBoolean());
+        Assert.Equal(5, messages[1].GetProperty("id").GetInt32());
+        var plan = messages[1].GetProperty("plan");
+        Assert.Equal(("selection", "Party plan.", 6.0), (plan.GetProperty("mode").GetString(), plan.GetProperty("summary").GetString(), plan.GetProperty("value").GetDouble()));
+        var seat = Assert.Single(plan.GetProperty("characters").EnumerateArray().ToList());
+        Assert.Equal(("KnightID", "Strike + Step", true), (seat.GetProperty("classId").GetString(), seat.GetProperty("title").GetString(), seat.GetProperty("changed").GetBoolean()));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_plan_that_does_not_come_is_said_so_that_nothing_waits_for_it(bool fails)
+    {
+        await LoadRules();
+        AScenarioIsUnderWay();
+
+        await Planning(_ => fails ? throw new InvalidOperationException("secret detail") : null).AskAsync(6);
+
+        var last = Messages()[^1];
+        Assert.Equal(("plan", JsonValueKind.Null), (last.GetProperty("type").GetString(), last.GetProperty("plan").ValueKind));
+        Assert.Equal(fails, _log.ToString().Contains("secret detail", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Another_ask_while_a_plan_is_being_worked_out_is_answered_and_the_earlier_plan_is_dropped()
+    {
+        await LoadRules();
+        AScenarioIsUnderWay();
+        using var planning = new SemaphoreSlim(0);
+        var asked = 0;
+        var service = Planning(cancel =>
+        {
+            // The first plan waits to be told it is no longer wanted; the second is there at once.
+            if (Interlocked.Increment(ref asked) > 1)
+                return Plan;
+            planning.Release();
+            cancel.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
+            return Plan;
+        });
+
+        var first = service.AskAsync(1);
+        Assert.True(await planning.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        await service.AskAsync(2).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await first.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [("advice", 1), ("advice", 2), ("plan", 2)],
+            Messages().Select(message => (message.GetProperty("type").GetString()!, message.GetProperty("id").GetInt32())));
+    }
+
     [Fact]
     public async Task An_advisor_that_throws_is_answered_with_a_failure_and_the_details_go_to_the_log()
     {

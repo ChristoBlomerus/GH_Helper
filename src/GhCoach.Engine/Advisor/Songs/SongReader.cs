@@ -73,6 +73,13 @@ public static class SongReader
                 return new Song(effect.CardId, SongKind.Heal, heal, 0, cover);
             if (cover.HasFlag(SongCover.Enemies) && GivesDisadvantage(effects[0]))
                 return new Song(effect.CardId, SongKind.Disadvantage, 0, 0, cover);
+            if (startsTurns && Curses(effects[0]))
+                return new Song(effect.CardId, SongKind.Cursing, 0, 0, cover);
+            // In the game an override's Attack and Strength both add to the attack's strength (CAbility.cs:4040).
+            if (IsAttackBuff(effects[0]) && Override(effects[0], "Strength") + Override(effects[0], "Attack") is var bonus and > 0)
+                return new Song(effect.CardId, SongKind.AttackBonus, bonus, 0, cover) { OncePerTurn = Bonus(effect)?.Str("Restriction") == "OncePerTurn" };
+            if (IsAttackBuff(effects[0]) && Wounds(effects[0]))
+                return new Song(effect.CardId, SongKind.Wounding, 0, 0, cover);
         }
         return new Song(effect.CardId, SongKind.Other, 0, 0, cover)
         {
@@ -87,6 +94,26 @@ public static class SongReader
     /// <summary>A song effect that changes every ranged attack of the figures it covers.</summary>
     private static bool IsRangedBuff(YMapping songEffect) =>
         IsBuff(songEffect) && songEffect.Str("AbilityType") == "Attack" && songEffect.Str("AttackType") == "Ranged";
+
+    /// <summary>A song effect that changes every attack of the figures it covers.</summary>
+    private static bool IsAttackBuff(YMapping songEffect) =>
+        IsBuff(songEffect) && songEffect.Str("AbilityType") == "Attack" && songEffect.Str("AttackType") is null or "Attack";
+
+    private static bool Wounds(YMapping songEffect) =>
+        songEffect["AbilityOverrides"] is YMapping overrides
+        && overrides.Entries.Select(entry => entry.Value).OfType<YMapping>()
+            .Any(change => (change["Conditions"] ?? change["Condition"]) switch
+            {
+                YScalar scalar => scalar.Value.Trim() == "Wound",
+                YSequence list => list.Items.OfType<YScalar>().Any(item => item.Value.Trim() == "Wound"),
+                _ => false,
+            });
+
+    /// <summary>A song effect whose figure curses an enemy with an ability of its own.</summary>
+    private static bool Curses(YMapping songEffect) =>
+        songEffect["Abilities"] is YMapping abilities
+        && abilities.Entries.Select(entry => entry.Value).OfType<YMapping>()
+            .Any(ability => IsTrue(ability.Str("Curse")) && CoverOf(ability["Filter"]).HasFlag(SongCover.Enemies));
 
     // One that is only applied at a moment (Mobilizing Measure's extra move when an attack starts) is not a change to the ability.
     private static bool IsBuff(YMapping songEffect) => songEffect["ActivationType"] is null && songEffect["Abilities"] is null;
@@ -111,7 +138,7 @@ public static class SongReader
 
     private static YMapping? Bonus(CardEffect effect) => effect.Raw[BonusKey] as YMapping;
 
-    private static int RetaliateRange(CardEffect effect) =>
+    internal static int RetaliateRange(CardEffect effect) =>
         effect.Raw["RetaliateRange"] is { } range && YNodeExtensions.AmountOf(range) is { } hexes ? hexes : MeleeRange;
 
     /// <summary>The filter a song lists (<c>Ally</c>, <c>Enemy</c>, <c>Self</c>, alone or in a list), as the figures it covers.</summary>

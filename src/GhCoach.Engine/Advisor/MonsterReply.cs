@@ -6,6 +6,18 @@ using GhCoach.Engine.MonsterAi;
 
 namespace GhCoach.Engine.Advisor;
 
+/// <summary>A monster that goes for someone else once a figure of yours it was after is dead (docs/phase-3-completion-plan.md §3n, N6).</summary>
+/// <param name="Monster">The monster's <see cref="MonsterReply.KeyOf"/>.</param>
+/// <param name="Chance">The chance the figure it was after is dead by the time it acts.</param>
+public sealed record MonsterRedirect(
+    string Monster,
+    string MonsterClass,
+    string DeadClass,
+    FigureRole DeadRole,
+    string TargetClass,
+    FigureRole TargetRole,
+    double Chance);
+
 /// <summary>
 /// What the monsters still to act are expected to do to the party on a board, as the turn search asks for it: the total for each party
 /// class, and, when the forecast says, what each monster does on its own, so that a monster the turn probably kills can be counted for the
@@ -33,6 +45,15 @@ public sealed record MonsterReply(ImmutableDictionary<string, double> ToParty)
     /// the views made from one that does.
     /// </summary>
     public ImmutableDictionary<string, MonsterByCard>? Cards { get; init; }
+
+    /// <summary>
+    /// The monsters were played in turn (<see cref="OrderedForecast"/>), so what the later ones do already takes a summon's death in, and the
+    /// reply is not made again without it to pass its attacks on (docs/phase-3-completion-plan.md §3n, decision 3).
+    /// </summary>
+    public bool Ordered { get; init; }
+
+    /// <summary>The monsters that change whom they go for as figures of yours die; only an <see cref="Ordered"/> reply says.</summary>
+    public ImmutableArray<MonsterRedirect> Redirects { get; init; } = [];
 
     /// <summary>
     /// What comes before a character that acts at <paramref name="lead"/>'s initiative: each monster's cards below it, out of the cards its
@@ -99,6 +120,28 @@ public sealed record MonsterReply(ImmutableDictionary<string, double> ToParty)
         {
             Cards = thinned,
             Alone = Viewed(again => again.Thinned(survives)),
+        };
+    }
+
+    /// <summary>
+    /// The reply with the deck of <paramref name="deck"/> cut to the cards <paramref name="keep"/> picks, each of those as likely as the others:
+    /// the case where the kind came first, or where it didn't (docs/phase-3-plan.md §3l, L1). It keeps <see cref="Cards"/>, so it is split
+    /// afterwards. A reply without them is taken as it is.
+    /// </summary>
+    public MonsterReply Keeping(string deck, Func<CardPart, bool> keep)
+    {
+        ArgumentNullException.ThrowIfNull(deck);
+        ArgumentNullException.ThrowIfNull(keep);
+        if (Cards is null)
+            return this;
+
+        var kept = Cards.ToImmutableDictionary(
+            pair => pair.Key,
+            pair => pair.Value.Deck == deck ? pair.Value with { Parts = [.. pair.Value.Parts.Where(keep)] } : pair.Value);
+        return (this with { Cards = kept }).OfCards(cards => cards.Parts, cards => cards.Parts.Length) with
+        {
+            Cards = kept,
+            Alone = Viewed(again => again.Keeping(deck, keep)),
         };
     }
 
@@ -219,8 +262,12 @@ public sealed record MonsterReply(ImmutableDictionary<string, double> ToParty)
         return board => Total(toParty(board));
     }
 
-    /// <summary>Which monster it is: no two stand on one tile, and the search never moves one.</summary>
-    public static string KeyOf(BoardFigure monster) => $"{monster.ClassId}@{monster.X},{monster.Y}";
+    /// <summary>Which monster it is, wherever the plays have moved it (<see cref="BoardFigure.Id"/>).</summary>
+    public static string KeyOf(BoardFigure monster)
+    {
+        ArgumentNullException.ThrowIfNull(monster);
+        return monster.Id;
+    }
 
     /// <summary>The class of the monster a <see cref="KeyOf"/> names.</summary>
     public static string ClassOf(string key)

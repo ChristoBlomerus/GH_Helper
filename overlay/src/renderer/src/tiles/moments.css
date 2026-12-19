@@ -1,0 +1,85 @@
+/*
+ * Key moments: a sentence for each moment, its round on the left and its size at the end of the line, the newest set apart by a brass rule. The
+ * timeline's kinds take the colours the other tiles give the same things: healing green, a kill brass, shielding blue, a loss rose.
+ */
+.moments {
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.moment {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 0 8px;
+  padding: 3px 0 4px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.moment--new {
+  border-left: 2px solid var(--brass);
+  padding-left: 6px;
+}
+
+.moment__round {
+  font-size: 11px;
+  color: var(--ash);
+}
+
+.moment__text {
+  min-width: 0;
+}
+
+.moment__size {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--brass);
+}
+
+.moments-timeline {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 2px 0 6px;
+}
+
+.moments-timeline__grid {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.moments-timeline__label {
+  font-size: 9px;
+  fill: var(--ash);
+}
+
+.moments-timeline__line {
+  fill: none;
+  stroke: var(--brass);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.moments-timeline__mark {
+  fill: var(--ash);
+}
+
+.moments-timeline__mark[data-kind='kept-in'] {
+  fill: var(--moss);
+}
+
+.moments-timeline__mark[data-kind='kill'] {
+  fill: var(--brass);
+}
+
+.moments-timeline__mark[data-kind='shield'],
+.moments-timeline__mark[data-kind='cards'] {
+  fill: var(--steel);
+}
+
+.moments-timeline__mark[data-kind='exhaustion'] {
+  fill: var(--rose);
+}

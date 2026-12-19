@@ -24,7 +24,7 @@ public sealed class SessionDumperTests : IDisposable
     private static OverlayState State(int segment, string availability = "no-live") =>
         new(
             new ScenarioInfo(segment, 5, "Action", null, false),
-            new TileSet(new BoardTile(false, [], [], []), new DamageTile([], 0, []), new SupportTile([]), new PaceTile([]), new DeckTile(availability, null, []), new ThreatTile("no-live", 0, 0, 1.0, []), new WinTile("no-live", 0, null, null, false, 0, [], [], null), new CardsTile("no-live", [])));
+            new TileSet(new BoardTile(false, [], [], []), new DamageTile([], 0, []), new SupportTile([]), new PaceTile([]), new DeckTile(availability, null, []), new ThreatTile("no-live", 0, 0, 1.0, []), new WinTile("no-live", 0, null, null, false, 0, [], [], null), new CardsTile("no-live", []), ReviewTile.None(), GoalTile.None(), MomentsTile.None(), RecordsTile.None()));
 
     [Fact]
     public void Writes_the_scenario_and_tiles_to_a_file_named_after_the_journal_and_segment()

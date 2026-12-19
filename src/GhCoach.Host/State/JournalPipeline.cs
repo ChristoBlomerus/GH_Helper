@@ -1,4 +1,5 @@
 using GhCoach.Engine.Journal;
+using GhCoach.Engine.RulesData;
 using GhCoach.Host.Journal;
 using GhCoach.Host.Protocol;
 using GhCoach.Host.Rules;
@@ -16,11 +17,15 @@ public sealed record PipelineStatus(string? File, long Lines, long BadLines, lon
 /// when a scenario's file is written (docs/phase-1-plan.md §3.1). The source calls in from its own thread and the publisher asks for the
 /// current state from another, so every member takes the same lock.
 /// </summary>
-public sealed class JournalPipeline(RulesHolder rules, SessionDumper dumper, TimeProvider time) : IJournalConsumer
+public sealed class JournalPipeline(RulesHolder rules, SessionDumper dumper, TimeProvider time, RecordsStore? records = null) : IJournalConsumer
 {
     private readonly object _gate = new();
     private readonly ScenarioSegmenter _segmenter = new();
     private readonly List<(string File, ScenarioSegment Segment)> _held = [];
+
+    // Every line of the scenario being read, in order (docs/phase-4-plan.md §4f): the segment keeps only the latest live and map line, and
+    // judging a round needs the ones it was played on. Cleared when a scenario or a file ends.
+    private readonly List<JournalEvent> _scenarioLines = [];
 
     private string? _file;
     private long _lines;
@@ -29,6 +34,9 @@ public sealed class JournalPipeline(RulesHolder rules, SessionDumper dumper, Tim
     private int _finishedWrittenFor;
     private long? _oldestUnpublishedTime;
     private long? _lagMs;
+
+    /// <summary>What the review of each scenario has judged so far; <see cref="ReviewService"/> fills it, and every state and session file shows it.</summary>
+    public ReviewStore Review { get; } = new();
 
     public PipelineStatus Status
     {
@@ -47,6 +55,7 @@ public sealed class JournalPipeline(RulesHolder rules, SessionDumper dumper, Tim
             if (_segmenter.StartNewJournal() is { } closed && _file is not null)
                 Write(_file, closed, force: false);
             _file = fileName;
+            _scenarioLines.Clear();
             _lines = 0;
             _badLines = 0;
             _finishedWrittenFor = 0;
@@ -116,7 +125,7 @@ public sealed class JournalPipeline(RulesHolder rules, SessionDumper dumper, Tim
 
             _dirty = false;
             var snapshot = rules.Current;
-            state = OverlayStateBuilder.Build(current, snapshot.Database, snapshot.State);
+            state = OverlayStateBuilder.Build(current, snapshot.Database, snapshot.State, Review.Of(_file, current.Index), RecordsInputOf(_file, current));
             if (_oldestUnpublishedTime is { } stamped)
             {
                 lagMs = Math.Max(0, time.GetUtcNow().ToUnixTimeMilliseconds() - stamped);
@@ -151,6 +160,23 @@ public sealed class JournalPipeline(RulesHolder rules, SessionDumper dumper, Tim
         }
     }
 
+    /// <summary>
+    /// What the review is worked out from (docs/phase-4-plan.md §4f): every line of the current scenario. A copy, so the pipeline goes on
+    /// taking lines while the advisor takes seconds over a round.
+    /// </summary>
+    /// <param name="input">Null when there is no scenario yet.</param>
+    public bool TryGetReviewInput(out ReviewInput? input)
+    {
+        lock (_gate)
+        {
+            input = null;
+            if (_file is not { } file || _segmenter.Current is not { } current || _scenarioLines.Count == 0)
+                return false;
+            input = new ReviewInput(file, current.Index, [.. _scenarioLines]);
+            return true;
+        }
+    }
+
     private void Ingest(string file, string line)
     {
         _lines++;
@@ -164,7 +190,11 @@ public sealed class JournalPipeline(RulesHolder rules, SessionDumper dumper, Tim
         if (entry.Time is { } stamped)
             _oldestUnpublishedTime = Math.Min(_oldestUnpublishedTime ?? stamped, stamped);
         if (_segmenter.Add(entry) is { } closed)
+        {
             Write(file, closed, force: false);
+            _scenarioLines.Clear(); // this line is the first of the next scenario
+        }
+        _scenarioLines.Add(entry);
     }
 
     /// <summary>A finished scenario is written as soon as it finishes, then again when it ends, which is the file replay must match.</summary>
@@ -190,7 +220,24 @@ public sealed class JournalPipeline(RulesHolder rules, SessionDumper dumper, Tim
             return;
         }
         _held.RemoveAll(held => held.File == file && held.Segment.Index == segment.Index);
-        dumper.Write(file, OverlayStateBuilder.Build(segment, snapshot.Database, snapshot.State));
+        dumper.Write(file, OverlayStateBuilder.Build(segment, snapshot.Database, snapshot.State, Review.Of(file, segment.Index), RecordsInputOf(file, segment)));
+        KeepRecords(file, segment, snapshot.Database);
+    }
+
+    /// <summary>The campaign's records for the scenario's tile; null when records are off. A journal that names no campaign has the "No campaign" records.</summary>
+    private RecordsInput? RecordsInputOf(string? file, ScenarioSegment segment)
+    {
+        if (records is not { IsOn: true } || file is null)
+            return null;
+        return new RecordsInput(RecordsBook.AttemptIdOf(file, segment.Index), records.Load(RecordsBook.CampaignOf(segment)));
+    }
+
+    /// <summary>Puts the scenario into its campaign's records (docs/phase-4-review-plan.md §4l, L3).</summary>
+    private void KeepRecords(string file, ScenarioSegment segment, RulesDatabase? database)
+    {
+        if (records is not { IsOn: true })
+            return;
+        RecordsBook.Keep(records, RecordsBook.AttemptIdOf(file, segment.Index), segment, OverlayStateBuilder.RecordFigures(segment, database), time.GetUtcNow().ToUnixTimeSeconds());
     }
 
     /// <summary>A game launch that never loaded a scenario leaves only the <c>start</c> line: nothing to show or to keep.</summary>

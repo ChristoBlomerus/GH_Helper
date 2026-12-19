@@ -10,7 +10,8 @@ namespace GhCoach.Engine.MonsterAi;
 /// Forecasts the damage the monsters still to act this round will do to each character (P2-M4). For every monster that has not acted it
 /// runs the monster-AI port on each card its deck may still draw, takes the chance the monster's attack lands on a character from the plays
 /// the solver allows (equal weight to each, as the game's tie-break is not known), and weights the damage by the monster attack modifier
-/// deck. Cards are equally likely, and all the monsters of a kind play the same card. An attack on a poisoned figure is 1 stronger.
+/// deck. Cards are equally likely, unless the board shows the one drawn, and all the monsters of a kind play the same card. An attack on a
+/// poisoned figure is 1 stronger.
 /// </summary>
 /// <remarks>
 /// Not modelled: shields and retaliate on the target (the live line has none), the order of play (players act first and may move or kill),
@@ -52,6 +53,9 @@ public static class ThreatForecaster
         prepared = prepared is { } hint && hint.Fits(board) ? hint : SituationBuilder.Prepare(map, board);
         int acting = 0, cases = 0, modelled = 0;
 
+        // The elements as the monsters find them: what the party's turn infused has landed by then. Out of order, each kind reads the same (§3o).
+        var elements = board.Elements.EndTurn();
+
         foreach (var (deckKey, monsters, cards) in ActingDecks(rules, board, decks, only))
         {
             acting += monsters.Count;
@@ -59,14 +63,16 @@ public static class ThreatForecaster
             foreach (var card in cards)
             {
                 var damage = new Dictionary<int, Pmf>();
-                var initiative = rules.MonsterCards.TryGetValue(card, out var drawn) ? drawn.Initiative : FigureInitiative.Last;
+                var known = rules.MonsterCards.TryGetValue(card, out var drawn);
+                var initiative = known ? drawn!.Initiative : FigureInitiative.Last;
+                var bonus = known ? MonsterBonus.Take(drawn!, elements).Bonus : default;
                 foreach (var monster in monsters)
                 {
                     cases++;
                     if (!byCard.TryGetValue(monster, out var held))
                         byCard[monster] = held = (deckKey, []);
                     var own = held.Parts;
-                    if (HitsBy(rules, prepared, board, monster, card, ai, ends) is not { } hits)
+                    if (HitsBy(rules, prepared, board, monster, card, ai, ends, bonus) is not { } hits)
                     {
                         // A card that is not modelled does nothing here, and leaves the monster where it stands.
                         own.Add(new CardPart(card, initiative, ImmutableDictionary<string, double>.Empty) { Ends = ends ? Stay(board.Figures[monster]) : [] });
@@ -111,7 +117,7 @@ public static class ThreatForecaster
     }
 
     /// <summary>What each monster that reaches someone is expected to do on its own, by the class of whom it hits.</summary>
-    private static ImmutableArray<MonsterShare> MonsterShares(
+    internal static ImmutableArray<MonsterShare> MonsterShares(
         LiveBoard board,
         Dictionary<(int Monster, int Target), double> shares,
         Dictionary<(int Monster, int Target, int Distance), double> reach)
@@ -135,14 +141,14 @@ public static class ThreatForecaster
     }
 
     /// <summary>One monster's expected attacks by the class attacked and the distance they are made from.</summary>
-    private static ImmutableDictionary<string, ImmutableDictionary<int, double>> AttacksOf(LiveBoard board, IEnumerable<(int Target, int Distance, double Count)> reach) =>
+    internal static ImmutableDictionary<string, ImmutableDictionary<int, double>> AttacksOf(LiveBoard board, IEnumerable<(int Target, int Distance, double Count)> reach) =>
         reach
             .GroupBy(attack => board.Figures[attack.Target].ClassId)
             .ToImmutableDictionary(
                 byClass => byClass.Key,
                 byClass => byClass.GroupBy(attack => attack.Distance).ToImmutableDictionary(byDistance => byDistance.Key, byDistance => byDistance.Sum(attack => attack.Count)));
 
-    private static TargetThreat ThreatTo(BoardFigure figure, List<(string Deck, Pmf Damage)> parts)
+    internal static TargetThreat ThreatTo(BoardFigure figure, List<(string Deck, Pmf Damage)> parts)
     {
         var total = parts.Aggregate(Pmf.Zero, (sum, part) => sum.Convolve(part.Damage));
         var sources = parts
@@ -160,8 +166,11 @@ public static class ThreatForecaster
             [.. sources]);
     }
 
-    /// <summary>The monsters that have yet to act, by deck: their positions in the board's figures and the cards their deck may draw.</summary>
-    private static IEnumerable<(string Deck, List<int> Monsters, ImmutableArray<int> Cards)> ActingDecks(RulesDatabase rules, LiveBoard board, MonsterDeckTracker decks, IReadOnlySet<int>? only)
+    /// <summary>
+    /// The monsters that have yet to act, by deck: their positions in the board's figures and the cards their deck may draw, or the one card
+    /// when the board shows it face up (§3n).
+    /// </summary>
+    internal static IEnumerable<(string Deck, List<int> Monsters, ImmutableArray<int> Cards)> ActingDecks(RulesDatabase rules, LiveBoard board, MonsterDeckTracker decks, IReadOnlySet<int>? only)
     {
         var acting = new Dictionary<string, (List<int> Monsters, ImmutableArray<int> Cards)>(StringComparer.Ordinal);
         for (var index = 0; index < board.Figures.Length; index++)
@@ -176,11 +185,14 @@ public static class ThreatForecaster
             if (!acting.TryGetValue(key, out var group))
                 acting[key] = group = ([], state.Remaining);
             group.Monsters.Add(index);
+            // A card the rules do not know says less than the deck does, so it is passed over.
+            if (decks.CardOf(figure, board.Round) is { } shown && rules.MonsterCards.ContainsKey(shown))
+                acting[key] = (group.Monsters, [shown]);
         }
         return acting.Select(pair => (pair.Key, pair.Value.Monsters, pair.Value.Cards));
     }
 
-    private sealed record Hits(Dictionary<int, double> Chances, int Strength, AttackAdvantage Advantage)
+    internal sealed record Hits(Dictionary<int, double> Chances, int Strength, AttackAdvantage Advantage)
     {
         /// <summary>The same chances split by how many hexes away the monster makes the attack from (counted as range is): the target, then the distance.</summary>
         public Dictionary<(int Target, int Distance), double> Reach { get; init; } = [];
@@ -189,7 +201,7 @@ public static class ThreatForecaster
         public ImmutableArray<EndTile> Ends { get; init; } = [];
     }
 
-    private static ImmutableArray<EndTile> Stay(BoardFigure monster) => [new EndTile(monster.X, monster.Y, 1.0)];
+    internal static ImmutableArray<EndTile> Stay(BoardFigure monster) => [new EndTile(monster.X, monster.Y, 1.0)];
 
     /// <summary>Where the plays leave the monster: each play counts the same, and its destinations share it.</summary>
     private static ImmutableArray<EndTile> EndsOf(BuiltSituation built, IReadOnlyList<MonsterMove> plays, BoardFigure monster)
@@ -219,15 +231,15 @@ public static class ThreatForecaster
     /// it the monster is then; null when the card cannot be modelled. A monster with no attack, or no one in reach, has no chances. With
     /// <paramref name="ends"/>, also where it ends its turn: a card that only moves is solved for that.
     /// </summary>
-    private static Hits? HitsBy(RulesDatabase rules, PreparedBoard prepared, LiveBoard board, int monsterIndex, int card, MonsterRules ai, bool ends)
+    internal static Hits? HitsBy(RulesDatabase rules, PreparedBoard prepared, LiveBoard board, int monsterIndex, int card, MonsterRules ai, bool ends, MonsterBonus bonus = default)
     {
         var monster = board.Figures[monsterIndex];
-        var action = MonsterActionBuilder.Build(rules, monster, card);
+        var action = MonsterActionBuilder.Build(rules, monster, card, null, bonus);
         if (action.Action is not { } toPlay)
             return null;
 
         var chances = new Dictionary<int, double>();
-        var strength = MonsterActionBuilder.AttackStrength(rules, monster, card);
+        var strength = MonsterActionBuilder.AttackStrength(rules, monster, card, bonus);
         var attacks = strength is not null && toPlay.HasAttack;
         if (!attacks && !(ends && toPlay.Move > 0))
             return new Hits(chances, 0, AttackAdvantage.None) { Ends = ends ? Stay(monster) : [] };
@@ -265,7 +277,7 @@ public static class ThreatForecaster
     internal static int MonsterDeckSize(RulesDatabase rules) => MonsterModifierGroups(rules).Sum(group => group.Count);
 
     /// <summary>The monster attack modifier deck as odds groups; empty when the rules have none (an attack then does exactly its value).</summary>
-    private static ImmutableArray<DeckGroup> MonsterModifierGroups(RulesDatabase rules)
+    internal static ImmutableArray<DeckGroup> MonsterModifierGroups(RulesDatabase rules)
     {
         var deck = rules.ModifierDecks.Values.FirstOrDefault(d => d.IsMonsterDeck && !d.IsReducedRandomness)
             ?? rules.ModifierDecks.Values.FirstOrDefault(d => d.IsMonsterDeck);
@@ -276,7 +288,7 @@ public static class ThreatForecaster
     }
 
     /// <summary>Attack damage distributions by (attack value, advantage), worked out once each.</summary>
-    private sealed class AttackTable(ImmutableArray<DeckGroup> deck)
+    internal sealed class AttackTable(ImmutableArray<DeckGroup> deck)
     {
         private readonly Dictionary<(int Strength, AttackAdvantage Advantage), IReadOnlyDictionary<int, double>> _cache = [];
 

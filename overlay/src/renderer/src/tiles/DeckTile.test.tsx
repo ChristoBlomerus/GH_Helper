@@ -104,10 +104,30 @@ describe('DeckTile with the odds available', () => {
   it('hides another player’s deck in co-op, and says why', () => {
     render(<DeckTile tile={tile} />)
 
-    const section = screen.getByRole('region', { name: 'Sawbones' })
+    const section = screen.getByRole('region', { name: /^Sawbones/ })
     expect(within(section).getByText(/Hidden in co-op/)).toBeInTheDocument()
     expect(within(section).queryByText(/cards left/)).not.toBeInTheDocument()
     expect(within(section).queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('marks another player’s deck as an ally’s, and says when sharing is off', () => {
+    const { rerender } = render(<DeckTile tile={tile} />)
+    const section = screen.getByRole('region', { name: /^Sawbones/ })
+    expect(within(section).getByText('ally')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Berserker' })).queryByText('ally')).toBeNull()
+
+    rerender(<DeckTile tile={tile} sharing="none" />)
+
+    expect(screen.getByText(/card sharing is off/)).toBeInTheDocument()
+  })
+
+  it('says all hands are shared when they are, and nothing about it otherwise', () => {
+    const { rerender } = render(<DeckTile tile={tile} sharing="all" />)
+    expect(screen.getByTestId('sharing-note')).toHaveTextContent('All hands shared')
+
+    rerender(<DeckTile tile={tile} />)
+
+    expect(screen.queryByTestId('sharing-note')).not.toBeInTheDocument()
   })
 
   it('says there are no decks yet when the odds are available but there are no characters', () => {

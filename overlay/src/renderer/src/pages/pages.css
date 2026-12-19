@@ -65,6 +65,52 @@
   font-weight: 600;
 }
 
+/* The tray's "Cards shared" choice: which characters' cards the plugin lists. One of three, so a pressed button, as the page buttons show
+   the page. */
+.toolbar__sharing {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+
+.toolbar__sharing-title {
+  margin: 0 0 2px;
+  padding: 0 10px;
+  font-size: 12px;
+  color: var(--ash);
+}
+
+.toolbar__button--choice {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.toolbar__button--choice[aria-pressed='true'] {
+  border-color: var(--brass);
+  color: var(--brass);
+}
+
+.toolbar__button--choice:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.toolbar__button--choice:disabled:hover {
+  border-color: transparent;
+  background: transparent;
+}
+
+.toolbar__sharing-note {
+  margin: 2px 0 0;
+  padding: 0 10px;
+  font-size: 12px;
+  color: var(--ash);
+  text-wrap: balance;
+}
+
 .toolbar__hint {
   margin: auto 0 0;
   padding: 8px 10px 2px;

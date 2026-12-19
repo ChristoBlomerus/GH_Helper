@@ -11,42 +11,46 @@ namespace GhCoach.Engine.Advisor.Timing;
 /// them; a kind at even chance or below stays where it is. The damage expected before the turn comes off the party's health.
 /// </summary>
 /// <param name="Board">The figures as the turn finds them, in the same order as before.</param>
-/// <param name="From">For each monster that moved, by its <see cref="MonsterReply.KeyOf"/> here, the one it had before it moved.</param>
-/// <param name="Acted">The keys, here, of every monster of a kind that comes first, moved or not: they count as having had their turn.</param>
-public sealed record OpeningBoard(LiveBoard Board, ImmutableDictionary<string, string> From, ImmutableHashSet<string> Acted)
+/// <param name="Acted">
+/// The keys (<see cref="MonsterReply.KeyOf"/>, which a monster keeps when it moves) of every monster of a kind that comes first, moved or
+/// not: they count as having had their turn.
+/// </param>
+public sealed record OpeningBoard(LiveBoard Board, ImmutableHashSet<string> Acted)
 {
     private const double EvenChance = 0.5;
-
-    /// <summary>The key the monster keyed <paramref name="monster"/> here had on the board before it moved.</summary>
-    public string KeyBefore(string monster) => From.GetValueOrDefault(monster, monster);
 
     /// <param name="reply">The forecast of <paramref name="board"/>, with each monster's cards and where they take it (<see cref="CardPart.Ends"/>).</param>
     /// <param name="solve">
     /// A monster's cards solved again on a board, by its place among the figures, with their ends: each monster moves as the board stands
     /// when its turn comes, past the ones that moved before it. Null, or nothing for a monster, goes by <paramref name="reply"/>.
     /// </param>
-    public static OpeningBoard For(LiveBoard board, MonsterReply reply, Lead lead, Func<LiveBoard, int, MonsterByCard?>? solve = null)
+    /// <param name="comesFirst">
+    /// Whether the kind whose deck it is comes first (§3l, L2); by default, when it is likelier than not. A kind with no card below the lead
+    /// never does.
+    /// </param>
+    public static OpeningBoard For(
+        LiveBoard board, MonsterReply reply, Lead lead, Func<LiveBoard, int, MonsterByCard?>? solve = null, Func<string, bool>? comesFirst = null)
     {
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(reply);
         ArgumentNullException.ThrowIfNull(lead);
 
+        var first = comesFirst ?? (deck => IsLikelierFirst(lead, deck));
         var figures = board.Figures;
-        var from = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.Ordinal);
         var acted = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
-        foreach (var (index, key, forecast) in ComingFirst(board, reply, lead))
+        foreach (var (index, key, forecast) in ComingFirst(board, reply, lead, first))
         {
             var standing = figures[index];
             var cards = solve?.Invoke(board with { Figures = figures }, index) ?? forecast;
             var (x, y) = EndsBelow(cards, lead).FirstOrDefault(tile => !IsTaken(figures, tile, index), (standing.X, standing.Y));
             figures = figures.SetItem(index, standing with { X = x, Y = y });
-            var now = MonsterReply.KeyOf(figures[index]);
-            acted.Add(now);
-            if (now != key)
-                from[now] = key;
+            acted.Add(key);
         }
-        return new OpeningBoard(board with { Figures = figures }, from.ToImmutable(), acted.ToImmutable());
+        return new OpeningBoard(board with { Figures = figures }, acted.ToImmutable());
     }
+
+    /// <summary>Whether the kind whose deck it is comes first on the one board a lead starts from: when that is likelier than not.</summary>
+    internal static bool IsLikelierFirst(Lead lead, string deck) => lead.ChanceOf(deck) > EvenChance;
 
     /// <summary>
     /// The board with the damage expected before the turn taken off the party's health, rounded and never below 1, so that a heal has room.
@@ -72,7 +76,7 @@ public sealed record OpeningBoard(LiveBoard Board, ImmutableDictionary<string, s
     /// The monsters of the kinds that come first, in the order they move: the kind with the lowest card below the lead first, elites before
     /// normals, then in the order the board lists them.
     /// </summary>
-    private static IEnumerable<(int Index, string Key, MonsterByCard Cards)> ComingFirst(LiveBoard board, MonsterReply reply, Lead lead)
+    private static IEnumerable<(int Index, string Key, MonsterByCard Cards)> ComingFirst(LiveBoard board, MonsterReply reply, Lead lead, Func<string, bool> comesFirst)
     {
         if (reply.Cards is not { } cards)
             return [];
@@ -81,7 +85,7 @@ public sealed record OpeningBoard(LiveBoard Board, ImmutableDictionary<string, s
             .Select((figure, index) => (Figure: figure, Index: index))
             .Where(entry => entry.Figure.Role == FigureRole.Monster)
             .Select(entry => (entry.Index, Key: MonsterReply.KeyOf(entry.Figure)))
-            .Where(entry => cards.TryGetValue(entry.Key, out var own) && lead.ChanceOf(own.Deck) > EvenChance)
+            .Where(entry => cards.TryGetValue(entry.Key, out var own) && comesFirst(own.Deck) && own.Parts.Any(part => part.Initiative < lead.Initiative))
             .Select(entry => (entry.Index, entry.Key, Cards: cards[entry.Key]))
             .OrderBy(entry => entry.Cards.Parts.Where(part => part.Initiative < lead.Initiative).Min(part => part.Initiative))
             .ThenBy(entry => entry.Cards.Deck, StringComparer.Ordinal)

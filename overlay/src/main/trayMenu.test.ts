@@ -26,6 +26,7 @@ function actions(): TrayMenuActions {
     installGamePlugin: vi.fn(),
     removeGamePlugin: vi.fn(),
     chooseGameFolder: vi.fn(),
+    setCardSharing: vi.fn(),
     openDataFolder: vi.fn(),
     quit: vi.fn()
   }
@@ -41,6 +42,8 @@ function state(overrides: Partial<TrayMenuState> = {}): TrayMenuState {
     opacity: 1,
     statusLine: 'Host starting…',
     gamePluginLines: ['Game: D:\\Gloomhaven', 'BepInEx 5.4.23.6', 'GhCoach plugin 0.2.0'],
+    cardSharing: 'yours',
+    canChooseSharing: true,
     ...overrides
   }
 }
@@ -228,6 +231,45 @@ describe('buildTrayMenu', () => {
     expect(a.installGamePlugin).toHaveBeenCalledTimes(1)
     expect(a.removeGamePlugin).toHaveBeenCalledTimes(1)
     expect(a.chooseGameFolder).toHaveBeenCalledTimes(1)
+  })
+
+  function cardsShared(
+    overrides: Partial<TrayMenuState>,
+    a: TrayMenuActions = actions()
+  ): Electron.MenuItemConstructorOptions[] {
+    const gamePlugin = labelled(buildTrayMenu(state(overrides), a), 'Game plugin')
+      .submenu as Electron.MenuItemConstructorOptions[]
+    return labelled(gamePlugin, 'Cards shared').submenu as Electron.MenuItemConstructorOptions[]
+  }
+
+  test('Cards shared offers yours, everyone’s and nobody’s as one choice, with the saved one ticked', () => {
+    const choices = cardsShared({ cardSharing: 'all' })
+
+    expect(choices.map((item) => [item.label, item.type, item.checked])).toEqual([
+      ['Yours', 'radio', false],
+      ['Everyone’s', 'radio', true],
+      ['Nobody’s', 'radio', false]
+    ])
+    expect(choices.every((item) => item.enabled === true)).toBe(true)
+  })
+
+  test('a choice under Cards shared tells the app which one', () => {
+    const a = actions()
+    const choices = cardsShared({}, a)
+
+    ;(choices[1].click as () => void)()
+    ;(choices[2].click as () => void)()
+
+    expect(vi.mocked(a.setCardSharing).mock.calls).toEqual([['all'], ['none']])
+  })
+
+  test('while the plugin’s folder is not known the choices are disabled and the menu says why', () => {
+    const choices = cardsShared({ canChooseSharing: false })
+
+    expect(choices.slice(0, 3).every((item) => item.enabled === false)).toBe(true)
+    const hint = choices[choices.length - 1]
+    expect(hint.label).toContain('install it first')
+    expect(hint.enabled).toBe(false)
   })
 
   test('shows text from outside safely in the Game plugin menu: & is doubled, a long line is cut', () => {

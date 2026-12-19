@@ -42,10 +42,10 @@ public sealed class RealJournalHostTests : IDisposable
 
     private sealed record Replayed(JsonElement Status, JsonElement[] Dumps);
 
-    private async Task<Replayed> ReplayAsync(string journal)
+    private async Task<Replayed> ReplayAsync(string journal, string? recordsDirectory = null)
     {
         var sessions = Path.Combine(_sessions, Path.GetFileNameWithoutExtension(journal));
-        var options = new HostOptions(HostMode.Replay, null, journal, Instant: true, 0, Path.Combine(_sessions, "no-export"), "campaign", sessions);
+        var options = new HostOptions(HostMode.Replay, null, journal, Instant: true, 0, Path.Combine(_sessions, "no-export"), "campaign", sessions, recordsDirectory);
         using var stdout = new StringWriter { NewLine = "\n" };
 
         var exitCode = await HostApp.RunAsync(options, TextReader.Null, stdout, TextWriter.Null, TimeProvider.System, TestContext.Current.CancellationToken);
@@ -57,6 +57,21 @@ public sealed class RealJournalHostTests : IDisposable
             ? Directory.EnumerateFiles(sessions, "*.json").Order(StringComparer.Ordinal).Select(path => JsonDocument.Parse(File.ReadAllText(path)).RootElement.Clone()).ToArray()
             : [];
         return new Replayed(status, dumps);
+    }
+
+    /// <summary>How each scenario of the journal ended (by its index in the file), or null while it was still going.</summary>
+    private static Dictionary<int, string?> ResultsOf(string journal)
+    {
+        var segmenter = new ScenarioSegmenter();
+        var results = new Dictionary<int, string?>();
+        foreach (var entry in JournalReader.Read(File.ReadLines(journal)).Events)
+        {
+            if (segmenter.Add(entry) is { } closed)
+                results[closed.Index] = closed.Result;
+        }
+        if (segmenter.Current is { } last)
+            results[last.Index] = last.Result;
+        return results;
     }
 
     private static int Sum(Replayed replayed, string tile, string field) =>
@@ -74,6 +89,38 @@ public sealed class RealJournalHostTests : IDisposable
             Assert.Equal(File.ReadLines(journal).Count(line => line.Length > 0), status.GetProperty("lines").GetInt64());
             Assert.NotEmpty(replayed.Dumps);
         }
+    }
+
+    [Fact]
+    public async Task The_goal_tile_kill_figures_are_the_damage_tiles_and_every_group_has_a_cell_for_each_column()
+    {
+        var kinds = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var journal in Journals())
+        {
+            foreach (var dump in (await ReplayAsync(journal)).Dumps)
+            {
+                var tiles = dump.GetProperty("tiles");
+                foreach (var group in tiles.GetProperty("goal").GetProperty("groups").EnumerateArray())
+                {
+                    var kind = group.GetProperty("kind").GetString()!;
+                    kinds[kind] = kinds.GetValueOrDefault(kind) + 1;
+                    var width = group.GetProperty("columns").GetArrayLength();
+                    Assert.All(group.GetProperty("rows").EnumerateArray(), row => Assert.Equal(width, row.GetProperty("cells").GetArrayLength()));
+
+                    if (kind != "kill")
+                        continue;
+                    var damage = tiles.GetProperty("damage").GetProperty("rows").EnumerateArray().ToDictionary(row => row.GetProperty("id").GetString()!, row => (row.GetProperty("effectiveDamage").GetInt32(), row.GetProperty("kills").GetInt32()));
+                    foreach (var row in group.GetProperty("rows").EnumerateArray())
+                    {
+                        var cells = row.GetProperty("cells");
+                        Assert.Equal(damage[row.GetProperty("id").GetString()!], ((int)cells[2].GetDouble(), (int)cells[1].GetDouble()));
+                    }
+                }
+            }
+        }
+
+        // The saved runs have kill objectives; what else they have grows with every journal saved.
+        Assert.True(kinds.ContainsKey("kill"), $"Goal groups seen: {string.Join(", ", kinds.Select(pair => $"{pair.Key} {pair.Value}"))}.");
     }
 
     [Fact]
@@ -114,6 +161,54 @@ public sealed class RealJournalHostTests : IDisposable
 
             Assert.Equal(expected, Sum(replayed, "damage", "effectiveDamage"));
         }
+    }
+
+    /// <summary>docs/phase-4-review-plan.md §4l, "measured before it ships": the records of the saved journals match their session files' tiles.</summary>
+    [Fact]
+    public async Task The_records_of_the_saved_journals_are_the_figures_of_their_damage_and_support_tiles()
+    {
+        var compared = 0;
+        foreach (var journal in Journals())
+        {
+            var records = Path.Combine(_sessions, Path.GetFileNameWithoutExtension(journal) + "-records");
+            var replayed = await ReplayAsync(journal, records);
+            var attempts = Directory.EnumerateFiles(records, "*.json")
+                .SelectMany(path => JsonDocument.Parse(File.ReadAllText(path)).RootElement.GetProperty("attempts").EnumerateArray())
+                .ToDictionary(attempt => attempt.GetProperty("id").GetString()!, attempt => attempt, StringComparer.Ordinal);
+
+            var results = ResultsOf(journal);
+            foreach (var dump in replayed.Dumps)
+            {
+                var index = dump.GetProperty("scenario").GetProperty("segment").GetInt32();
+                var id = $"{dump.GetProperty("journal").GetString()}#{index}";
+                if (results[index] == "resign")
+                {
+                    // Journal 3's first scenario ended in a resign: it has its session file, and the records keep nothing of it.
+                    Assert.DoesNotContain(id, attempts.Keys);
+                    continue;
+                }
+                var characters = attempts[id].GetProperty("characters");
+                var tiles = dump.GetProperty("tiles");
+                Assert.Equal("ok", tiles.GetProperty("records").GetProperty("availability").GetString());
+
+                foreach (var row in tiles.GetProperty("damage").GetProperty("rows").EnumerateArray().Where(row => !row.GetProperty("isSummon").GetBoolean()))
+                {
+                    var saved = characters.GetProperty(row.GetProperty("id").GetString()!);
+                    Assert.Equal(row.GetProperty("effectiveDamage").GetInt32(), saved.GetProperty("damage").GetInt32());
+                    Assert.Equal(row.GetProperty("kills").GetInt32(), saved.GetProperty("kills").GetInt32());
+                    Assert.Equal(row.GetProperty("killsBeforeAct").GetInt32(), saved.GetProperty("killsBeforeAct").GetInt32());
+                    compared++;
+                }
+                foreach (var row in tiles.GetProperty("support").GetProperty("rows").EnumerateArray().Where(row => !row.GetProperty("isSummon").GetBoolean()))
+                {
+                    var saved = characters.GetProperty(row.GetProperty("id").GetString()!);
+                    Assert.Equal(row.GetProperty("damageShielded").GetInt32(), saved.GetProperty("shielded").GetInt32());
+                    Assert.Equal(row.GetProperty("healingLanded").GetInt32(), saved.GetProperty("healing").GetInt32());
+                }
+            }
+        }
+
+        Assert.SkipWhen(compared == 0, "None of the saved journals has a character that dealt damage.");
     }
 
     [Fact]

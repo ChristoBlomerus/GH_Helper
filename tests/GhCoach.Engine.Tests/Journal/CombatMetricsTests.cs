@@ -165,11 +165,20 @@ public sealed class CombatMetricsTests
     [Fact]
     public void Splits_prevented_damage_into_shields_and_cards_lost_and_keeps_the_sum()
     {
-        var line = Event("SEventActorDamaged", "\"ActorClassID\":\"Axe\",\"ActorType\":\"Player\",\"ActedOnByClassID\":\"Guard\",\"ActedOnType\":\"Enemy\",\"DamageTaken\":1,\"Shielded\":2,\"ItemShielded\":3,\"Avoided\":4,\"Round\":1");
+        // The game's Shielded already includes the items' part: it is 2 from the card and 3 from the item, and ItemShielded repeats the 3.
+        var line = Event("SEventActorDamaged", "\"ActorClassID\":\"Axe\",\"ActorType\":\"Player\",\"ActedOnByClassID\":\"Guard\",\"ActedOnType\":\"Enemy\",\"DamageTaken\":1,\"Shielded\":5,\"ItemShielded\":3,\"Avoided\":4,\"Round\":1");
 
         var axe = Of(Replay([line]), "Axe");
 
         Assert.Equal((5, 4, 9), (axe.DamageShielded, axe.DamageNegated, axe.DamagePrevented));
+    }
+
+    [Fact]
+    public void Counts_an_items_shield_once_because_the_games_shielded_already_holds_it()
+    {
+        var line = Event("SEventActorDamaged", "\"ActorClassID\":\"Axe\",\"ActorType\":\"Player\",\"ActedOnByClassID\":\"Guard\",\"ActedOnType\":\"Enemy\",\"DamageTaken\":1,\"Shielded\":3,\"ItemShielded\":1,\"Round\":1");
+
+        Assert.Equal(3, Of(Replay([line]), "Axe").DamageShielded);
     }
 
     [Fact]

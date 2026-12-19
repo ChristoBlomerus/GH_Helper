@@ -2,8 +2,14 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { INITIAL_APP_STATUS } from '../shared/appStatus'
+import type { CardSharing } from '../shared/cardSharing'
 import {
   ASK_CHANNEL,
+  CARD_SHARING_CHANNEL,
+  CARD_SHARING_GET_CHANNEL,
+  CARD_SHARING_SET_CHANNEL,
+  CATALOGUE_CHANNEL,
+  CATALOGUE_GET_CHANNEL,
   COMMAND_CHANNEL,
   DISPLAY_CHANNEL,
   DISPLAY_GET_CHANNEL,
@@ -57,6 +63,10 @@ const stateMessage: unknown = JSON.parse(
   readFileSync(new URL('../../../tests/fixtures/protocol/state.json', import.meta.url), 'utf8')
 )
 
+const catalogueMessage: unknown = JSON.parse(
+  readFileSync(new URL('../../../tests/fixtures/protocol/catalogue.json', import.meta.url), 'utf8')
+)
+
 const adviceMessage: unknown = JSON.parse(
   readFileSync(new URL('../../../tests/fixtures/protocol/advice.json', import.meta.url), 'utf8')
 )
@@ -67,13 +77,86 @@ describe('createBridge', () => {
       'onMode',
       'onState',
       'onStatus',
+      'onCatalogue',
       'onDisplay',
       'onCommand',
       'onAsk',
+      'onCardSharing',
+      'getCardSharing',
+      'setCardSharing',
+      'getCatalogue',
       'getDisplay',
       'getLayout',
       'saveLayout'
     ])
+  })
+
+  it('getCatalogue returns the catalogue main holds, or null when there is none, the answer is wrong or the call fails', async () => {
+    const ipc = new FakeIpc()
+    ipc.answers.set(CATALOGUE_GET_CHANNEL, catalogueMessage)
+    expect(await createBridge(ipc).getCatalogue()).toEqual(catalogueMessage)
+
+    ipc.answers.set(CATALOGUE_GET_CHANNEL, null)
+    expect(await createBridge(ipc).getCatalogue()).toBeNull()
+
+    ipc.answers.set(CATALOGUE_GET_CHANNEL, { v: 1, type: 'catalogue', classes: [{ classId: 'x' }] })
+    expect(await createBridge(ipc).getCatalogue()).toBeNull()
+
+    ipc.answers.set(CATALOGUE_GET_CHANNEL, new Error('main is gone'))
+    expect(await createBridge(ipc).getCatalogue()).toBeNull()
+  })
+
+  it('passes a valid card sharing view on and drops anything else', () => {
+    const ipc = new FakeIpc()
+    const callback = vi.fn()
+    createBridge(ipc).onCardSharing(callback)
+
+    ipc.emit(CARD_SHARING_CHANNEL, { mode: 'all', canChoose: true })
+    ipc.emit(CARD_SHARING_CHANNEL, { mode: 'everyone', canChoose: true })
+    ipc.emit(CARD_SHARING_CHANNEL, { mode: 'none' })
+    ipc.emit(CARD_SHARING_CHANNEL, 'all')
+
+    expect(callback).toHaveBeenCalledTimes(1)
+    expect(callback).toHaveBeenCalledWith({ mode: 'all', canChoose: true })
+  })
+
+  it('getCardSharing returns the choice main holds, or null when the answer is wrong or the call fails', async () => {
+    const ipc = new FakeIpc()
+    ipc.answers.set(CARD_SHARING_GET_CHANNEL, { mode: 'none', canChoose: false })
+    expect(await createBridge(ipc).getCardSharing()).toEqual({ mode: 'none', canChoose: false })
+
+    ipc.answers.set(CARD_SHARING_GET_CHANNEL, null)
+    expect(await createBridge(ipc).getCardSharing()).toBeNull()
+
+    ipc.answers.set(CARD_SHARING_GET_CHANNEL, { mode: 'some', canChoose: true })
+    expect(await createBridge(ipc).getCardSharing()).toBeNull()
+
+    ipc.answers.set(CARD_SHARING_GET_CHANNEL, new Error('main is gone'))
+    expect(await createBridge(ipc).getCardSharing()).toBeNull()
+  })
+
+  it('setCardSharing sends only one of the three choices, and reports what main answered', async () => {
+    const ipc = new FakeIpc()
+    ipc.answers.set(CARD_SHARING_SET_CHANNEL, true)
+
+    expect(await createBridge(ipc).setCardSharing('all')).toBe(true)
+    expect(ipc.invoked).toEqual([{ channel: CARD_SHARING_SET_CHANNEL, args: ['all'] }])
+
+    ipc.invoked.length = 0
+    expect(await createBridge(ipc).setCardSharing('everyone' as CardSharing)).toBe(false)
+    expect(ipc.invoked).toEqual([])
+  })
+
+  it('setCardSharing says false, and never rejects, when main refuses or the call fails', async () => {
+    const ipc = new FakeIpc()
+    ipc.answers.set(CARD_SHARING_SET_CHANNEL, false)
+    expect(await createBridge(ipc).setCardSharing('none')).toBe(false)
+
+    ipc.answers.set(CARD_SHARING_SET_CHANNEL, 'maybe')
+    expect(await createBridge(ipc).setCardSharing('none')).toBe(false)
+
+    ipc.answers.set(CARD_SHARING_SET_CHANNEL, new Error('main is gone'))
+    expect(await createBridge(ipc).setCardSharing('none')).toBe(false)
   })
 
   it('getDisplay returns the display main describes, or null when the answer is wrong or the call fails', async () => {
@@ -173,6 +256,18 @@ describe('createBridge', () => {
     ipc.emit(STATE_CHANNEL, stateMessage)
     ipc.emit(STATE_CHANNEL, { v: 1, type: 'state' })
     ipc.emit(STATE_CHANNEL, 'text')
+
+    expect(callback).toHaveBeenCalledTimes(1)
+  })
+
+  it('passes a valid catalogue on and drops one with the wrong shape', () => {
+    const ipc = new FakeIpc()
+    const callback = vi.fn()
+    createBridge(ipc).onCatalogue(callback)
+
+    ipc.emit(CATALOGUE_CHANNEL, catalogueMessage)
+    ipc.emit(CATALOGUE_CHANNEL, { v: 1, type: 'catalogue', classes: [{ classId: 'x' }] })
+    ipc.emit(CATALOGUE_CHANNEL, 'text')
 
     expect(callback).toHaveBeenCalledTimes(1)
   })

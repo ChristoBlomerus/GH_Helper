@@ -180,6 +180,63 @@
   margin: 8px 0 0;
 }
 
+/* The reasons under the chance (§4h): the deciding need, what ends the race, and which way it moved. */
+.t-win-why {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One group of the Goal tile: a title for the objective, how far it has got, and who did what for it (§4j). */
+.t-goal + .t-goal {
+  margin-top: 10px;
+}
+
+.t-goal__title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ash);
+}
+
+.t-goal__note {
+  margin-bottom: 2px;
+}
+
+/* The Poison and Wound ledger under the Damage table in its full view (§4i). */
+.t-conditions {
+  margin: 10px 0 0;
+}
+
+.t-conditions__title {
+  margin: 0 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ash);
+}
+
+/* What would raise it: a gain in green, then the lever in words. */
+.t-win-levers {
+  margin: 8px 0 0;
+}
+
+.t-win-levers ul {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.t-win-gain {
+  display: inline-block;
+  min-width: 3.2ch;
+  margin-right: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Sparkline */
 .t-spark-row {
   display: flex;
@@ -326,15 +383,9 @@
   color: var(--ash);
 }
 
-/* The base 1 to 6 table needs height; it appears when the tile is tall enough and not before. */
+/* The base 1 to 6 table is tall. DeckTile draws it only when one deck is shown; a tile's height follows its content, so it needs no height rule. */
 .t-odds--all {
-  display: none;
-}
-
-@container tile (min-height: 340px) {
-  .t-odds--all {
-    display: block;
-  }
+  display: block;
 }
 
 /* Board */

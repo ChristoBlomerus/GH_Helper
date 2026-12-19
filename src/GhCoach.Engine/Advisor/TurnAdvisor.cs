@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using GhCoach.Engine.Advisor.Conditions;
+using GhCoach.Engine.Advisor.Items;
+using GhCoach.Engine.Advisor.Progress;
 using GhCoach.Engine.Advisor.Recorded;
 using GhCoach.Engine.Advisor.Songs;
 using GhCoach.Engine.Advisor.Summons;
@@ -21,6 +23,12 @@ public sealed record TurnAdvice(RecordedTurn Turn, ImmutableArray<AbilityCard> C
 {
     /// <summary>False when the time ran out first: the best turn may be one that was not weighed.</summary>
     public bool Complete => Options.Length == Possible;
+
+    /// <summary>The character's items the advice weighed (docs/phase-3-completion-plan.md §3p), by name; none when the line lists none.</summary>
+    public ImmutableArray<string> Items { get; init; } = [];
+
+    /// <summary>Every finished turn the search weighed (<see cref="RankedTurns.Variants"/>), for the party's check of a turn (§3v).</summary>
+    public ImmutableArray<TurnOption> Variants { get; init; } = [];
 
     public static TurnAdvice Without(RecordedTurn turn, string reason) => new(turn, [], [], reason);
 }
@@ -84,16 +92,23 @@ public static class TurnAdvisor
         var next = nextRoundReply ?? (monstersReply is null ? RoundReply(rules, map, before, start.Round) : null);
         var commands = CommandRules.From(rules);
         // The card listed first leads, so a monster yet to act draws one at its initiative or above (§3i, items 12a and 13).
+        var stamina = players.FirstOrDefault(player => player.ClassId == turn.Actor) is { } mine
+            ? ScenarioPace.For(rules, before, mine, start.Round, choosing: false)
+            : StaminaPrice.Free;
         var (state, others, reply) = StartOfTurn(
-            TurnState.For(map, start.Before, actor), rules, players, commands, forecast, next, before, start.Round, cards[0].Initiative);
+            TurnState.For(PlacedTraps.Complete(map, before, rules), start.Before, actor), rules, players, commands, forecast, next, before, start.Round, cards[0].Initiative, stamina);
         // A character who acts before you brings its summons before yours, and they only take targets away (§3j, A7).
         state = OtherSummons.Before(state, others, FirstInTurn(rules, start.Before, actor));
         // Your summons act just before you do, so the turn is planned on the board they leave (§3j, A6).
         state = OpeningSummons.Play(state, OpeningSummons.BeforeTurn(state, commands, before, start.Round), commands, deck, new GreedyTurn.ExposureCache(reply));
         var ranked = greedy
             ? GreedyTurn.RankWithin(state, cards[0], cards[1], deck, reply, budget ?? DefaultBudget, commands)
-            : TurnSearch.RankWithin(state, cards[0], cards[1], deck, reply, budget ?? DefaultBudget, commands);
-        return new TurnAdvice(turn, cards, ranked.Options, null, ranked.Possible);
+            : TurnSearch.RankWithin(state, cards[0], cards[1], deck, reply, budget ?? DefaultBudget, commands, twoOutcomes: true);
+        return new TurnAdvice(turn, cards, ranked.Options, null, ranked.Possible)
+        {
+            Items = ItemBelt.Names(rules, players, turn.Actor),
+            Variants = ranked.Variants,
+        };
     }
 
     /// <summary>
@@ -112,9 +127,11 @@ public static class TurnAdvisor
         Func<LiveBoard, MonsterReply>? nextRoundReply,
         IReadOnlyList<JournalEvent> before,
         int round,
-        int initiative)
+        int initiative,
+        StaminaPrice? stamina = null)
     {
-        TurnState With(Func<LiveBoard, MonsterReply> monsters) => WithLasting(start, rules, players, commands, monsters, nextRoundReply, before, round);
+        TurnState With(Func<LiveBoard, MonsterReply> monsters) =>
+            WithLasting(start, rules, players, commands, monsters, nextRoundReply, before, round, stamina: stamina, initiative: initiative);
 
         var asForecast = With(reply);
         var others = OtherSummons.Played(
@@ -139,12 +156,12 @@ public static class TurnAdvisor
 
     /// <summary>
     /// Whether another character has acted by a monster's card at an initiative, in your turn (item 12a): 1 when its own initiative is at
-    /// or below the card's, since a player goes first on a tie, and 0 when it is above or its cards are not shown.
+    /// or below the card's, since a player goes first on a tie, and 0 when it is above or nothing shows it.
     /// </summary>
     internal static Func<string, int, double> ByThenInTurn(RulesDatabase rules, LiveBoard board) =>
         (owner, initiative) =>
             board.Figures.FirstOrDefault(figure => figure.Role == FigureRole.Player && figure.ClassId == owner) is { } theirs
-                && (theirs.LongResting || !theirs.CardsPlayed.IsDefaultOrEmpty)
+                && (theirs.LongResting || !theirs.CardsPlayed.IsDefaultOrEmpty || theirs.ShownInitiative is not null)
                 && FigureInitiative.Of(rules, board.Figures, theirs) <= initiative
                     ? 1
                     : 0;
@@ -183,6 +200,10 @@ public static class TurnAdvisor
     /// Monsters counted as having had their turn besides those whose decks have drawn: those an opening board has moved (§3i, item 11). Like
     /// those yet to act, they lose the conditions that go at the end of their turn before next round, since that turn is this round's.
     /// </param>
+    /// <param name="initiative">
+    /// The initiative you act at, which says who of your other characters can still use an element you leave this round (§3o); null while
+    /// the cards are chosen, when only next round's use counts.
+    /// </param>
     internal static TurnState WithLasting(
         TurnState state,
         RulesDatabase rules,
@@ -192,24 +213,61 @@ public static class TurnAdvisor
         Func<LiveBoard, MonsterReply>? nextRoundReply,
         IReadOnlyList<JournalEvent> before,
         int round,
-        ImmutableHashSet<string>? alsoActed = null)
+        ImmutableHashSet<string>? alsoActed = null,
+        StaminaPrice? stamina = null,
+        int? initiative = null)
     {
         var people = players.ToList();
+        var characterDecks = new ConcurrentDictionary<string, ImmutableArray<DeckGroup>>(StringComparer.Ordinal);
+        ImmutableArray<DeckGroup> CharacterDeck(string classId) => characterDecks.GetOrAdd(classId, id => DeckOf(rules, people, id));
         var decks = MonsterDeckTracker.From(rules, before, round);
         var drawn = MonsterTiming.Acted(state.Live, decks);
         var acted = alsoActed is null ? drawn : drawn.Union(alsoActed);
         var lasting = state
             .WithConditionRules(ConditionRules.From(rules))
             .WithDefences(MonsterDefences.From(rules, decks))
+            .WithGround(GroundRules.From(rules, GroundRules.LevelOf(before, state.Live)))
+            .WithStamina(stamina ?? state.Stamina)
+            .WithHorizons(Horizon.OfCharacters(people, state.Live.Phase == ScenarioSegmenter.CardSelection))
             .WithInitiatives(SummonAi.MonsterInitiative(rules, decks))
             .WithNames(figure => ActorNames.OfFigure(rules, figure))
             .WithActed(acted)
-            .WithSongs(SongBoard.From(rules, people, commands.Owners, () => SongPricing.MuddledRatios(reply, state.Live)));
+            .WithSongs(SongBoard.From(rules, people, commands.Owners, () => SongPricing.MuddledRatios(reply, state.Live)))
+            .WithElementWorth(ElementWorth.Of(rules.AbilityCards, people, state.Live, state.Actor.ClassId, initiative, CharacterDeck))
+            .WithDecks(CharacterDeck)
+            .WithSummonRules(commands)
+            .WithAttacks(AllyAttacks.Of(rules.AbilityCards, people, commands, CharacterDeck, state.Live));
+        // The items the acting character can use, and what keeping each is worth, which rests on the figures above (§3p).
+        lasting = ItemBelt.Equip(lasting, rules, people, CharacterDeck(state.Actor.ClassId));
+        // Where the character is heading in the room, when something calls for moving (§3s).
+        lasting = lasting.WithGoals(ProgressSetup.For(lasting, rules, people, before, lasting.Stamina.TurnValue));
         if (nextRoundReply is null)
             return lasting;
 
-        var ahead = new RoundAhead(nextRoundReply, MonsterTiming.NextRound(state.Live, drawn), SongsInHand(rules, people, state.Actor.ClassId), acted);
+        var ahead = new RoundAhead(
+            nextRoundReply,
+            MonsterTiming.NextRound(state.Live, drawn),
+            SongsInHand(rules, people, state.Actor.ClassId),
+            acted,
+            LastFought(state.Live, before));
         return lasting.WithAhead(ahead);
+    }
+
+    /// <summary>
+    /// In a room with no enemy, the board of the journal's last line with one on it, which is what a song slot is judged by: the next song
+    /// will be sung at monsters not yet in view (§3s, decision 4). Null while an enemy is on the board.
+    /// </summary>
+    private static LiveBoard? LastFought(LiveBoard now, IReadOnlyList<JournalEvent> before)
+    {
+        if (ProgressSetup.AnyEnemy(now))
+            return null;
+
+        for (var index = before.Count - 1; index >= 0; index--)
+        {
+            if (before[index].Kind == JournalKind.Live && LiveBoard.From(before[index]) is var board && ProgressSetup.AnyEnemy(board))
+                return board;
+        }
+        return null;
     }
 
     /// <summary>The songs in the hand of the character, which a song slot could let her sing without losing one she has up.</summary>
@@ -254,54 +312,76 @@ public static class TurnAdvisor
     /// does of it: what <see cref="For"/> uses when it is not given another.
     /// </summary>
     /// <param name="before">The journal's lines before the moment advised, which the monsters' decks are rebuilt from.</param>
-    public static Func<LiveBoard, MonsterReply> MonstersReply(RulesDatabase rules, BoardMap map, IReadOnlyList<JournalEvent> before, int round)
+    public static Func<LiveBoard, MonsterReply> MonstersReply(RulesDatabase rules, BoardMap map, IReadOnlyList<JournalEvent> before, int round) =>
+        ReplyFrom(rules, map, MonsterDeckTracker.From(rules, before, round));
+
+    /// <summary><see cref="MonstersReply"/> from decks as they stand: a round played forward says which kinds have acted (§3u).</summary>
+    internal static Func<LiveBoard, MonsterReply> ReplyFrom(RulesDatabase rules, BoardMap map, MonsterDeckTracker decks)
     {
-        var decks = MonsterDeckTracker.From(rules, before, round);
         PreparedBoard? kept = null; // the map's grid and what the solver works out about it, kept for every board the query asks about
         // Boards a turn leaves often differ only in health; each such group is forecast once, and shares its reply's Alone forecasts too.
         var known = new ConcurrentDictionary<string, Lazy<MonsterReply>>(StringComparer.Ordinal);
 
-        MonsterReply Forecast(LiveBoard board, IReadOnlySet<int>? only)
+        MonsterReply Forecast(LiveBoard board, IReadOnlySet<int>? only, bool ordered)
         {
             // Boards may be asked about from several threads. Each works from the one it read; a board that does not fit it replaces it for
             // the next, and a thread that did so while another did too has only prepared a board twice.
             var prepared = kept;
             if (prepared is null || !prepared.Fits(board))
                 kept = prepared = SituationBuilder.Prepare(map, board);
-            return ReplyOf(ThreatForecaster.Forecast(rules, map, board, decks, MonsterRules.Observed, prepared, only), board);
+            return ordered
+                ? ReplyOf(OrderedForecast.Forecast(rules, map, board, decks, MonsterRules.Observed, prepared, only), board) with { Ordered = true }
+                : ReplyOf(ThreatForecaster.Forecast(rules, map, board, decks, MonsterRules.Observed, prepared, only), board);
         }
 
-        MonsterReply Whole(LiveBoard board)
+        MonsterReply Whole(LiveBoard board, bool ordered)
         {
             // A card that stops or hinders a monster asks about it again, often more than once: each is worked out once for the board.
             var again = new ConcurrentDictionary<string, Lazy<MonsterReply>>(StringComparer.Ordinal);
-            return Forecast(board, null) with
+            return Forecast(board, null, ordered) with
             {
                 Alone = (monster, added) => again.GetOrAdd(
                     $"{monster}|{string.Join('+', added.Order(StringComparer.Ordinal))}",
-                    _ => new Lazy<MonsterReply>(() => Alone(Forecast, board, monster, added), LazyThreadSafetyMode.ExecutionAndPublication)).Value,
+                    _ => new Lazy<MonsterReply>(
+                        () => Alone((conditioned, only) => Forecast(conditioned, only, ordered), board, monster, added),
+                        LazyThreadSafetyMode.ExecutionAndPublication)).Value,
             };
         }
 
-        return board => known.GetOrAdd(ForecastKey(board), _ => new Lazy<MonsterReply>(() => Whole(board), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+        return board =>
+        {
+            // The monsters still to act are played in turn when the card of each is known, which at a card choice none is (§3n). Whether one of
+            // them then reaches a summon's health turns on that health, which the forecast otherwise does not read.
+            var ordered = OrderedForecast.Applies(rules, board, decks);
+            // An element a monster's card takes changes what it does (§3o); one no card takes does not, and is left out of the key.
+            var key = (ordered ? ForecastKey(board) + SummonHealthKey(board) : ForecastKey(board)) + MonsterBonus.KeyOf(rules, board);
+            return known.GetOrAdd(key, _ => new Lazy<MonsterReply>(() => Whole(board, ordered), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+        };
     }
 
+    /// <summary>The health and shield of each figure of yours that a monster's attacks can take off the board, in the board's order.</summary>
+    private static string SummonHealthKey(LiveBoard board) =>
+        "#" + string.Join(',', board.Figures.Where(figure => figure.Role != FigureRole.Player && SituationBuilder.IsTarget(figure)).Select(figure => $"{figure.Health}+{figure.Shield}"));
+
     /// <summary>
-    /// What tells apart boards the forecast could answer differently: all it reads of each figure, in the board's order. Health is not
-    /// among it, since the forecast reads it only for each hero's chance of dying, which the reply leaves out. Nor is a condition on a
-    /// player or a summon but Poison, the one the forecast reads on them: without this, a character strengthened by a card would have
-    /// every board after it forecast again. Tests hold the forecast to both.
+    /// What tells apart boards the forecast could answer differently: all it reads of each figure, in the board's order, and who each
+    /// monster is, since the reply names it and a push can move one onto the tile another of its class stood on. Health is not among it,
+    /// since the forecast reads it only for each hero's chance of dying, which the reply leaves out. Nor is a condition on a player or a
+    /// summon but Poison and Sleep, the two the forecast reads on them: without this, a character strengthened by a card would have every
+    /// board after it forecast again. Tests hold the forecast to both. The traps the plays used up are among it: the monsters walk through those.
     /// </summary>
-    private static string ForecastKey(LiveBoard board) =>
+    internal static string ForecastKey(LiveBoard board) =>
         string.Join('|', board.Figures.Select(figure =>
             $"{(int)figure.Role}:{figure.ClassId}:{figure.Faction}:{figure.Level}:{figure.X},{figure.Y}:{figure.LongResting}"
             + $":{ForecastConditions(figure)}"
-            + $":{(figure.CardsPlayed.IsDefaultOrEmpty ? "" : string.Join(',', figure.CardsPlayed))}"));
+            + $":{(figure.CardsPlayed.IsDefaultOrEmpty ? "" : string.Join(',', figure.CardsPlayed))}:{figure.ShownInitiative}"
+            + $":{(figure.Role == FigureRole.Monster ? figure.Id : "")}:{figure.Card}"))
+        + board.SprungKey();
 
     private static string ForecastConditions(BoardFigure figure)
     {
         if (figure.Role != FigureRole.Monster)
-            return figure.IsPoisoned ? CardConditions.Poison : "";
+            return (figure.IsPoisoned ? CardConditions.Poison : "") + (figure.Has("Sleep") ? "Sleep" : "");
         return figure.Conditions.IsDefaultOrEmpty ? "" : string.Join('+', figure.Conditions.Order(StringComparer.Ordinal));
     }
 
@@ -328,6 +408,14 @@ public static class TurnAdvisor
             ByMonster = forecast.Monsters.ToImmutableDictionary(share => MonsterReply.KeyOf(board.Figures[share.Figure]), share => share.Expected),
             Attacks = forecast.Monsters.ToImmutableDictionary(share => MonsterReply.KeyOf(board.Figures[share.Figure]), share => share.Attacks),
             Cards = forecast.ByCard.ToImmutableDictionary(monster => MonsterReply.KeyOf(board.Figures[monster.Figure])),
+            Redirects =
+            [
+                .. forecast.Redirects.Select(redirect =>
+                {
+                    var (monster, dead, target) = (board.Figures[redirect.Monster], board.Figures[redirect.Dead], board.Figures[redirect.Target]);
+                    return new MonsterRedirect(MonsterReply.KeyOf(monster), monster.ClassId, dead.ClassId, dead.Role, target.ClassId, target.Role, redirect.Chance);
+                }),
+            ],
         };
     }
 }

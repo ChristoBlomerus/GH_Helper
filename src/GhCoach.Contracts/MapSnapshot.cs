@@ -13,7 +13,7 @@ namespace GhCoach.Contracts;
 /// hasn't opened never reaches the journal.
 /// </summary>
 /// <remarks>
-/// Output: <c>{"v":1,"kind":"map","round":n,"width":w,"height":h,"houseRules":"…","hexes":[[x,y,flags,map,map2],…],"props":[[x,y,"Trap"],…],"loot":[[x,y,"MoneyToken"],…]}</c>.
+/// Output: <c>{"v":1,"kind":"map","round":n,"width":w,"height":h,"houseRules":"…","hexes":[[x,y,flags,map,map2],…],"props":[[x,y,"Trap"],…],"loot":[[x,y,"MoneyToken"],…],"traps":[[x,y,damage,["Stun",…],adjacentRange],…]}</c>.
 /// <c>flags</c> is a bit set: 1 walkable, 2 blocked, 4 door, 8 door open, 16 has health (a destructible obstacle), 32 difficult terrain.
 /// <c>map</c> and <c>map2</c> number the map tiles (rooms) the hex belongs to, in order of first appearance on this line only; a door hex
 /// belongs to two, otherwise <c>map2</c> is -1. Coordinates are the tile's array index, the same as <c>tile</c> in the live line.
@@ -49,7 +49,8 @@ public static class MapSnapshot
     /// <param name="pathFinder">The game's <c>ScenarioManager.PathFinder</c>; its <c>Nodes</c> array is indexed like the tiles.</param>
     /// <param name="houseRules">The active house-rule flags as text (it includes whether the Frosthaven line of sight is on).</param>
     /// <param name="isTileRevealed">Whether the hex at (x, y) is revealed: true, false, or null if unknown. No function hides every hex.</param>
-    public static string? ToJson(object? tiles, object? pathFinder, string? houseRules, int round, Func<int, int, bool?>? isTileRevealed)
+    /// <param name="scenario">The game's <c>CScenario</c>, for the scenario level's trap damage; without it, a trap that uses it isn't listed in <c>traps</c>.</param>
+    public static string? ToJson(object? tiles, object? pathFinder, string? houseRules, int round, Func<int, int, bool?>? isTileRevealed, object? scenario = null)
     {
         if (!(tiles is Array grid) || grid.Rank != 2 || pathFinder == null)
             return null;
@@ -62,6 +63,8 @@ public static class MapSnapshot
         var hexes = new StringBuilder();
         var props = new StringBuilder();
         var loot = new StringBuilder();
+        var traps = new StringBuilder();
+        var levelTrapDamage = StateSnapshot.ToInt(StateSnapshot.Member(StateSnapshot.Member(scenario, "SLTE"), "TrapDamage"), -1);
         for (var x = 0; x < width; x++)
         {
             for (var y = 0; y < height; y++)
@@ -74,10 +77,11 @@ public static class MapSnapshot
                     continue;
                 AppendHex(hexes, x, y, Flags(node), MapNumber(maps, StateSnapshot.Member(tile, "m_HexMap")), MapNumber(maps, StateSnapshot.Member(tile, "m_Hex2Map")));
                 AppendProps(props, loot, x, y, tile);
+                AppendTraps(traps, x, y, tile, levelTrapDamage);
             }
         }
 
-        return new StringBuilder(1024 + hexes.Length + props.Length + loot.Length)
+        return new StringBuilder(1024 + hexes.Length + props.Length + loot.Length + traps.Length)
             .Append("{\"v\":1,\"kind\":\"map\",\"round\":").Append(Int(round))
             .Append(",\"width\":").Append(Int(grid.GetLength(0)))
             .Append(",\"height\":").Append(Int(grid.GetLength(1)))
@@ -85,6 +89,7 @@ public static class MapSnapshot
             .Append(",\"hexes\":[").Append(hexes)
             .Append("],\"props\":[").Append(props)
             .Append("],\"loot\":[").Append(loot)
+            .Append("],\"traps\":[").Append(traps)
             .Append("]}").ToString();
     }
 
@@ -149,6 +154,39 @@ public static class MapSnapshot
             else if (LootProps.Contains(kind))
                 AppendProp(loot, x, y, kind);
         }
+    }
+
+    private static void AppendTraps(StringBuilder traps, int x, int y, object tile, int levelDamage)
+    {
+        foreach (var prop in StateSnapshot.Items(StateSnapshot.Member(tile, "m_Props")))
+        {
+            if (StateSnapshot.Member(prop, "ObjectType")?.ToString() != "Trap" || !(TrapDamage(prop, levelDamage) is { } damage))
+                continue;
+            var conditions = StateSnapshot.Items(StateSnapshot.Member(prop, "Conditions"))
+                .Where(condition => condition.GetType().IsEnum && condition.ToString() != "NA")
+                .Select(condition => ObjectSnapshot.Quote(condition.ToString()));
+            if (traps.Length > 0)
+                traps.Append(',');
+            traps.Append('[').Append(Int(x)).Append(',').Append(Int(y)).Append(',').Append(Int(damage))
+                .Append(",[").Append(string.Join(",", conditions)).Append("],")
+                .Append(Int(StateSnapshot.ToInt(StateSnapshot.Member(prop, "AdjacentRange"), 0))).Append(']');
+        }
+    }
+
+    /// <summary>
+    /// What a trap does when it springs, by the game's own rule (<c>CObjectTrap.cs:195-211</c>): nothing unless it deals damage, then its own
+    /// value if one was set or somebody owns it, else the scenario level's. The game's <c>GetTrapDamage</c> isn't called, since it writes to
+    /// the game's log. Null when it can't be told, such as for a prop without a trap's members.
+    /// </summary>
+    private static int? TrapDamage(object trap, int levelDamage)
+    {
+        if (!(StateSnapshot.Member(trap, "Damage") is bool deals))
+            return null;
+        if (!deals)
+            return 0;
+        var own = StateSnapshot.Member(trap, "HasCustomDamageSet") is true || StateSnapshot.Member(trap, "Owner") != null;
+        var damage = own ? StateSnapshot.ToInt(StateSnapshot.Member(trap, "DamageValue"), -1) : levelDamage;
+        return damage < 0 ? null : (int?)damage;
     }
 
     private static void AppendProp(StringBuilder list, int x, int y, string kind)

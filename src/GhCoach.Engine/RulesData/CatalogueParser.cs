@@ -64,6 +64,16 @@ public static class CatalogueParser
         return root.Map("Threats") is { } threats ? [.. threats.Entries.Select(ParseThreat)] : [];
     }
 
+    /// <summary>The trap and hazard damage of a <c>Headquarters</c> file; null when it has no <c>ScenarioLevelTable</c>, as a DLC's has none.</summary>
+    /// <exception cref="RulesDataException">A damage isn't a number.</exception>
+    public static GroundDamageTable? ParseGroundDamage(YMapping root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        return root.Map("ScenarioLevelTable") is { } table
+            ? new GroundDamageTable(table.IntList("TrapDamage"), table.IntList("HazardousTerrainDamage"))
+            : null;
+    }
+
     private static DifficultySetting ParseDifficulty(string mode, string key, YMapping setting) => new(
         Mode: mode,
         Key: key,

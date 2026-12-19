@@ -151,6 +151,7 @@ public sealed class TurnAdvisorTests
 /// The advisor on every turn in your saved journals, with the real export: none may throw, and the time each takes is reported against the
 /// plan's 3 s limit (docs/phase-3-plan.md §4). Skipped unless GHCOACH_JOURNAL_DIR and GHCOACH_EXPORT_DIR are set, like the golden test.
 /// </summary>
+[Collection(LatencyCollection.Name)]
 public sealed class TurnAdvisorRealTests(RealExportFixture fixture, ITestOutputHelper output) : IClassFixture<RealExportFixture>
 {
     private const string JournalVariable = "GHCOACH_JOURNAL_DIR";

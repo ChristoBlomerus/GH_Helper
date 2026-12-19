@@ -92,7 +92,13 @@ describe('loading', () => {
       defaultLayout({ width: window.innerWidth, height: window.innerHeight })
     )
     act(() => hook.result.current.hideTile('deck'))
-    expect(hook.result.current.layout?.hidden).toEqual(['deck'])
+    expect(hook.result.current.layout?.hidden).toEqual([
+      'review',
+      'goal',
+      'moments',
+      'records',
+      'deck'
+    ])
   })
 
   it('uses the window size when main cannot say which display it is', async () => {
@@ -138,7 +144,7 @@ describe('before the saved layouts have arrived', () => {
     await ready(hook)
 
     expect(bridge.saved).toHaveLength(0)
-    expect(hook.result.current.layout?.hidden).toEqual([])
+    expect(hook.result.current.layout?.hidden).toEqual(['review', 'goal', 'moments', 'records'])
   })
 })
 
@@ -147,19 +153,39 @@ describe('changes', () => {
     const hook = mount()
     await ready(hook)
 
-    act(() => hook.result.current.moveTile('damage', { x: 400, y: 200, w: 400, h: 240 }))
+    act(() =>
+      hook.result.current.moveTile(
+        'damage',
+        { x: 400, y: 200, w: 400, h: 240 },
+        { placed: 'user', fit: 'fixed' }
+      )
+    )
 
-    expect(tile(hook, 'damage')).toEqual({ id: 'damage', x: 400, y: 200, w: 400, h: 240 })
+    const moved = { id: 'damage', x: 400, y: 200, w: 400, h: 240, fit: 'fixed', placed: 'user' }
+    expect(tile(hook, 'damage')).toEqual(moved)
     expect(bridge.saved).toHaveLength(1)
     expect(bridge.saved[0].displays[TEST_DISPLAY.key].tiles.find((t) => t.id === 'damage')).toEqual(
-      {
-        id: 'damage',
-        x: 400,
-        y: 200,
-        w: 400,
-        h: 240
-      }
+      moved
     )
+  })
+
+  it('gives a tile back its default width and its content-following height with Fit', async () => {
+    const hook = mount()
+    await ready(hook)
+    act(() =>
+      hook.result.current.moveTile(
+        'damage',
+        { x: 400, y: 200, w: 520, h: 640 },
+        { placed: 'user', fit: 'fixed' }
+      )
+    )
+
+    act(() => hook.result.current.fitTile('damage'))
+
+    const defaultWidth = defaultLayout(TEST_DISPLAY).tiles.find((t) => t.id === 'damage')?.w
+    expect(defaultWidth).toBeDefined()
+    expect(tile(hook, 'damage')).toMatchObject({ w: defaultWidth, fit: 'content', placed: 'auto' })
+    expect(bridge.saved).toHaveLength(2)
   })
 
   it('hides a tile and shows it again where it was', async () => {
@@ -168,10 +194,16 @@ describe('changes', () => {
     const before = tile(hook, 'support')
 
     act(() => hook.result.current.hideTile('support'))
-    expect(hook.result.current.layout?.hidden).toEqual(['support'])
+    expect(hook.result.current.layout?.hidden).toEqual([
+      'review',
+      'goal',
+      'moments',
+      'records',
+      'support'
+    ])
     act(() => hook.result.current.showTile('support'))
 
-    expect(hook.result.current.layout?.hidden).toEqual([])
+    expect(hook.result.current.layout?.hidden).toEqual(['review', 'goal', 'moments', 'records'])
     expect(tile(hook, 'support')).toEqual(before)
     expect(bridge.saved).toHaveLength(2)
   })
@@ -186,7 +218,13 @@ describe('changes', () => {
     expect(hook.result.current.display).toEqual({ width: 2560, height: 1440 })
 
     act(() => bridge.pushDisplay(TEST_DISPLAY))
-    expect(hook.result.current.layout?.hidden).toEqual(['deck'])
+    expect(hook.result.current.layout?.hidden).toEqual([
+      'review',
+      'goal',
+      'moments',
+      'records',
+      'deck'
+    ])
   })
 })
 

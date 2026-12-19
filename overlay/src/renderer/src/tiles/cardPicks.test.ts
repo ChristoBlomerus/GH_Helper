@@ -29,6 +29,7 @@ const card = (id: number, top: Partial<Half>, bottom: Partial<Half> = {}): CardR
   name: `Card ${id}`,
   initiative: 50,
   inRound: false,
+  pile: 'hand',
   top: half(top),
   bottom: half(bottom)
 })
@@ -53,6 +54,20 @@ describe('bestAttack', () => {
   it('finds nothing when no half deals damage', () => {
     expect(bestAttack([card(1, { heal: 2 })])).toBeNull()
     expect(bestAttack([])).toBeNull()
+  })
+
+  it('looks only at cards that can still be played: not the discard, the board or the lost pile', () => {
+    const strong = { damage: 9, heal: 9 }
+    const unplayable = (['discard', 'board', 'lost'] as const).map((pile, index) => ({
+      ...card(10 + index, strong),
+      pile
+    }))
+    const round = { ...card(2, { damage: 3 }), pile: 'round' as const }
+
+    expect(bestAttack([...unplayable, card(1, { damage: 2 })])?.card.id).toBe(1)
+    expect(bestAttack([...unplayable, round])?.card.id).toBe(2)
+    expect(bestAttack(unplayable)).toBeNull()
+    expect(bestSupport(unplayable)).toBeNull()
   })
 })
 

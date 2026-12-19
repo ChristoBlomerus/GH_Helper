@@ -4,22 +4,31 @@ using GhCoach.Engine.MonsterAi;
 namespace GhCoach.Engine.Advisor;
 
 /// <summary>A hex a move can end on, and the movement it takes to get there.</summary>
-public sealed record MoveEnd(int Hex, int Cost);
+public sealed record MoveEnd(int Hex, int Cost)
+{
+    /// <summary>
+    /// The traps and hazardous terrain the priced way to the hex enters, in the order it enters them (docs/phase-3-completion-plan.md §3y,
+    /// O1): the way that sets off the least damage among those that fit the move. Null when the way enters none, and for staying put.
+    /// </summary>
+    internal GroundOnWay? Way { get; init; }
+}
 
 /// <summary>
 /// Where the acting figure's move can end (docs/phase-3-plan.md, P3-M3), by Gloomhaven's movement rules:
 /// <list type="bullet">
 /// <item>A walk passes allies but not enemies, neutral figures or obstacles; difficult terrain costs 2; traps and hazardous terrain may be
-/// stepped into (they hurt, which is the search's business, not a rule against it).</item>
-/// <item>A jump passes over figures, obstacles and traps, and pays for difficult terrain only where it lands.</item>
-/// <item>A flight passes over everything but walls, never pays for terrain, and may end on an obstacle.</item>
+/// stepped into, and what they do is priced on each end's <see cref="MoveEnd.Way"/> (docs/phase-3-completion-plan.md §3y, O1).</item>
+/// <item>A jump passes over figures, obstacles and traps, and pays for difficult terrain only where it lands, which is also the only
+/// ground it sets off.</item>
+/// <item>A flight passes over everything but walls, never pays for terrain, sets off no ground, and may end on an obstacle.</item>
 /// <item>Nothing crosses a wall. A closed door may be stepped onto, which opens it, but not walked past: the room behind is not revealed.</item>
+/// <item>A walk does not go on from ground that would take all the figure's health, or that stops it (<see cref="ReachGround"/>).</item>
 /// <item>No move ends on another figure. Staying put is always one of the ends; an immobilized or stunned figure has no other.</item>
 /// </list>
 /// </summary>
 public static class Reach
 {
-    private const int DifficultStepCost = 2;
+    internal const int DifficultStepCost = 2;
 
     public static ImmutableArray<MoveEnd> Of(TurnState state, int amount, bool jump, bool fly)
     {
@@ -29,12 +38,20 @@ public static class Reach
             return [new MoveEnd(start, 0)];
 
         var costs = PathCosts(state, amount, passOver: jump || fly, payTerrain: !jump && !fly);
+        // A walk is priced by the way it takes, which is worked out only when there is ground within its reach.
+        var ways = jump || fly ? null : ReachGround.LeastHurtWays(state, amount, costs);
         var ends = ImmutableArray.CreateBuilder<MoveEnd>();
         foreach (var (hex, cost) in costs)
         {
             var total = cost + (jump && hex != start && state.Board.ContentAt(hex) == BoardGrid.Difficult ? DifficultStepCost - 1 : 0);
-            if (total <= amount && CanEndOn(state, hex, fly))
+            if (total > amount || !CanEndOn(state, hex, fly))
+                continue;
+            if (ways is null)
+                ends.Add(new MoveEnd(hex, total) { Way = jump && !fly ? ReachGround.Landing(state, hex) : null });
+            else if (hex == start)
                 ends.Add(new MoveEnd(hex, total));
+            else if (ways.TryGetValue(hex, out var way))
+                ends.Add(new MoveEnd(hex, total) { Way = way });
         }
         return ends.ToImmutable();
     }
@@ -66,7 +83,7 @@ public static class Reach
         return costs;
     }
 
-    private static bool CanEnter(TurnState state, int hex, bool passOver)
+    internal static bool CanEnter(TurnState state, int hex, bool passOver)
     {
         var content = state.Board.ContentAt(hex);
         if (content == BoardGrid.Wall)

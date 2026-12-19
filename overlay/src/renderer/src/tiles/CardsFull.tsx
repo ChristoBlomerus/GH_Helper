@@ -1,10 +1,20 @@
 import type { TileSet } from '../../../shared/protocol'
 import { UNAVAILABLE_NOTES } from './availability'
-import { effectName, halfParts, lossText, type CharacterCards, type Half } from './cardPicks'
-import { Note, TileShell } from './parts'
+import {
+  effectName,
+  halfParts,
+  lossText,
+  type CardRow,
+  type CharacterCards,
+  type Half
+} from './cardPicks'
+import { Note, SharingNote, TileShell } from './parts'
+import { ALL_HANDS_NOTE, hiddenCardsText, type Sharing } from './sharingText'
 
 interface CardsFullProps {
   tile: TileSet['cards']
+  /** Whose cards the plugin listed (the scenario's `sharing`): the page says so when all hands are shared. */
+  sharing?: Sharing
 }
 
 function HalfCell({ half }: { half: Half }): React.JSX.Element {
@@ -21,6 +31,15 @@ function HalfCell({ half }: { half: Half }): React.JSX.Element {
   )
 }
 
+/** What a card in a pile that is not the hand is tagged with; the hand's cards, which are the usual ones, carry none. */
+const PILE_TAGS: Record<CardRow['pile'], string | null> = {
+  round: 'this round',
+  hand: null,
+  discard: 'discard',
+  board: 'on the board',
+  lost: 'lost'
+}
+
 function DeckNote({ character }: { character: CharacterCards }): React.JSX.Element {
   const unknown = character.unknownCards
   return (
@@ -34,15 +53,22 @@ function DeckNote({ character }: { character: CharacterCards }): React.JSX.Eleme
   )
 }
 
-function Character({ character }: { character: CharacterCards }): React.JSX.Element {
+function Character({
+  character,
+  sharing
+}: {
+  character: CharacterCards
+  sharing: Sharing
+}): React.JSX.Element {
   const headingId = `cards-full-${character.id}`
   return (
     <section className="cards-full__character" aria-labelledby={headingId}>
       <h3 id={headingId} className="cards-full__name">
         {character.name}
+        {!character.yours && <span className="t-tag">ally</span>}
       </h3>
       {character.hidden ? (
-        <Note>Cards hidden (co-op: only your own are shown).</Note>
+        <Note>{hiddenCardsText(sharing)}.</Note>
       ) : character.cards.length === 0 ? (
         <Note>No cards in hand.</Note>
       ) : (
@@ -60,10 +86,12 @@ function Character({ character }: { character: CharacterCards }): React.JSX.Elem
             </thead>
             <tbody>
               {character.cards.map((card) => (
-                <tr key={card.id}>
+                <tr key={`${card.pile}-${card.id}`}>
                   <th scope="row">
                     {card.name}
-                    {card.inRound && <span className="t-tag">this round</span>}
+                    {PILE_TAGS[card.pile] !== null && (
+                      <span className="t-tag">{PILE_TAGS[card.pile]}</span>
+                    )}
                   </th>
                   <td className="t-num">{card.initiative}</td>
                   <HalfCell half={card.top} />
@@ -79,8 +107,11 @@ function Character({ character }: { character: CharacterCards }): React.JSX.Elem
   )
 }
 
-/** The Cards tile's full view: every card each character holds, both halves, with what losing the card costs. */
-export function CardsFull({ tile }: CardsFullProps): React.JSX.Element {
+/**
+ * The Cards tile's full view: every card each character has, wherever it is (this round, hand, discard, on the board, lost), both
+ * halves, with what losing the card costs.
+ */
+export function CardsFull({ tile, sharing }: CardsFullProps): React.JSX.Element {
   const unavailable = UNAVAILABLE_NOTES.get(tile.availability)
   return (
     <TileShell id="cards" title="Cards">
@@ -89,8 +120,11 @@ export function CardsFull({ tile }: CardsFullProps): React.JSX.Element {
       ) : tile.characters.length === 0 ? (
         <Note>No characters yet</Note>
       ) : (
-        tile.characters.map((character) => <Character key={character.id} character={character} />)
+        tile.characters.map((character) => (
+          <Character key={character.id} character={character} sharing={sharing} />
+        ))
       )}
+      <SharingNote sharing={sharing} text={ALL_HANDS_NOTE} />
     </TileShell>
   )
 }

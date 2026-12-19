@@ -28,6 +28,46 @@ public sealed class LiveStateTests
         Assert.Equal("Strong", live.Elements["Fire"]);
     }
 
+    private static LivePlayer Player(string fields) =>
+        Parse($"{{\"v\":1,\"kind\":\"live\",\"phase\":\"StartTurn\",\"round\":2,\"players\":[{{\"class\":\"AxeID\",{fields}}}]}}").Players.Single();
+
+    [Fact]
+    public void Reads_a_players_items_short_rest_and_initiative()
+    {
+        var player = Player("\"handCount\":6,\"items\":[[42,\"Useable\"],[100,\"Spent\"]],\"shortRested\":true,\"initiative\":27");
+
+        Assert.Equal([new LiveItem(42, "Useable"), new LiveItem(100, "Spent")], player.Items!.Value);
+        Assert.True(player.ShortRested);
+        Assert.Equal(27, player.Initiative);
+    }
+
+    [Fact]
+    public void A_line_from_before_those_fields_leaves_them_unknown()
+    {
+        var player = Parse(Visible).Players.Single();
+
+        Assert.Null(player.Items);
+        Assert.Null(player.ShortRested);
+        Assert.Null(player.Initiative);
+    }
+
+    [Fact]
+    public void A_character_with_no_items_has_an_empty_list_which_isnt_unknown()
+    {
+        var player = Player("\"items\":[],\"shortRested\":false");
+
+        Assert.Empty(player.Items!.Value);
+        Assert.False(player.ShortRested);
+    }
+
+    [Fact]
+    public void Skips_an_item_entry_of_the_wrong_shape()
+    {
+        var player = Player("\"items\":[[42],[\"42\",\"Useable\"],[13,7],\"Useable\",[100,\"Spent\"]]");
+
+        Assert.Equal([new LiveItem(100, "Spent")], player.Items!.Value);
+    }
+
     [Fact]
     public void Reads_the_round_phase_and_every_group_of_actors()
     {

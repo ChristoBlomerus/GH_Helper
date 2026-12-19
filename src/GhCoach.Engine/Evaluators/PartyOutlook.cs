@@ -29,7 +29,26 @@ public sealed record CharacterForm(
 
 /// <param name="DamagePerRound"><c>r_c</c>: effective damage per round, shrunk toward the prior.</param>
 /// <param name="Horizon"><c>h_c</c>: the rounds this character can still contribute, the smaller of what its cards and its health allow.</param>
-public sealed record CharacterOutlook(string ClassId, double DamagePerRound, double Horizon, LimitKind Limit);
+public sealed record CharacterOutlook(string ClassId, double DamagePerRound, double Horizon, LimitKind Limit)
+{
+    /// <summary>The health it has now.</summary>
+    public int Health { get; init; }
+
+    /// <summary><c>t_c</c>: the rounds its cards can still pay for.</summary>
+    public double CardRounds { get; init; }
+
+    /// <summary><c>u_c</c>: the rounds its health lasts at the net loss it takes a round; the no-limit mark when it takes none.</summary>
+    public double HealthRounds { get; init; }
+
+    /// <summary><c>i_c</c>: the health it loses a round to enemies, less what it is healed.</summary>
+    public double Loss { get; init; }
+
+    /// <summary><c>x_c</c>: the damage it takes a round, shrunk toward the forecast.</summary>
+    public double Taken { get; init; }
+
+    /// <summary>The healing it receives a round.</summary>
+    public double Healed { get; init; }
+}
 
 /// <summary>The party as the damage race sees it (docs/phase-2-m5-plan.md §3.4).</summary>
 /// <param name="DamagePerRound"><c>Σ r_c</c>.</param>
@@ -78,6 +97,24 @@ public sealed record PartyOutlook(
         var healthRounds = form.Health <= 0 ? 0 : loss <= NoDamage ? settings.NoLimit : Math.Min(settings.NoLimit, form.Health / loss);
         var cardRounds = form.CardRounds;
         var limit = cardRounds <= healthRounds ? LimitKind.Cards : LimitKind.Health;
-        return new CharacterOutlook(form.ClassId, rate, Math.Min(cardRounds, healthRounds), limit);
+        return new CharacterOutlook(form.ClassId, rate, Math.Min(cardRounds, healthRounds), limit)
+        {
+            Health = form.Health,
+            CardRounds = cardRounds,
+            HealthRounds = healthRounds,
+            Loss = loss,
+            Taken = taken,
+            Healed = healed,
+        };
+    }
+
+    /// <summary>
+    /// The same party with its characters changed, which is how a what-if is made (docs/phase-4-review-plan.md §4h): the rate and the longest
+    /// horizon follow from them, and the spread stays as it was.
+    /// </summary>
+    public PartyOutlook With(ImmutableArray<CharacterOutlook> characters)
+    {
+        var longest = characters.IsEmpty ? null : characters.MaxBy(c => c.Horizon);
+        return this with { Characters = characters, DamagePerRound = characters.Sum(c => c.DamagePerRound), PartyHorizon = longest?.Horizon ?? 0, LongestLasting = longest?.ClassId };
     }
 }

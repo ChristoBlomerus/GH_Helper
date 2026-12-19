@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { AskView } from '../shared/ask'
-import { fixtureAdvice } from '../shared/protocolFixtures'
+import type { AdviceMessage } from '../shared/protocol'
+import { fixtureAdvice, fixturePlan } from '../shared/protocolFixtures'
 import { ASK_TIMEOUT_MS, createAskController } from './askController'
 import type { HostCommand } from './hostSupervisor'
 
@@ -158,6 +159,70 @@ describe('the ask controller', () => {
     const idle = setup()
     idle.controller.hostStopped()
     expect(idle.pushed).toEqual([])
+  })
+
+  /** The golden answer, saying that a party plan follows. */
+  const planFollowing = (id: number): AdviceMessage => {
+    const message = fixtureAdvice('advice')
+    if (message.advice === null) throw new Error('the fixture has no advice')
+    return { ...message, id, advice: { ...message.advice, planFollows: true } }
+  }
+
+  it('shows the party plan with the answer that said one would follow', () => {
+    const { controller, pushed, scheduler } = setup()
+    controller.ask()
+    controller.onAdvice(planFollowing(1))
+    expect(scheduler.pending).toBe(1)
+
+    controller.onPlan({ ...fixturePlan(), id: 1 })
+
+    expect(pushed.at(-1)).toMatchObject({ phase: 'answered', plan: { mode: 'selection' } })
+    expect(scheduler.pending).toBe(0)
+  })
+
+  it('stops waiting when the host says there is no plan, stops, or never sends one', () => {
+    const endings: ((asked: ReturnType<typeof setup>) => void)[] = [
+      (asked) => asked.controller.onPlan({ ...fixturePlan('plan-none'), id: 1 }),
+      (asked) => asked.controller.hostStopped(),
+      (asked) => asked.scheduler.fire()
+    ]
+    for (const end of endings) {
+      const asked = setup()
+      asked.controller.ask()
+      asked.controller.onAdvice(planFollowing(1))
+
+      end(asked)
+
+      expect(asked.pushed.at(-1)).toMatchObject({ phase: 'answered', plan: null })
+      expect(asked.scheduler.pending).toBe(0)
+    }
+  })
+
+  it('drops a plan it is not waiting for: another ask’s, or one nothing said would come', () => {
+    const { controller, pushed } = setup()
+    controller.ask()
+    controller.onAdvice(planFollowing(1))
+    controller.onPlan({ ...fixturePlan(), id: 99 })
+    expect(pushed.at(-1)).not.toHaveProperty('plan')
+
+    controller.ask()
+    controller.onPlan({ ...fixturePlan(), id: 1 })
+    controller.onAdvice({ ...fixtureAdvice('advice'), id: 2 })
+    controller.onPlan({ ...fixturePlan(), id: 2 })
+
+    expect(pushed.at(-1)).toMatchObject({ phase: 'answered' })
+    expect(pushed.at(-1)).not.toHaveProperty('plan')
+  })
+
+  it('asks again while a plan is still being waited for, and forgets that one', () => {
+    const { controller, sent, scheduler } = setup()
+    controller.ask()
+    controller.onAdvice(planFollowing(1))
+
+    controller.ask()
+
+    expect(sent).toHaveLength(2)
+    expect(scheduler.pending).toBe(1)
   })
 
   it('hands a page that loads later what it last showed, and nothing when there is nothing to show', () => {

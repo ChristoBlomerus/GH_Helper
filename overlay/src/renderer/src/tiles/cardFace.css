@@ -1,0 +1,213 @@
+/*
+ * An ability card drawn from the catalogue (docs/phase-4-plan.md §4e). The half to play is the one thing set apart (a brass outline and its
+ * order); the half that is not played is dimmed, and folded to one line on the tile. Same tokens as the other tiles; no motion.
+ */
+.card-face {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px 5px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: rgb(239 230 210 / 0.05);
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.card-face--full {
+  padding: 5px 7px;
+  font-size: 12px;
+}
+
+.card-face__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.card-face__init {
+  display: inline-grid;
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  font: 600 11px/1 var(--font-title);
+  color: var(--ash);
+}
+
+/* The initiative the character acts at: circled in the accent colour. */
+.card-face__init--lead {
+  border: 2px solid var(--brass);
+  color: var(--brass);
+}
+
+.card-face__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-face__level {
+  flex: none;
+  font-size: 10px;
+  color: var(--ash);
+}
+
+.card-half {
+  position: relative;
+  padding: 2px 4px;
+  border-radius: 2px;
+}
+
+.card-half--numbered {
+  padding-left: 22px;
+}
+
+.card-half--played {
+  outline: 2px solid var(--brass);
+  outline-offset: -1px;
+  background: rgb(201 162 90 / 0.12);
+}
+
+.card-half--dim {
+  opacity: 0.5;
+}
+
+.card-half--fold {
+  margin: 0;
+  overflow: hidden;
+  padding: 1px 4px;
+  font-size: 10.5px;
+  color: var(--ash);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.6;
+}
+
+.card-half__order {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--brass);
+  font: 700 10px/14px var(--font-body);
+  color: #1a1408;
+  text-align: center;
+}
+
+.cf-row {
+  margin: 0;
+}
+
+.cf-amount {
+  font-weight: 700;
+  color: var(--ember);
+}
+
+.cf-icon {
+  display: inline-block;
+  min-width: 1.3em;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgb(239 230 210 / 0.1);
+  font-size: 0.9em;
+  font-weight: 600;
+  text-align: center;
+}
+
+.cf-icon--attack {
+  color: var(--ember);
+}
+
+.cf-icon--move,
+.cf-icon--guard {
+  color: var(--steel);
+}
+
+.cf-icon--heal,
+.cf-icon--good {
+  color: var(--moss);
+}
+
+.cf-icon--bad {
+  color: var(--blood);
+}
+
+.cf-icon--fire {
+  color: var(--elem-fire);
+}
+
+.cf-icon--ice {
+  color: var(--elem-ice);
+}
+
+.cf-icon--air {
+  color: var(--elem-air);
+}
+
+.cf-icon--earth {
+  color: var(--elem-earth);
+}
+
+.cf-icon--light {
+  color: var(--elem-light);
+}
+
+.cf-icon--dark {
+  color: var(--elem-dark);
+}
+
+.cf-icon--plain {
+  color: var(--ink);
+}
+
+.cf-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  margin: 2px 0 0;
+}
+
+.cf-tag {
+  padding: 0 5px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ash);
+}
+
+.cf-tag--default {
+  color: var(--ink);
+}
+
+.cf-tag--lost {
+  border-color: var(--blood);
+  color: var(--blood);
+}
+
+.cf-tag--xp {
+  color: var(--elem-light);
+}
+
+.cf-tracker {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.cf-box {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--ash);
+}

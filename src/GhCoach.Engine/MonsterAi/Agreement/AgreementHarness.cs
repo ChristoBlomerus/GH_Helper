@@ -99,7 +99,7 @@ public static class AgreementHarness
     /// Finds the acting monster among the live line's monsters of its class: the one whose tile is gone from the live line after the
     /// turn. A monster that stayed put can be any of them, so all are returned and the one that fits is used.
     /// </summary>
-    private static List<(BoardFigure Figure, int Index)> Resolve(
+    internal static List<(BoardFigure Figure, int Index)> Resolve(
         RecordedMonsterTurn turn,
         List<(BoardFigure Figure, int Index)> candidates,
         out (int X, int Y)? endTile,

@@ -107,12 +107,20 @@ public sealed class JournalReaderTests
     }
 
     [Fact]
-    public void Reads_a_snapshot_line_for_its_round_only()
+    public void Reads_a_snapshot_line_for_its_round_and_scenario_level_only()
     {
-        var snapshot = JournalReader.Read(["{\"v\":1,\"kind\":\"snapshot\",\"phase\":\"StartTurn\",\"round\":3,\"players\":[]}"]).Events.Single();
+        var snapshot = JournalReader.Read(["{\"v\":1,\"kind\":\"snapshot\",\"phase\":\"StartTurn\",\"round\":3,\"level\":6,\"players\":[]}"]).Events.Single();
 
-        Assert.Equal((JournalKind.Snapshot, "StartTurn", 3), (snapshot.Kind, snapshot.Phase, snapshot.Round));
-        Assert.Equal(System.Text.Json.JsonValueKind.Undefined, snapshot.Data.ValueKind); // big, and nothing in Phase 1 reads it
+        Assert.Equal((JournalKind.Snapshot, "StartTurn", 3, 6), (snapshot.Kind, snapshot.Phase, snapshot.Round, snapshot.ScenarioLevel));
+        Assert.Equal(System.Text.Json.JsonValueKind.Undefined, snapshot.Data.ValueKind); // big, and nothing else of it is read
+    }
+
+    [Theory]
+    [InlineData("{\"v\":1,\"kind\":\"snapshot\",\"phase\":\"StartTurn\",\"round\":3}")]
+    [InlineData("{\"v\":1,\"kind\":\"snapshot\",\"phase\":\"StartTurn\",\"round\":3,\"level\":-1}")] // the plugin couldn't tell
+    public void A_snapshot_line_that_does_not_say_the_scenario_level_has_none(string line)
+    {
+        Assert.Null(JournalReader.Read([line]).Events.Single().ScenarioLevel);
     }
 
     [Theory]

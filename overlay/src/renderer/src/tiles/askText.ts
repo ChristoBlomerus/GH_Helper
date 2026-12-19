@@ -61,6 +61,19 @@ export function playFigures(play: AdvicePlay): Figure[] {
       label: 'taken',
       tone: isSome(play.damageTaken) ? 'blood' : 'plain'
     },
+    ...(play.opensDoor
+      ? [{ key: 'door', value: 'opens', label: 'the door', tone: 'moss' } as const]
+      : []),
+    ...(play.progress > 0
+      ? [
+          {
+            key: 'progress',
+            value: `${play.progress}`,
+            label: play.progress === 1 ? 'hex closer' : 'hexes closer',
+            tone: 'moss'
+          } as const
+        ]
+      : []),
     ...(isSome(Math.abs(play.nextRound))
       ? [
           {

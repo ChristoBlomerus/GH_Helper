@@ -30,5 +30,11 @@ const lines = [
   state
 ]
 for (const line of lines) process.stdout.write(`${JSON.stringify(line)}\n`)
+// The real host publishes its state every 250 ms and its status every second: said once, they are lost to a page that finishes loading
+// after them (the app's first start is the slowest, and the photograph then shows "Waiting for the host"), so they are repeated.
+const REPEAT_MS = 250
+setInterval(() => {
+  for (const line of lines.slice(1)) process.stdout.write(`${JSON.stringify(line)}\n`)
+}, REPEAT_MS).unref()
 process.stdin.resume()
 process.stdin.on('end', () => process.exit(0))

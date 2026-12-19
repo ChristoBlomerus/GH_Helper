@@ -14,7 +14,7 @@ public static class ExportLoader
     private static readonly ImmutableArray<string> TypeFolders =
     [
         "Character", "AbilityCard", "AttackModifier", "AttackModifierDeck", "Perk", "ItemCard",
-        "HeroSummon", "Difficulty", "Enemy", "EnemyCard", "MonsterData",
+        "HeroSummon", "Difficulty", "Enemy", "EnemyCard", "MonsterData", "Headquarters",
     ];
 
     /// <remarks>I/O errors from <paramref name="source"/> propagate: a partial database must not pass for a complete one.</remarks>

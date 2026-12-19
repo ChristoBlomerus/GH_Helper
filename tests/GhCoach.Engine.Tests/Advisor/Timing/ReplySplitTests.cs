@@ -155,6 +155,79 @@ public sealed class ReplySplitTests
         Assert.Equal(4.0 / 3, again.ByMonster![Ooze]["AxeID"], precision: 9);
     }
 
+    // ---- one deck's cards cut down (§3l, L1): the case where it came first, or where it didn't ----
+
+    /// <summary>The Ooze's deck cut to its cards below <paramref name="lead"/>, or to those at or above it.</summary>
+    private static MonsterReply OozeCut(MonsterReply reply, int lead, bool below) =>
+        reply.Keeping("OozeID", part => (part.Initiative < lead) == below);
+
+    private static IEnumerable<string> Written(MonsterReply reply) =>
+    [
+        .. reply.ToParty.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"to {pair.Key} {Math.Round(pair.Value, 9)}"),
+        .. reply.ByMonster!.SelectMany(monster => monster.Value.Select(does => $"{monster.Key} {does.Key} {Math.Round(does.Value, 9)}")).Order(StringComparer.Ordinal),
+        .. reply.Attacks!.SelectMany(monster => monster.Value.SelectMany(byClass => byClass.Value.Select(made => $"{monster.Key} {byClass.Key}@{made.Key} {Math.Round(made.Value, 9)}")))
+            .Order(StringComparer.Ordinal),
+    ];
+
+    [Theory]
+    [InlineData(true, 6.0, 0.0)] // came first: the 6 alone is what comes before, and nothing of the deck comes after
+    [InlineData(false, 0.0, 1.5)] // didn't: nothing comes before, and after it come the 30 and the 72, averaged
+    public void A_deck_cut_to_one_side_of_the_lead_is_the_average_of_that_sides_cards(bool below, double before, double after)
+    {
+        var cut = OozeCut(Reply(), 10, below);
+
+        Assert.Equal(before, cut.Before(At(10)).ByMonster!.GetValueOrDefault(Ooze)?.GetValueOrDefault("AxeID") ?? 0, precision: 9);
+        Assert.Equal(after, cut.After(At(10)).ByMonster!.GetValueOrDefault(Ooze)?.GetValueOrDefault("AxeID") ?? 0, precision: 9);
+    }
+
+    [Fact]
+    public void The_two_sides_weighed_by_their_chances_give_the_whole_replys_split()
+    {
+        var lead = At(10);
+        var p = lead.ChanceOf("OozeID"); // 1 card in 3 comes first
+        var (first, later) = (OozeCut(Reply(), 10, below: true), OozeCut(Reply(), 10, below: false));
+
+        foreach (var split in new Func<MonsterReply, MonsterReply>[] { reply => reply.Before(lead), reply => reply.After(lead) })
+        {
+            var whole = split(Reply());
+            Assert.All(whole.ToParty.Keys, classId => Assert.Equal(
+                whole.ToParty[classId], (p * split(first).ToParty[classId]) + ((1 - p) * split(later).ToParty[classId]), precision: 9));
+        }
+    }
+
+    [Fact]
+    public void Cutting_one_deck_leaves_the_others_and_works_in_either_order_with_thinning()
+    {
+        static double Survives(string monster, int initiative) => monster == Ooze && initiative >= 30 ? 0.5 : 1.0;
+
+        var cut = OozeCut(Reply(), 10, below: false);
+
+        Assert.Equal(Reply().ByMonster![Hound], cut.ByMonster![Hound]);
+        Assert.Equal(Written(OozeCut(Reply().Thinned(Survives), 10, below: false)), Written(cut.Thinned(Survives)));
+        Assert.Equal(0.75, cut.Thinned(Survives).ByMonster![Ooze]["AxeID"], precision: 9); // (1.5 + 0) / 2
+    }
+
+    [Fact]
+    public void A_reply_without_cards_is_not_cut()
+    {
+        var whole = Reply() with { Cards = null };
+
+        Assert.Same(whole, OozeCut(whole, 10, below: true));
+    }
+
+    [Theory]
+    [InlineData(true, 8.0)]
+    [InlineData(false, 0.0)]
+    public void A_view_made_again_is_cut_too(bool below, double expected)
+    {
+        var alone = From(["AxeID"], (Ooze, "OozeID", [Part(6, ("AxeID", 8, 1)), Part(30), Part(72)]));
+        var whole = Reply() with { Alone = (_, _) => alone };
+
+        var again = OozeCut(whole, 10, below).Alone!(Ooze, ["Muddle"]);
+
+        Assert.Equal(expected, again.ByMonster!.GetValueOrDefault(Ooze)?.GetValueOrDefault("AxeID") ?? 0, precision: 9);
+    }
+
     private static CardPart Part(int initiative, params (string ClassId, double Damage, int Distance)[] hits) =>
         new(initiative, initiative, hits.ToImmutableDictionary(hit => hit.ClassId, hit => hit.Damage))
         {

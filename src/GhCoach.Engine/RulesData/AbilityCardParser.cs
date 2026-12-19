@@ -2,7 +2,10 @@ using GhCoach.Engine.RulesData.Model;
 
 namespace GhCoach.Engine.RulesData;
 
-/// <summary>Parses <c>Parser: AbilityCard</c> files. The <c>Layout:</c> block only draws the card face, so it is ignored.</summary>
+/// <summary>
+/// Parses <c>Parser: AbilityCard</c> files. The <c>Layout:</c> block only draws the card face, so the rules never read it; it is kept
+/// whole on the card for <see cref="CardFaces"/>.
+/// </summary>
 public static class AbilityCardParser
 {
     /// <summary>The <c>Character:</c> value of cards that every class has, such as the long rest.</summary>
@@ -40,7 +43,8 @@ public static class AbilityCardParser
             TopPile: ParsePile(piles[0]),
             BottomPile: ParsePile(piles[1]),
             Top: ParseHalf(data.Map("Top")),
-            Bottom: ParseHalf(data.Map("Bottom")));
+            Bottom: ParseHalf(data.Map("Bottom")),
+            Layout: root.Map("Layout"));
     }
 
     private static CardPile ParsePile(string text) => text.ToUpperInvariant() switch
@@ -57,5 +61,8 @@ public static class AbilityCardParser
             Abilities: AbilityParser.ParseAll(half.Map("Abilities")),
             Xp: half.Int("XP") ?? 0,
             Infusions: half.StrList("Infuse"),
-            Raw: half);
+            Raw: half)
+        {
+            Consumes = ConsumeParser.ParseAll(half.Map("Consumes")),
+        };
 }

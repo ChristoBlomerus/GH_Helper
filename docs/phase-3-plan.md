@@ -1,6 +1,6 @@
 # Phase 3 plan: the advisor, "What should I do next?"
 
-> **Status (2026-11-22): P3-M1, P3-M2 and P3-M3 are built.** P3-M3 lists every legal way to play a card half on the board, for a character and for a summon it commands (§3b). On your saved journals every half that could be checked, 260 of them, is among the plays listed, and none disagrees. `CardEffects.Of` types every card half in your real export (1619 effects, none left as "Other"; merged abilities carry their parts, found by the key that set the type, since the game renames a few). `CardValues.Of` prices a half in expected damage (from `ModifierDeckOdds` over the live draw pile), healing, shield, retaliate and movement, lists the effect types it cannot price, and gives the turns a lost half costs. The Cards tile shows it: on Home, each character's best attack and best heal or shield, with what losing the card costs; its full view lists every card in hand with both halves. Full views came with a toolbar (§3a). Checked in a real scenario on 2026-11-22: the numbers match the game's cards. The plugin now also writes the loot still on the board and the goal hexes of a reach-position objective, revealed tiles only (in the next installer). **P3-M4 is built in two parts (2026-11-23):** a greedy baseline ranks the turns a character's two cards allow (§3c), and a search that looks across both halves beats it on your recorded turns (§3d). `GhCoach.Host advise` prints either for any recorded turn. **P3-M5, a first version of card selection, is built (2026-11-24, §3e):** every pair of the hand is scored by the best turn it allows, on several threads (median 173 ms and p95 1.86 s on your 156 recorded selections, one tail of 9 s on a crowded board), and `advise --select` prints the best pairs next to the one the player took. **P3-M6, the Ask tile and its key, is built (2026-11-24, §3f):** `F10` asks the host, which weighs the card choice or the turn in progress for the character that is acting (who that is, is read from the journal's events, and was never wrong on 621 recorded turns, though it cannot yet name a character that has not acted once in the scenario) and answers with the top three plays, each with its damage, kills, healing, the damage still to take, the stamina turns it costs and a sentence on why; the *What next?* tile shows them. The Electron suite asks both the real host and a stand-in, and it was played in a real scenario for the first time on 2026-11-24, which led to the advice for the second half of a turn (§3f). **Songs, Step 1 (this round), is built (2026-11-24, §3g, "Step 1, as built" at its end):** the Soothsinger's shield, retaliate, heal and disadvantage songs are priced for the rest of the round; a shield counts against each attack; an aura shields the allies it reaches, not the singer; the songs on the board count for every character; and the advice names the song a new one replaces. Her round-1 card choice on the first play session's board was a tie; it now ranks Defensive Ditty + Echoing Aria first, and of her 38 recorded selections every pair is tied in 3 (it was 7). The p95 of turns, selections and the Ask key moved by under 4%. **Songs, Step 2 (next round), is built (2026-11-24 and 25, §3g, "Step 2, as built"):** a play is also worth what it does next round, against the monsters' reply with every monster acting: a monster it may kill, the songs it leaves up, and a song slot it takes. The tile shows this as a `next round` figure. On your saved journals the top turn changed in 5 of 140. The pair you took ranked better in 12 selections and worse in 5, and no p95 got worse. Both are in the installer dropped on the share on 2026-11-25; neither has been played yet. **Conditions are designed (2026-11-25, §3h). Step 0, Poison already on the board, is built (2026-11-25, §3h, "Step 0, as built"):** an attack on a poisoned figure is 1 stronger, whichever side makes it, and a heal on a poisoned ally restores no health but cures it, which is priced for this round and the next. On your saved journals the top turn changed in 33 of 140. **Step 1, the Poison and Curse a turn applies, is built (2026-11-25, §3h, "Step 1, as built"):** the advisor now picks targets for them, counts what Poison and Curse are worth this round and next (and what Poison on your own side costs), and the steps say what each play does to whom. The top turn changed in 24 of 140, the pairs you took that carry Poison or Curse rank clearly better, and the slowest card choice takes less than half as long. **Steps 2 and 3 of §3h are built too (2026-11-25), and the installer dropped on the share on 2026-11-25 at 19:26 has all of §3g and §3h.** **Its first play (2026-11-25) beat the advice, and §3i designs what comes next. Step 1 of it, the fixes, is built (2026-11-26, §3i, "Step 1, as built"; not in an installer yet). Step 2, card choice weighing when the monsters act, is built and measured (2026-11-27, §3i, "Step 2, as built"; not in an installer). Steps 3 and 4 are not built. §3j, designed 2026-11-26, covers cards that work together (summons' own turns, retaliate that kills, look-ahead for commands, and pushes) and sets the order for building it all. Its Part A, summons' own turns and retaliate death, is built and measured (2026-11-26, §3j, "Part A, as built"; not in an installer; it ships with §3i Step 2).** A health cap on summons, which replaces Part A's retaliate rule, is built and measured (2026-11-27, §3j, "The health cap"; not in an installer). Measuring it found a bias. You chose a finer rule instead, which drops only the killing attack's overflow. It is designed in §3k and not built yet; until it is, the code keeps the cap. §3i's steps:
+> **Status (2026-11-22): P3-M1, P3-M2 and P3-M3 are built.** P3-M3 lists every legal way to play a card half on the board, for a character and for a summon it commands (§3b). On your saved journals every half that could be checked, 260 of them, is among the plays listed, and none disagrees. `CardEffects.Of` types every card half in your real export (1619 effects, none left as "Other"; merged abilities carry their parts, found by the key that set the type, since the game renames a few). `CardValues.Of` prices a half in expected damage (from `ModifierDeckOdds` over the live draw pile), healing, shield, retaliate and movement, lists the effect types it cannot price, and gives the turns a lost half costs. The Cards tile shows it: on Home, each character's best attack and best heal or shield, with what losing the card costs; its full view lists every card in hand with both halves. Full views came with a toolbar (§3a). Checked in a real scenario on 2026-11-22: the numbers match the game's cards. The plugin now also writes the loot still on the board and the goal hexes of a reach-position objective, revealed tiles only (in the next installer). **P3-M4 is built in two parts (2026-11-23):** a greedy baseline ranks the turns a character's two cards allow (§3c), and a search that looks across both halves beats it on your recorded turns (§3d). `GhCoach.Host advise` prints either for any recorded turn. **P3-M5, a first version of card selection, is built (2026-11-24, §3e):** every pair of the hand is scored by the best turn it allows, on several threads (median 173 ms and p95 1.86 s on your 156 recorded selections, one tail of 9 s on a crowded board), and `advise --select` prints the best pairs next to the one the player took. **P3-M6, the Ask tile and its key, is built (2026-11-24, §3f):** `F10` asks the host, which weighs the card choice or the turn in progress for the character that is acting (who that is, is read from the journal's events, and was never wrong on 621 recorded turns, though it cannot yet name a character that has not acted once in the scenario) and answers with the top three plays, each with its damage, kills, healing, the damage still to take, the stamina turns it costs and a sentence on why; the *What next?* tile shows them. The Electron suite asks both the real host and a stand-in, and it was played in a real scenario for the first time on 2026-11-24, which led to the advice for the second half of a turn (§3f). **Songs, Step 1 (this round), is built (2026-11-24, §3g, "Step 1, as built" at its end):** the Soothsinger's shield, retaliate, heal and disadvantage songs are priced for the rest of the round; a shield counts against each attack; an aura shields the allies it reaches, not the singer; the songs on the board count for every character; and the advice names the song a new one replaces. Her round-1 card choice on the first play session's board was a tie; it now ranks Defensive Ditty + Echoing Aria first, and of her 38 recorded selections every pair is tied in 3 (it was 7). The p95 of turns, selections and the Ask key moved by under 4%. **Songs, Step 2 (next round), is built (2026-11-24 and 25, §3g, "Step 2, as built"):** a play is also worth what it does next round, against the monsters' reply with every monster acting: a monster it may kill, the songs it leaves up, and a song slot it takes. The tile shows this as a `next round` figure. On your saved journals the top turn changed in 5 of 140. The pair you took ranked better in 12 selections and worse in 5, and no p95 got worse. Both are in the installer dropped on the share on 2026-11-25; neither has been played yet. **Conditions are designed (2026-11-25, §3h). Step 0, Poison already on the board, is built (2026-11-25, §3h, "Step 0, as built"):** an attack on a poisoned figure is 1 stronger, whichever side makes it, and a heal on a poisoned ally restores no health but cures it, which is priced for this round and the next. On your saved journals the top turn changed in 33 of 140. **Step 1, the Poison and Curse a turn applies, is built (2026-11-25, §3h, "Step 1, as built"):** the advisor now picks targets for them, counts what Poison and Curse are worth this round and next (and what Poison on your own side costs), and the steps say what each play does to whom. The top turn changed in 24 of 140, the pairs you took that carry Poison or Curse rank clearly better, and the slowest card choice takes less than half as long. **Steps 2 and 3 of §3h are built too (2026-11-25), and the installer dropped on the share on 2026-11-25 at 19:26 has all of §3g and §3h.** **Its first play (2026-11-25) beat the advice, and §3i designs what comes next. Step 1 of it, the fixes, is built (2026-11-26, §3i, "Step 1, as built"). Step 2, card choice weighing when the monsters act, is built and measured (2026-11-27, §3i, "Step 2, as built"). Step 3 is built (items 16 and 17 with D1 on 2026-12-03, item 15 on 2026-12-08, §3i, "Step 3 ... as built"; not in an installer). Step 4 is replaced by §3s of [phase-3-completion-plan.md](phase-3-completion-plan.md), built 2026-12-17. §3j, designed 2026-11-26, covers cards that work together (summons' own turns, retaliate that kills, look-ahead for commands, and pushes) and sets the order for building it all. Its Part A, summons' own turns and retaliate death, is built and measured (2026-11-26, §3j, "Part A, as built").** A health cap on summons, which replaces Part A's retaliate rule, was built and measured (2026-11-27, §3j, "The health cap"). Measuring it found a bias. You chose a finer rule instead, which drops only the killing attack's overflow. **It is built and measured (2026-11-27, §3k, "As built").** It passes its gates except one: slow turn advice takes 27% longer (95th percentile 173 → 220 ms, over the +20% limit), which you accepted. You also chose that card choice checks both starting positions when it can't tell whether monsters move before you. **That is built and measured (2026-11-28, §3l, "As built").** It checks both for a deck from ¼ to ¾ likely to come first, because splitting every unsure deck took card choice just past its 3 s. **§3i Steps 1 and 2, §3j Part A, the fixes made after it, §3k and §3l are in the installer dropped on the share on 2026-11-28 at 09:35. None of them has been played yet.** **Everything else Phase 3 needs was designed on 2026-11-28, with the order to build it: [phase-3-completion-plan.md](phase-3-completion-plan.md) (§3m to §3t, and the order in its §0) and [phase-3-party-plan.md](phase-3-party-plan.md) (§3u to §3x).** You agreed that order and its decisions the same day. **§3m, the one plugin change, is built (2026-11-28; not in an installer or checked in the game). §3j Part B, look-ahead for commands, is built and measured (2026-11-28, §3j, "Part B, as built"; not in an installer). So is §3j Part C, pushes and pulls with trap and hazard damage (2026-11-28, §3j, "Part C, as built"). So is the fix for the traps that cards lay, which now do their card's damage on older journals too (2026-12-02, §3j, "Traps the cards lay"; not in an installer).** The rest is not built yet. §3i's steps:
 >
 > - Step 1 fixes six faults that play showed: heals and shields on allies read as on yourself, filters written as maps, a monster's Shield and Retaliate, lost cards and ties, the tile's rounding, and the Bear missing at round 1.
 > - Step 2 makes card choice weigh when the monsters act.
@@ -139,7 +139,7 @@ Press `F10` (or *What should I do next?* in the tray) and the *What next?* tile,
 
 **Whose turn.** The live line does not say. The acting figure is the one named by the latest journal event that carries a phase actor (`CurrentPhaseActorGuid`); a monster is matched by its guid on the live line, and a character or a summon is learned from the ability events under that guid. The game logs a summon's actions as a player's, under its owner's guid, when they run inside the owner's turn, so a character on the board wins over a summon of the same class. A first reading named the wrong figure on 60 of 621 recorded turns; with the guid taken from the latest event and the character winning over the summon, it was **never wrong on the 621** (`ActingNowRealTests`: "not known" is allowed, a wrong name is not). The limit is that a character's guid is learned from the first ability it plays, so before a character has acted once in the scenario it cannot be named, and the answer is provisional: every listed character with two cards chosen is advised and it says so. Journals from before the plugin wrote the monsters' guids can leave it unknown more often.
 
-**Honest mode.** A character is advised only if the live line lists its cards (a `hand` or `round` list). Nothing reads a card that is not shown. The advisor is ready for a line that lists your cards alone: it then advises only your merc, and the note says when the one acting is not yours. **The plugin can't write such a line yet.** `ShowAllPlayersCards=false` counts every character's cards, yours too, so in co-op nobody is advised (found 2026-11-25; [roadmap](roadmap.md), Phase 2).
+**Honest mode.** A character is advised only if the live line lists its cards (a `hand` or `round` list). Nothing reads a card that is not shown. The advisor is ready for a line that lists your cards alone: it then advises only your merc, and the note says when the one acting is not yours. **Plugin 0.3.0 writes such a line** (§3m of [phase-3-completion-plan.md](phase-3-completion-plan.md), built 2026-11-28): online, only your own characters' cards are listed. It has not been checked in co-op yet (§3w), and no installer holds it. Before 0.3.0, `ShowAllPlayersCards=false` was the only way to hide an ally's cards, and it counted yours too (found 2026-11-25).
 
 **Time.** 3 s in all (`LiveAdvisor.DefaultBudget`), shared between the characters advised and never less than 750 ms each. On 60 sampled recorded moments (`LiveAdvisorRealTests`; all of them when `GHCOACH_LIVE_ALL` is set) the p95 is 543 ms.
 
@@ -778,7 +778,39 @@ Step 3, what lasts and what a lost card costs:
     - Tests: with `R` well below `T`, a lost card costs nothing; with `R` above `T`, it costs `v` a turn. A half with a summon is not charged. A pair with a lost card loses a tie, and wins only by more than its price.
 17. *Text.* When the price is above 0, `PlayWhy` says "costs 1 more turn of stamina, worth 2.4".
 
-Step 4, the empty room:
+**Step 3 (items 16 and 17) and D1, as built (2026-12-03).** Item 15 came later ("Item 15, as built" below). Where the build differs from the items, with what the design said and why:
+- *Rounds, not turns (item 16).* The design said `v × max(0, R − T_after)`. `v` is the damage and healing a character does per **round**, rest rounds included, which is what the damage race measures, so setting it against turns would count a long rest as free. Built: `StaminaPrice(Hand, Discard, TurnValue, RoundsNeeded)` prices `n` lost cards at `v × (min(rounds now, R) − min(rounds after, R))`, where rounds are `StaminaMath.RoundsLeft` (the turns the cards pay for plus the long rests between them). While the scenario needs fewer rounds than the cards last, a lost card costs nothing, as designed.
+- *Where `v` and `R` come from (`ScenarioPace`, new).* `v`: the character's effective damage (its summons' too) plus the healing it gave, per completed round, once two rounds have shown it; before that the usual 4.8 (the median of the 48 characters of the saved journals that had two rounds behind them). `R`: the win outlook's rounds needed, less the round under way; without one, 17 less the round (the median of the last rounds of the 4 finished scenarios, 8, 14, 20 and 23). Both are read from the lines before the round and worked out once for a round start (at most 220 ms the first time, median 25 ms, over the 72 round starts of the saved journals).
+- *Charged in `Finish` only.* The design said `Benefit` takes it off a lost half too. Built: `GreedyTurn.Finish` takes `state.Stamina.Of(cards)` off the turn's score, and `Benefit`, which chooses the play within a half, does not, since whether a half loses its card is the slot's and not the play's. A half with an effect that is not priced is still not charged, except a command that was priced. A character that long-rests is never charged, and a card choice prices the cards after the two chosen are played (hand less 2, discard plus 2).
+- *`StaminaMath.TurnsLostTo`* is `LiveAdvisor`'s old `StaminaOfLosses`, moved as the design said, and `LiveAdvisor` reads it for `LivePlay.StaminaTurns`.
+- *Text (item 17).* `LivePlay` carries `StaminaWorth` (what the score was charged for the lost cards, engine side, no wire change), and `PlayWhy` adds it to the stamina phrase when the difference rounds to something: "costs 1 more turn of stamina, worth 2.4", "saves 2 turns of stamina, worth 4.8".
+- *D1 as designed, with these additions.* `AttackHit` carries `RetaliateAmount` and `RetaliateChance`, and `PlayValues.ExhaustedBy` is the chance that the retaliates of all the turn's hits, each coming on its own chance, take the character's whole health (health at the turn's start, less what the ground of its own moves took, §3y). That chance times the price of one lost card comes off the score (`TurnOption.ExhaustChance`). It is kept apart from `StaminaCost`, so "worth" in the sentence is the lost cards' alone; it is also taken off in `Benefit`, so a half that risks it is not chosen over a safer one before the turn is scored; and it is not worked out at all while the price is 0. The `Why` sentence does not name it.
+- *Tests.* `StaminaPriceTests` (9), `StaminaChargeTests` (7), `RetaliateExhaustTests` (11), `PlayWhyTests` (3 added), `StaminaMathTests` (`TurnsLostTo`), `ScenarioPaceTests` (12, added later the same day: the cards left once the turn is played, the long rest, the usual round and scenario length when the journal has no round start or fewer than two rounds). Not tested: the measured worth of a round and `R` from the win outlook, which need a journal with damage in it; the real-journal timing above is the only check on those.
+- *Measured, on the 12 journals, against the build before.* Turns: 0 of 148 top turns or scores changed. Card choices: 1 (a Beast Tyrant pair, round 10 of journal 13808, 499 + 496 at 15.5 against 484 + 490 at 9.1: the old pair loses two cards late in a long scenario). Ask moments: 1, two steps of a tie in another order. The price is 0 whenever the scenario needs fewer rounds than the cards last, which is most of the saved boards.
+
+**Item 15, as built (2026-12-08).** A Wound or Poison is now priced for the rounds it would last: `Advisor/Conditions/Horizon.cs` (new) says how many, `TurnState.RoundsKept` carries it for each figure (set from the live line's hands in `TurnAdvisor.WithLasting`, so every entry point has it), `SongPricing.WoundTicks` and `PoisonLater` (new) count the party's side into `nextRound`, and `ConditionPricing` the Wound on a monster. Where the build differs from the item and its table, with what the design said and why:
+- *`K` is 2, not the measured median.* The design: "start at 3 rounds. Measure from the 11 journals how many rounds a Wound on a party figure lasted before it was cured, and use the median, rounded up." Measured on the 12 journals: 6 Wounds ended, after 0, 0, 0, 0, 1 and 3 rounds, and 5 were still on when the journal ended (at least 0, 0, 0, 0 and 2 more). The median is 0, mostly because the party's own heal took them off in the round they came. A `K` of 0 would price less than the next round, which was priced already, so the rule can't be followed. 2 is the median of the two that outlasted their round. You agreed to 2 on 2026-12-08 ("go with your recommendations"); it is one constant (`Horizon.Cap`).
+- *A character that long-rests this round keeps nothing.* The design: "`H` runs to its next long rest (`⌊hand / 2⌋` rounds, at least 1)". For one resting now, the rest is this round's and cures both, so it has no tick and no poisoned attack from next round. This also takes off the next round that was counted before.
+- *What the hand is.* The design doesn't say. At a card choice the two cards about to be played are taken out first.
+- *What `H` and `K` count.* Rounds from the next one, as the item's "the rounds after next go into `nextRound`" reads. This round's tick is counted as before, so a monster yet to act can be priced `K + 1` ticks, never more than its health. The party has no health cap, as the table gives none.
+- *Poison on the party* adds the attacks next round's forecast has on its class, once more for each round after, with two summons of a class sharing them. **It assumes the monsters are still there and still in reach.** A heal song up cures it, as for a Wound.
+- *Tests:* `ConditionHorizonTests` (21 cases); the two `ConditionWoundTests` that held the old two ticks now hold `K + 1` and `K`.
+- *Measured, on the 12 journals, against the build before.* Turns: the top play changed in 3 of 148 and its score in 26. The 3 read right: a Plagueherald area attack leaves out the fourth target that would poison the Bear (13808 round 12); the Summoner cures the Plagueherald's Poison instead of attacking (map round 3); and the Beast Tyrant moves instead of healing a Wounded Plagueherald that long-rests that round, which cures it anyway (map round 16). Card choices: the top pair changed in 10 of 168, Ask moments in 2 of 60. Nearly all move to a cure or a heal song. Two card choices don't: on map round 2 the Soothsinger now takes the song slot (a slot is worth what the best song in her hand would do, and her heal songs are worth more), and on map round 4 her pair also wounds an imp, which now counts one more tick.
+- *The case the design names* (round 1 of the 2026-11-25 journal): every pair that sings Tranquil Trill's Heal 2 is worth 3 more, one more round of ticks for each of the three Wounded allies her song covers. The pair you took moved from 8th of 36 (1.3 below the best) to 6th (0.8 below).
+- *Where your pairs rank* (list position, not tied-middle): mean 5.95 to 6.04 over 167; better in 8, worse in 9. The Plagueherald's got worse (7.57 to 8.11, worse in 9, better in 2): each time pairs with card 315's party heal rose above them, and theirs kept their scores. Largest: 1712 round 1, 7th to 17th of 55.
+- *Speed,* two alternating runs of each build: card choices' p95 3,070 and 3,057 ms against 3,048 and 3,064 (median 342 and 335 against 325 and 325); turns' p95 414 and 437 against 432 and 415; Ask moments' 571 and 561 against 537 and 544. All inside the 10% gate.
+- *The 3 s checks,* each run alone in Release: `LiveAdvisorRealTests` passes (p95 783 ms). `CardSelectionRealTests` fails at p95 3,207 ms, and **failed for the build before item 15 as well, at 3,058 ms** (one run each, the previous engine swapped into a copy of the test folder). In a full solution run both fail under the load. `FirstPlayCasesRealTests` and `LeadCasesRealTests` held figures that item 15 changes; each change was checked against a cure or a Wound and the figures updated. Everything else passed in a full run with the real export and journals (2,967 tests, 7 skipped).
+
+**Card choice speed (2026-12-08).** The 3 s card choice check failed (p95 3,058 ms before item 15, 3,207 ms after). Budgets could not fix it: `TurnSearch.RankWithin` surveys every card order before it first looks at the clock, so the survey itself had to get cheaper. Three kinds of repeated work were removed, none of which changes a result:
+- *The monsters' reply to a play* is worked out once for the plays that share it (`PlayWeighing`, which took over `GreedyTurn.Benefit`): it rests on a play's shields, songs, cures, heals and conditions, not on where the figure walks or what it hits for.
+- *The hexes an area pattern covers* are kept for each board, attacker's hex, range and sight rule (`AreaAttacks`); only who stands on them is read each time.
+- *Summons' attacks:* no sort of a single blow into attack order, the chance a summon is alive added up once (`SummonWear.Alive`), and a half's abilities read once for all its plays (`PlayValues.OfEach`).
+
+*Checked* with a scratch engine that ran the old pricing and area code beside the new on every call of the 12 journals' turns, card choices and Ask moments: 18,185,742 play worths identical to the last bit, and 118,846 area placements identical. *Measured,* alternating with the engine before: card choices' p95 2,405 and 2,865 ms against 3,135 and 3,047 (median 311 and 299 against 356 and 348), turns' p95 416 and 400 against 485 and 466. `CardSelectionRealTests` alone passes at p95 2,479 ms. The slowest card choices, the Beast Tyrant's, still take 5 to 7 s: what remains there is the search of command ways.
+
+*Noise in the bench:* two runs of one engine can differ in a `-0.000`, or in which of two equal-scoring card orders is listed first, since the order of some sums follows string hashes, which .NET seeds anew in each process.
+
+Step 4, the empty room. **Replaced on 2026-11-28 by §3s of [phase-3-completion-plan.md](phase-3-completion-plan.md), and item 21, the long rest, by §3r there. Don't build items 18 to 22 from here.**
 18. *Progress* (new, `Advisor/Progress.cs`).
     - With no enemy on the revealed board, the target is the nearest revealed goal hex of a reach objective (`LiveObjective.Positions`), or else the nearest closed door (`BoardGrid.ClosedDoors`), by path (`Reach`).
     - A play's progress is the hexes it gains, at `v / m` each.
@@ -818,10 +850,10 @@ Step 4, the empty room:
 - Progress while enemies are on the board, and loot in an empty room.
 - `K`, `v`, `R` and `m` are estimates. V(s) should replace them.
 
-**Later** (outlined, not designed):
+**Later** (outlined, not designed here; on 2026-11-28 the party plan became §3v of [phase-3-party-plan.md](phase-3-party-plan.md), items and elements §3p and §3o, and the monsters' cards §3m and §3n of [phase-3-completion-plan.md](phase-3-completion-plan.md); health by risk stays in Phase 5):
 - *A plan for the party.* Advise all of your characters' cards at once: their initiatives against each other and against the monsters, who heals or shields whom, and who sets up whom (as the Plagueherald poisoned the Hounds after they came). This would be an iterative best response, one character at a time against the others' plans (research report §2.4, item 6).
 - *Items and elements.* This needs the plugin to write each character's items and whether each is spent or consumed, which means a new installer. An item is priced like a card half: Ring of Haste (42) gives an extra bottom action at the end of the turn, Major Mana Potion (48) infuses two elements, and Robes of Summoning (100) heals 2 on every summon. The elements a half infuses or consumes are priced too. A long rest refreshes spent items.
-- *The monsters' cards this round.* This needs the plugin to write each monster class's card once it is drawn, which is public. The turn forecast then uses the card, not the deck.
+- *The monsters' cards this round.* This needs the plugin to write each monster class's card once it is drawn, which is public. The turn forecast then uses the card, not the deck. Proposed on 2026-11-27: add it to §3j Part C's plugin change (§3k, "When the first three are covered").
 - *Health by risk.* Health on a figure in danger is worth more than on one that is safe, such as the Bear on 7 of 26 next to the Hounds. That is V(s), in Phase 5.
 - *Summons and Bless.* A summon is priced by its attacks over its expected life (its stats, as `CommandRules` reads them) and by the attacks it draws away. Bless is priced by the ×2 it adds to an ally's deck.
 - *The Threat and Win tiles*, with a monster's Shield and Retaliate, and with timing.
@@ -867,7 +899,7 @@ Step 4, the empty room:
 - *A mistake in item 4:* an attack that pushes or pulls is charged retaliate from where the target stood. The game checks it after the push or pull, from where the target ends up (`CAbilityAttack.cs:1623-1630`, `CAbilityPush.cs:622-628`, `CAbilityPull.cs:542-547`), so pushing a monster out of its retaliate range avoids it. The check against the game compared only the amounts of retaliates that happened, so it could not show this.
 - A summon's own turn, which comes just before its owner's, is not played out. The advice uses a summon only when a card commands it.
 
-**Step 2, as built (2026-11-27; not in an installer).** It follows items 8 to 14, with these differences:
+**Step 2, as built (2026-11-27; in the installer of 2026-11-28).** It follows items 8 to 14, with these differences:
 - *Item 8.* Each monster's card parts are kept in `ThreatForecast.ByCard`, one for each monster yet to act, not in `MonsterShare.Cards`. A monster that reaches no one has no share, but it still moves.
 - *Item 11, the opening board.* Each monster is solved again on the board as it stands when its turn comes, past the ones that moved before it.
   - Solved on the starting board alone, almost every card sent all six Hounds of 2026-11-25's round 1 to (4,5), so all but the first stayed where they were.
@@ -920,7 +952,7 @@ Step 4, the empty room:
   - *Summoner:* two heals on the Bear, after the Hounds have come. This relies on the expected damage falling on the Bear, though in a real round it could fall elsewhere or not at all. Your pair's main effect, Negative Energy's bottom, keeps the party from being targeted and has no price.
 
 **What Step 2 leaves out,** besides the design's list above:
-- *One board per lead favours waiting* (decision 8). When monsters more likely than not come before the lead, they are moved to where they would most likely end. Your attacks then reach them every time, even when they come first only 6 times in 8. This is the likely reason the advised leads wait more often than yours, though it hasn't been measured on its own. Weighing both boards by their chance would roughly double the search for those leads.
+- *One board per lead favours waiting* (decision 8). When monsters more likely than not come before the lead, they are moved to where they would most likely end. Your attacks then reach them every time, even when they come first only 6 times in 8. This is the likely reason the advised leads wait more often than yours, though it hasn't been measured on its own. Weighing both boards by their chance would roughly double the search for those leads. *You chose it on 2026-11-27.* It was built on 2026-11-28 for decks from ¼ to ¾ likely to come first (§3l, "As built"). It didn't bring the advised leads closer to yours, so the guess above isn't supported.
 - A stunned or disarmed monster takes nothing from a retaliate song, so a Stun can show negative damage. This is older than Step 2, but in one turn (the 2026-11-20 map journal, round 7) it is now the top play.
 
 ### 3j. Cards that work together (designed 2026-11-26; Part A built the same day)
@@ -928,8 +960,10 @@ This is the design for the sessions that build it. It comes from your four point
 
 **The order from now on.** This replaces the order given at the top of §3i.
 1. Part A (summons' turns and retaliate death), then §3i Step 2 (items 8 to 14). Together they are one step and ship together. A is built and measured first: it holds without Step 2, because card choice still has you act before every monster.
-2. Part B (look-ahead for commands), then Part C (pushes and pulls). Each ships on its own.
-3. §3i Step 3 (items 15 to 17) with item D1 below, then §3i Step 4.
+2. Added 2026-11-27: §3k (a summon's death; built), then §3l (both starting positions at a card choice; built 2026-11-28). Each ships on its own.
+3. Part B (look-ahead for commands), then Part C (pushes and pulls). Each ships on its own. (Item 5 replaces this: the monsters' cards come with §3m, and "monsters in order" is §3n.)
+4. §3i Step 3 (items 15 to 17) with item D1 below, then §3i Step 4.
+5. *Agreed on 2026-11-28:* the order in §0 of [phase-3-completion-plan.md](phase-3-completion-plan.md) replaces items 3 and 4. It puts the one plugin change first (§3m, which takes in C4 and writes the monsters' cards), then Part B, Part C and §3i Step 3 with D1 as here, then the steps designed that day. Its §3s replaces §3i Step 4.
 
 **Why.** Your points:
 - A push should count trap and hazardous-terrain damage on a monster, and set up another card: Jaws of Death's push putting a monster next to another, so that Lash Out hits both.
@@ -1082,6 +1116,7 @@ Part C, pushes and pulls:
   - The engine uses the damage and the conditions, which go on a monster that lives. What a trap does to the figures around it is named as not counted. A journal without the entry is read as before, with the level's damage.
   - It reaches your game only with a new installer, built when you ask.
   - Tests: `MapSnapshot` writes it, and `BoardMap` reads a trap with and without it.
+  - **Moved on 2026-11-28 into the one plugin change, §3m P6 of [phase-3-completion-plan.md](phase-3-completion-plan.md).** Part C doesn't wait for it: without the entry, the level's damage is used, as above.
 - **C5.** *Monsters keep their identity.* `BoardFigure` gets an `Id`, set as the live line is read: its guid, or its class and tile in that line. `MonsterReply.KeyOf` returns it and the forecast's shares carry it, so conditions, casualties and having acted follow a monster that moves. This replaces "a moved monster's key is its new tile" (§3i item 11).
   - Tests: a pushed monster keeps its Stun, its casualty and having acted, and the reply on the new board still names it.
 - **C6.** *Plays and values.*
@@ -1122,7 +1157,7 @@ Added to §3i Step 3:
 - A summon's own Shield and Retaliate against monsters are read as today.
 - Pushes from elements, modifier cards and ongoing bonuses, the Wind Totem's own attack, and what a trap does to the figures around it.
 
-**Part A, as built (2026-11-26; not in an installer).** It follows A1 to A8, with these differences:
+**Part A, as built (2026-11-26; in the installer of 2026-11-28).** It follows A1 to A8, with these differences:
 - *A1.* A summon's attack carries its Pierce. A summon with no Move stays where it is, and one with no Attack makes none.
 - *A2.* Invisible and sleeping monsters, and neutral ones, stand in a summon's way as obstacles would.
 - *An obstacle fix, found while checking A3.* A hex the map marks as blocked is an obstacle, because scenery over several hexes has the Obstacle prop on only one of them. A ranged area attack is in range when any hex of its area in sight is, an obstacle included, as the game has it (`CAreaEffect.cs:228-246`). The build before this fix advised moving onto an obstacle in 6 of 148 top turns. Measured on its own, the fix changed 8 top turns, 1 of 168 card choices and 1 of 60 Ask moments. Your pairs' mean place went from 6.07 to 6.12 (7 better, 2 worse, 158 the same).
@@ -1132,12 +1167,12 @@ Added to §3i Step 3:
   - `R` is what comes to the summon after shields, `k` the chance retaliate killed it, and `h` the lower of its health at the start of the turn and its health on the board.
   - Without this, dying removed damage the summon never had to lose. In 13808's round 12 the Bear had 4 health and 8.6 damage coming, so letting a Guard's retaliate kill it removed all 8.6, and that became the best turn. Now dying to retaliate never leaves less to take than not attacking, and that turn picks the same play as before.
   - A Wound that kills a summon is not retaliate, and is unchanged.
-  - *Replaced on 2026-11-27 by the health cap (below), which §3k's finer rule is to replace in turn.*
+  - *Replaced on 2026-11-27 by the health cap (below), which §3k's finer rule replaced in turn.*
 - *A6.* A round with the same number in an earlier scenario of the journal no longer counts as started.
 - *A7, the monsters' reply.* The design also takes another summon's kill off the monsters' share (`× (1 − p)`). That rewards a late lead for a kill that happens whatever you do, even when you do nothing. As built, their kill lowers only your damage, kills and conditions. The reply is worked out as if their summons weren't there: each monster counts for the chance it is alive, given that theirs didn't kill it. So your kill, or your summon's, saves what it would without them. A first version also stopped your own kill reducing a monster's reply when theirs might take it first: on 36792's round 3, that raised the damage still to take for your Plagueherald's pair, which leads late, from 0.22 to 1.96.
 - *The card that leads* (A7's `q` in a turn). The live line lists the card chosen to lead first, and it isn't always the lower one. On the 12 journals, none of 239 pairs of players acting one after the other was out of order by the first card, while 12 were by the lower card. 20 of 193 turns led with the higher card. §3i's decision 10 and "What the journal shows" are corrected above. `FigureInitiative.OfPlayer` already read the first card.
 
-**Fixed after Part A (2026-11-27; not in an installer).**
+**Fixed after Part A (2026-11-27; in the installer of 2026-11-28).**
 - *Song of Speed* (card 350). Every ally of the singer, summons included but not the singer, gets +1 on a move and +1 on a ranged attack's range while it is up. It applies to your cards, commanded actions and summons' own turns.
 - *The return to the owner* (this replaces A2's "isn't played"). With `FrosthavenSummonFocus` on, a summon with no focus moves back toward its owner, and the step says you can skip its move to keep it where it is. The advisor assumes you take the return. On the 12 journals, 4 turns offered a return that would have moved the summon: you took 3 and skipped 1.
 - *A replayed round.* When the game reloads a round's autosave, everything from the first try is dropped: summons that had acted, monster cards drawn, modifier draws, active cards and the totals. This is done where the journal is read, so the turn advice, card choice, `F10`, the stats and the threat figures all follow. On the 12 journals, two rounds were replayed (13808 round 10 and 23744 round 2). A replay is recognised when card selection comes back for a round whose turns had started.
@@ -1180,7 +1215,7 @@ Added to §3i Step 3:
   - Predicted from the board just before each turn, all 3 summon turns in that journal agree, the Bear's 2 among them.
 - *The Beast Tyrant's advice there.* Round 1: Energizing Strike and Patch Fur come first; your pair is 14th of 45. Round 2: Blood Hunger and Lash Out come first; your Lash Out and Jaws of Death are 3rd of 21, 0.9 behind.
 
-**The health cap (2026-11-27, after §3i Step 2; built and measured, not in an installer; to be replaced by the finer rule in §3k).** It was recommended with Part A's departures: stop a summon's forecast damage at its health, which would make A5 as designed work without its retaliate exception.
+**The health cap (2026-11-27, after §3i Step 2; built and measured; replaced the same day by the finer rule in §3k, never in an installer).** It was recommended with Part A's departures: stop a summon's forecast damage at its health, which would make A5 as designed work without its retaliate exception.
 - *The rule* replaces the retaliate exception. A summon takes no more of the forecast than the health it has left: its health on the board, less what retaliate has taken (`SummonWear.Takes`). When the line doesn't give its health, nothing caps it. Of two summons of one class, each gets half the class's damage and has its own cap.
 - *Heals this turn.* A summon's retaliate charge includes health healed this turn. Otherwise healing it and then losing it to retaliate would look like a saving.
 - *Greedy choices.* Weighing a heal on a summon now asks the forecast, so that a heal on a doomed summon doesn't beat a useful one.
@@ -1202,10 +1237,185 @@ Added to §3i Step 3:
 
 *Recommendation: go back to Part A's rule before the next installer.* While someone else is in reach, its error is at most about one attack's overflow for each summon that dies. The cap's error grows with how much fire falls on a weak summon. When no one else is in reach, the overflow really is lost, and there the cap is right.
 
-*What you chose (2026-11-27):* the finer rule, which drops only the killing attack's overflow. It is designed in §3k. The code keeps the cap until it is built.
+*What you chose (2026-11-27):* the finer rule, which drops only the killing attack's overflow. It is designed and built in §3k.
 
-### 3k. A summon's death, and the attacks after it (designed 2026-11-27; not built)
-This is the design for the session that builds it. On 2026-11-27 you chose it ("finer one") over going back to Part A's rule or keeping the health cap (§3j, "The health cap"). Until it is built, the code keeps the cap.
+**Part B, as built (2026-11-28; not in an installer).** It follows B1 to B3.
+
+*B1, counted* on the recorded turns and card choices of the saved journals. Report only: `CommandPlaysRealTests`, run with `GHCOACH_BENCHMARKS` set.
+- There were 529 commands. 176 had no summon to pick and 15 had more than one. No half has two commands.
+- For the 371 pairs of a command and a summon it can pick:
+
+| | Median | p95 | Most |
+|---|---|---|---|
+| Legal plays | 4 | 110 | 549 |
+| Plays that differ | 3 | 35 | 164 |
+| Of them, tied at the best (damage + healing − retaliate) | 1 | 14 | 30 |
+| Milliseconds to price them | 0.13 | 4.3 | 65 |
+
+- At most 8 differ in 70% of pairs. The ties at the best fit within 8 in 85%, and within 16 in 96%. The most are the Bear's with Rampage (496): 1 to 164, median 22.
+
+*`K` stays 8* (`CommandChoices.Kept`). On the two slowest card choices, with no time limit, from an instrumented copy:
+
+| | 1712 round 1 | 13808 round 1 |
+|---|---|---|
+| No look-ahead | 10.1 s, best −22.23 | 10.6 s, best −2.17 |
+| `K` = 4 | 12.3 s, best −20.92 | 15.8 s, best −1.03 |
+| `K` = 8 | 12.4 s, best −20.92 | 16.2 s, best −0.38 |
+| `K` = 16 | 12.5 s, best −20.92 | 16.7 s, best −0.38 |
+
+- With 4, one of the two loses part of its gain, and little time is saved. 16 finds nothing more on either.
+- The added time goes into listing the ways and playing second halves through. Weighing the extra turns costs about nothing.
+- *Tried, not built:* sharing a second half's command pricing between first halves that differ only in where your character ends. It saved 7% and 11% on those two card choices, and all 90 pairs' results were the same. It isn't exact: it notices your new hex blocking the best summon play, but not your old hex opening a better one.
+
+*Where it departs from the design:*
+- *B3's last test.* The design: "With no time budget, no recorded turn's top score is below today's." As built, this is checked by comparing every recorded turn and card choice with the build made just before Part B: none is lower. A unit test would need the old search kept in the code.
+- *Plays worth the same.* The design doesn't say which of a summon's tied plays to keep. As built: the one giving the most help, then the one ending next to the most enemies (what a command after it can use), then staying put.
+- *Which ways are kept.* The design: "With several commands or summons, the `K` best totals are kept after each one." As built, the best way of each choice of summons is kept first, then the best totals. With the plain `K` best, one summon with 8 or more tied plays would push every play of the other summon out, which breaks the design's own test, "both are weighed".
+- *Which boards are weighed.* Among leads that tie, those that count the commands are also ordered by how far from the enemies their summons end. Today's leads are weighed as before, so no turn comes out worse.
+- *Telling the ways apart.* The design: "`EffectKey` includes what the commands do." As built, `EffectKey` is unchanged, and ways are told apart by the board they leave (`BoardKey`), which holds what the commands did.
+- *Structure.* The survey is now a small class (`TurnSearch`'s `Surveyor`). It gives the same results: every turn is identical, and 4 card choices differ only in the order of exactly tied halves or heal targets.
+
+*Limit:* a command in the second half still takes the best play at that moment. So a pure move made only for safety there isn't looked for; on a tie the summon stays put.
+
+*Measured* against the build made just before Part B.
+- *With no time limit,* no turn or card choice scores lower. 8 of 148 turns and 16 of 168 card choices score higher. All turns are complete, and no card pair is cut short.
+- The top turn changed in 11 of 148 (8 Beast Tyrant, 3 Summoner), the top pair in 7 of 168 card choices, and some character's top play in 4 of 60 Ask moments.
+- *Your pairs* (167 compared; tied pairs at their shared middle place):
+
+| Class | n | Mean place | First or tied | Top three | Better / worse / same |
+|---|---|---|---|---|---|
+| Beast Tyrant | 40 | 5.79 → 5.89 | 12 → 12 | 21 → 22 | 5 / 11 / 24 |
+| Plagueherald | 47 | 7.78 → 7.78 | 13 → 13 | 20 → 20 | 0 / 0 / 47 |
+| Soothsinger | 41 | 4.23 → 4.23 | 19 → 19 | 26 → 26 | 0 / 0 / 41 |
+| Summoner | 39 | 5.78 → 5.88 | 20 → 20 | 25 → 25 | 0 / 1 / 38 |
+| All | 167 | 5.96 → 6.01 | 64 → 64 | 92 → 93 | 5 / 12 / 150 |
+
+- *Times,* each moment's median over five alternating Release runs, as the app runs them:
+
+| | p95 before → after | Median | Slowest | Cut short by the time limit |
+|---|---|---|---|---|
+| Turns (148) | 257 → 257 ms | 41 → 45 ms | 452 → 730 ms | none → none |
+| Card choices (168) | 2,126 → 2,676 ms | 225 → 238 ms | 5,430 → 6,250 ms | 22 moments (368 pairs) → 26 (409) |
+| Ask moments (60) | 335 → 410 ms | 12 → 11 ms | 2,509 → 3,285 ms | 2 (5 pairs) → 2 (6) |
+
+  All three p95 times are within 3 s. Nothing was left unweighed. The growth is in the Beast Tyrant's early card choices; the largest is 1712's round 1, from 2.5 s to 6.3 s, with 44 pairs cut instead of 17.
+- *Tests,* the full Release run with your saved data: 2,752 tests, of which 6 were skipped and 2 failed. One was the pinned card choice below, read again and pinned again; that class's 11 tests then passed. The other was the card-choice timing check, which you accepted failing in a full run on 2026-11-28 (p95 3,604 ms, from 3,104 at §3m).
+  - Run on its own, the check passed three times: p95 2,967, 2,791 and 2,831 ms (at §3m: 2,776, 2,629 and 2,775).
+  - **The room left under 3 s is small, as little as 33 ms.** Part C and later steps that search more must lower a limit or search less, since the design says to lower `K` before raising any budget.
+- *Coverage* of the changed files, from tests on made-up boards alone: `CommandChoices.cs` 97%, `TurnSearch.cs` 100%, `GreedyTurn.cs` 99%.
+
+*What the changed cases show.* They read as right: each one moves or strengthens a summon so that the other card does more.
+- 36792 round 3 (−14.50 → +0.13): Howling Bolts' bottom moves the Bear first, so Lash Out's top attacks two Bandit Guards. The old advice did no damage there.
+- 13808 round 11 (−8.18 → −5.00) and round 8 (−0.41 → +1.26): Lash Out's bottom moves the Bear, then Energizing Strike's top attacks and strengthens it, instead of only healing.
+- 1712 round 3 (−13.08 → −10.69): the move is played first, for the same damage and 2.4 less coming.
+- 2026-11-25 round 1 (9.14 → 11.28): Energizing Strike strengthens the Bear before Vicious Ally's double attack.
+- The map journal's round 8 (−0.75 → 0): Forceful Swipe moves the Bear out of reach.
+- *Card choice,* the largest: in the 2026-11-25 journal's round 2, Blood Hunger and Lash Out (12.5) give way to Rampage and Lash Out (20.4). Rampage moves the Bear first, so Lash Out hits five Hounds instead of four (damage 23.8 → 28.4).
+- The round-2 Beast Tyrant *turn* there, which the plan names, is unchanged (the same top three).
+- *The pinned first card choice* of that journal (`FirstPlayCasesRealTests`, §3l L7) changed for the Beast Tyrant only. Now second and third, tied at −5.69: Lash Out with Rampage's bottom or with Jaws of Death's, which move the Bear among the Hounds so Lash Out's top reaches four of them. Your pair keeps its score (−5.94) and is 5th instead of 3rd. It reads as right, and is pinned again.
+
+**Part C, as built (2026-11-28; not in an installer).** It follows C1 to C7, except C4, which moved to §3m P6.
+
+*What it reads and allows.*
+- *C1.* On the real export, 43 pushes and pulls on cards are read, and 16 are named as not counted: 10 come from an element, 1 from an ongoing bonus and 1 only when a condition is met; 3 are extra effects of a push (into obstacles twice, tracked when blocked once); and 1 pulls toward a hex.
+- *C2* is as designed. Its journal check had nothing to check: your side made 5 pushes or pulls in journals with board snapshots, and none moved a monster.
+- *C3* is as designed. All 7 traps sprung in the saved games match: the 4 map traps did 7, the level-5 figure, and the 3 that had an owner did their own 3.
+- *C7.* A step reads "attack the Hound at (4,5) and push it to (4,3) through a trap (8)"; two traps read "through 2 traps (14)"; a push on its own, "push the Ooze at (3,13) to (4,12) through a trap (7)". The sentence under a play says "(8 of it from traps)". Nothing is new on the wire.
+
+*A bug found and fixed while building C5:* the two forecast caches told boards apart without the monsters' ids. So when two monsters of one class swapped places, both boards got one key, and the second got a reply naming the first board's monster. Both keys now hold each monster's id.
+
+*Where it departs from the design:*
+- *A monster's id* (C5). The design: "its guid, or its class and tile in that line". As built, it is always the class and the tile the monster stood on when the line was read (`LiveBoard.cs:39`). Ids are only compared within one question, and every board in a question comes from one live line, where no two figures share a tile. So the guid adds nothing, and one rule also covers the older journals, which have no guids.
+- *Which ways of a command are kept.* The design: "A command offers several plays, the best `K` that leave the board differently" (decision 5), and C6's "`EffectKey` includes where the monsters end, so Part B keeps the push that sets up a later attack." As first built that way, one list of 8 held every way, and each end hex of a push is a different board. When not pushing leaves the target able to retaliate, it does a little less at that moment than every push, so the pushes took all 8 places and not pushing was never weighed. On the turn this part's gate names, the 2026-11-25 round-2 Beast Tyrant turn, the best score fell from 21.11 to 14.06: Jaws of Death pushed a Hound out of retaliate's reach, so Lash Out hit four Hounds instead of five. As built, each summon and each command keeps its 8 best ways without a push **and** its 8 best with one. A new test fails without this. No turn or card choice now scores lower than before Part C.
+- *"Best" for a push on several.* The design: "The `K` best orders and hexes are kept (B3's `K`)", without saying best by what. As built: the most trap and hazard damage first. Among equals it takes, in turn, the way that puts the pushed monsters farthest from the party and the way that leaves them side by side for an attack on all adjacent. Not pushing is always offered as well.
+- *Asking the monsters about tied plays* (not in the design). The monsters are asked about at most 5 tied plays, to find the safest, and plays that push come after those that don't. Otherwise a push's many end hexes would fill the 5 places meant for different tiles to move to. What this gives up: a push whose only gain is a safer party is found only when fewer than 5 of the tied plays don't push.
+- *A command's tied plays.* Part B's tie-break "ends next to the most enemies" counts the enemies where this play's pushes leave them. `EffectKey` tells the ways apart, but without this the push that sets up Lash Out isn't kept; a test shows it.
+- *Damage after a trap* (not in the design). Once a trap or hazard has hurt a monster in a play, later hits on it in that play count only for the chance it survived. Two plain attacks on one target are still counted as before, an older double count that is left as it is.
+
+*Speed.* Every board the advisor makes also built an `ImmutableDictionary` of which figure stands where, and C6 makes a board for every push end it offers. `FigureAt` now looks through the 10 to 20 figures instead, which took about 5% off the run's total card-choice time. That wasn't all of the cost: the push commands' extra ways take the rest.
+- Beast Tyrant card choices in the 2026-11-25 game now take about 1.4 s instead of 0.7 to 1.0 s, and in round 1 more of their pairs are cut short (3 → 10, median of five runs).
+- Over three runs each, the app's time limit gave the same top three pairs, with the same scores, as no limit at all, with up to 15 of 45 pairs cut.
+
+*Limits.*
+- *Fixed on 2026-12-02 (see "Traps the cards lay").* A trap placed during play does its own damage (3 in the saved games), but older journals don't say what a trap does, so Part C priced it at the level's figure (7), and "through 2 traps (14)" in 29868 round 2 was really 10. Journals from plugin 0.3.0 give each trap's damage (§3m P6); for older ones the engine now reads it from the card that laid the trap.
+- A trap's damage to the figures around it is named "Trap blast" and not counted.
+- Not counted, as designed: pushes from elements, modifier cards and ongoing bonuses, and the Wind Totem's own attack.
+- As for any move before Part C, only the first plays with the most to show at that moment are played through to the end. So a push that wins at once could in theory hide a better turn. No saved turn or card choice shows it.
+
+*Measured* against the build made just before Part C, on the saved journals.
+- *Tests,* the full Release run with your saved data: 2,835 tests, of which 7 were skipped and 1 failed. The failure was the card-choice timing check under the full run's load (p95 3,311 ms; 3,604 at Part B, which you accepted). On its own it passed three times: p95 2,724, 2,775 and 2,920 ms (at Part B: 2,967, 2,791 and 2,831). There are no errors on the journals (148 turns, 168 card choices, 60 Ask moments).
+- *Coverage* from tests on made-up boards alone. New files: `PushHexes.cs` and `GroundRules.cs` 100%, `PushChoices.cs` 92%, `ForcedMoves.cs` 88%. Changed files: `TurnSearch.cs` and `PlayWhy.cs` 100%; `GreedyTurn.cs` and `TurnState.cs` 99%; `PlayValues.cs`, `HypotheticalBoard.cs` and `LiveBoard.cs` 98% or more; `CommandChoices.cs` 97%; `SituationBuilder.cs` 96%; `LegalPlays.cs` 94%; `TurnAdvisor.cs` 84%.
+- *Times,* each moment's median over five alternating Release runs, as the app runs them. All three p95s are within 3 s, and none is worse.
+
+| | p95 before → after | Median | Slowest | Cut short by the time limit |
+|---|---|---|---|---|
+| Turns (148) | 234 → 220 ms | 39 → 38 ms | 635 → 641 ms | none → none |
+| Card choices (168) | 2,813 → 2,746 ms | 254 → 213 ms | 5,115 → 4,947 ms | 28 moments (436 pairs) → 34 (434) |
+| Ask moments (60) | 373 → 349 ms | 10 → 10 ms | 3,397 → 3,365 ms | 2 (5 pairs) → 2 (5) |
+
+  `K` stays 8, now 8 of each kind.
+- *With no time limit,* no turn or card choice scores lower. 1 turn and 8 card choices score higher. No Ask moment's top play changed.
+- *Top turns:* 5 of 148 changed, all the Beast Tyrant's. In four only the words changed ("Push as printed" is now "skip the push"). The one that scores higher (the map journal's round 12, 1.20 → 1.28): Forceful Swipe moves the Bear and pushes an elite Ooze.
+- *Card choice:* the top pair changed in 6 of 168, each now with a push:
+
+| Journal, round, class | Before → after | The push |
+|---|---|---|
+| map, 1, Beast Tyrant | −0.04 → 2.83 | Forceful Swipe's push puts an Ooze on a trap |
+| 29868, 1, Beast Tyrant | −1.47 → 8.85 | Lash Out puts both Bandit Guards on the two map traps |
+| 29868, 1, Soothsinger | 0.25 → 7.57 | Provoke Terror puts a Guard on a trap |
+| 29868, 2, Beast Tyrant | 8.86 → 11.60 | Lash Out puts an Archer on a trap |
+| 29868, 2, Soothsinger | −0.93 → 7.43 | Provoke Terror pushes a Guard through two traps (one placed in play; see *Limits*) |
+| 36792, 3, Beast Tyrant | 4.72 → 5.95 | Lash Out pushes an Archer through a trap |
+
+  Each was checked against the map's traps and reads as right.
+- *Your pairs* (167 compared; tied pairs at their shared middle place). The six that fell in the ranking score the same or higher than before; other pairs gained.
+
+| Class | n | Mean place | First or tied | Top three | Better / worse / same |
+|---|---|---|---|---|---|
+| Beast Tyrant | 40 | 5.89 → 6.24 | 12 → 11 | 22 → 22 | 0 / 3 / 37 |
+| Plagueherald | 47 | 7.78 → 7.78 | 13 → 13 | 20 → 20 | 0 / 0 / 47 |
+| Soothsinger | 41 | 4.23 → 4.43 | 19 → 18 | 26 → 25 | 1 / 3 / 37 |
+| Summoner | 39 | 5.88 → 5.88 | 20 → 20 | 25 → 25 | 0 / 0 / 39 |
+| All | 167 | 6.01 → 6.14 | 64 → 62 | 93 → 92 | 1 / 6 / 160 |
+
+- *The 2026-11-25 round-2 Beast Tyrant turn with its push.* The best turn is unchanged (21.11). Jaws of Death's first attack on the elite Hound at (3,4) doesn't push it, and takes 3 retaliate, so that Lash Out's top reaches five Hounds; pushing it to (4,2) would save the 3 but leave four. When Lash Out's top is played as the default attack instead, the push is taken, and that plan goes from −3.01 to −0.01.
+- *The pinned first card choice* of that journal (`FirstPlayCasesRealTests`) changed for the Beast Tyrant only. Lash Out with Jaws of Death's bottom is now second at −4.60 (before: third, at −5.69). On the board where the Hounds act first, Jaws of Death pushes the elite Hound out of retaliate's reach and beside where the Bear goes next, so Lash Out's top reaches three Hounds instead of two. It reads as right, and is pinned again.
+
+**Traps the cards lay (2026-12-02; not in an installer).** You said a trap a monster lays does what its ability card says, and a scenario's own traps do what the scenario says, with damage by level. The game's code agrees. The advisor already did the second half, and it got the first half wrong on every journal written before plugin 0.3.0.
+
+*What the game does* (`CObjectTrap.cs`, cited by line only):
+- A trap's damage is its own value when somebody laid it or a custom value was set, and the scenario level's `TrapDamage` otherwise (lines 195-197). A trap an ability lays is made from that ability's `Trap:` block (lines 163-175, `CAbilityTrap.cs:293`): damage, conditions, adjacent range, adjacent damage and conditions. A trap with 0 damage and no adjacent damage does none and only gives its conditions.
+- The scenario's own traps get the level's damage: random ones are made with it (`CMapScenarioState.cs:1236`), and so are those from a delayed drop or a spawner (`DelayedDropSMB.cs:134`, `CSpawner.cs:397`). Only the level editor sets a custom damage (`LevelEditorUnitDisplay.cs:847`). A trap saved in a scenario file is read back with whatever the file kept, and conditions and a custom damage can be among it. Plugin 0.3.0 reads both from the trap itself, so the advisor sees them. I have not checked whether any scenario sets either.
+- A figure that walks or is pushed onto a trap sets it off, whichever side laid it (so a monster pushed onto an Archer's trap is hurt). A flyer sets none off, no shield counts, and the conditions go on before the damage (lines 241-287).
+
+*What was right, and what wasn't.*
+- Right: the saved games match the rule. The 4 traps nobody laid did 7, the table's figure for their level. The 3 laid ones did 3 each at levels 5, 5 and 6, where the table says 7 and 8. Plugin 0.3.0 writes each trap's own damage, conditions and range, so a journal from it needs nothing more.
+- Wrong: a journal from before 0.3.0 lists traps as props only. Part C priced every one at the level's damage, so a laid trap read as 7 where its card says 3, and "through 2 traps (14)" in 29868 round 2 was really 10.
+
+*What is built.*
+- `TrapReader` and `TrapCard` read the `Trap:` of a card's ability. In the real export the monster cards that lay one are the Archer's 538 (3), the Flame Demon's 635 (4) and the Vermling Raiders' 379 and 499 (3); none has a condition or a blast. The Tinkerer's, the Cragheart's Dig Pit and the Doomstalker's class cards lay traps too, some with conditions or a blast.
+- `PlacedTraps.Complete(map, before, rules)` gives each trap on the map that its own line doesn't describe the data of the card that laid it. The journal says that a card laid a trap (`SEventAbilityTrap`, with the card's id and kind, but no hex) and the next map line shows where. So a trap that turns up on a hex the line before already showed, after one or more placements, gets the card's damage, conditions and range. Left at the level's damage: a trap in a hex just revealed, a trap with no placement before it, a trap after placements of cards that do different things, and a placement whose card the rules don't have. A trap the map line describes keeps what the line says.
+- It runs once per question at the three places a turn's board is made from a map line: `TurnAdvisor.For`, `CardSelectionAdvisor.For` and the second half in `LiveAdvisor`. A map with no unlisted trap, which is a map from 0.3.0 whose traps the plugin could all describe, is returned untouched and the journal is not read.
+- Tests: `TrapReaderTests` (5, and 2 on the real export), `PlacedTrapsTests` (14, and 1 that checks the saved journals), and one through `LiveAdvisor.Ask`: a push of 2 through a trap an Archer laid reads "(3)", and through one nobody laid, "(7)".
+
+*Choices, and what I left out.*
+- *Where it runs.* One call in `TurnAdvisor.WithLasting` would be one place to wire. It runs for every lead start of a card choice, each time reading the journal, so I put it at the three entries, where it runs once.
+- *Pairing.* The placement event has no hex, so a trap is paired by turning up on a revealed hex after the placement. Where the placements between two map lines were of cards that differ, I left the trap at the level's damage and did not guess.
+- *A class card with a trap in each half* is left alone too, since the event doesn't say which half was played.
+- *Not counted, unchanged:* a trap's damage to the figures around it ("Trap blast"). No monster card has one; the Doomstalker's do.
+
+*Limits.*
+- A journal that starts after the trap was laid can't say what laid it. In the saved 1027 and 36792 the trap that went off for 3 was already on the first map line, so those two stay at the level's damage; the journals show only the one in 29868 as explained. Journals from 0.3.0 don't have this limit.
+- A trap put on the board by a spawner or a delayed drop between two map lines that also have a placement would take the card's data. None in the saved journals.
+- **Found while checking, and not fixed: the party's own moves.** `Reach` lets a walk end on, or cross, a trap or hazardous terrain, and nothing charges the character for it. A push of a monster is charged (§3j C3), and a move of your own is not. At level 5 a trap is 7. Pricing it takes the path with the least ground damage that the move allows, the damage and conditions on the character (an Immobilize or a Stun stops a later move), and the chance it brings the character to 0. It belongs with §3i Step 3 and D1, which price self-damage. **Designed on 2026-12-03 as §3y of [phase-3-completion-plan.md](phase-3-completion-plan.md) and built the same day, after Step 3 and D1 (its "as built" section says where it differs); in no installer yet, not played.**
+
+*Measured* against the build just before this change, on the saved journals.
+- *Tests,* the full Release run with your saved data: 2,858 tests (23 new), 7 skipped and 1 failed. The failure is the card-choice timing check under the full run's load (p95 3,419 ms; 3,311 at Part C). The new files `PlacedTraps.cs`, `TrapReader.cs` and `TrapCard.cs` have 100% of their lines covered.
+- *Advice:* one moment changed in all of the journals. In 29868 round 2 the Soothsinger's pushes through two traps now read "(10)" and not "(14)". The scores are the same (the plays count 8.00 of damage either way). No top score, top pair or Ask answer changed in any of the 168 card choices, 148 turns and 60 Ask moments.
+- *Times,* each moment's median over four runs of each build, alternating, in Release: card choices 500 ms before, 516 ms after (median); p95 3,713 before, 3,567 after; pairs cut short by the time limit 642 and 631. Turns were equal. The machine was about three times slower than in Part C's runs, so both builds are over 3 s at p95 today, and the 3 s check (`CardSelectionRealTests`) fails alone at 3,060 to 3,283 ms where Part C passed at 2,724 to 2,920. The build before this change is over 3 s as well on the same machine now, so I take it as load, and the check should be run again when the machine is quiet.
+
+### 3k. A summon's death, and the attacks after it (designed and built 2026-11-27; in the installer of 2026-11-28)
+This is the design, with how it was built at the end ("As built"). On 2026-11-27 you chose it ("finer one") over going back to Part A's rule or keeping the health cap (§3j, "The health cap"). The code had kept the cap until then.
 
 **The idea.** As with the cap, a summon takes no more than its health. What changes is the rest. Today it disappears. In the game, only the part of the killing attack beyond the summon's health is lost, and the monsters that attack after it has died pick someone else. So the advisor works out how many attacks it takes to kill the summon, and gives the later ones to whoever the monsters would attack with it gone.
 
@@ -1268,12 +1478,12 @@ This is the design for the session that builds it. On 2026-11-27 you chose it ("
 
 Then:
 - A party class that is not a summon takes `max(0, ratio · landed damage − off · landed attacks)`. `ratio` is the disadvantage ratio and `off` the shield per attack, with Poison's 1, as today.
-- A summon class takes what the cap gives it today: each figure's `wear.Takes(P / n, h)`, from the forecast **before** passing on.
+- A summon class takes what the cap gives it: each figure's `wear.Takes(P / n, h)`. A class with a doomed figure takes it from the forecast **before** passing on, and a class that lives from the **landed** one. *(Changed in the build, with your agreement: as first written, every summon class took from before; see "As built".)*
 - Retaliate songs and curses read the landed forecast.
 
 *What must hold:*
 - With no doomed summon, nothing changes, and the board without one is never asked about.
-- Each summon takes what the cap gives it.
+- No summon takes more than the health it has left. A doomed one takes what the cap gives it.
 - When no one else is in reach, the total is the cap's.
 - Dying to retaliate never leaves less to take, provided the monsters without the summon do at least as much to the others.
 
@@ -1317,7 +1527,7 @@ Then:
   - Tests: a retaliate song counts attacks passed on to an ally it covers. When no one else is in reach, it doesn't count attacks that come after the summon died. A curse counts the attacks as landed.
 - **K6.** *Next round and card choice.* `RoundAhead.Standing` passes attacks on using the health at the time of asking (`_board`), with no wear. In `LeadStarts`, the damage before the lead is passed on, so it adds to the party's `Hurt`. A summon marked `Spent` passes on every attack after the lead.
   - Tests: next round, killing a monster that mostly hits a doomed summon is worth what that monster would then do to the others. At a card choice, a summon that the damage before your lead takes out has its later attacks go to someone else. The attacks before your lead that come after its death hurt the party.
-- **K7.** *On the journals* (skipped without them): in 13808 round 9, the Summoner's (8,5) is not counted as less damage still to take than (9,4). In 13808 round 12, with the Beast Tyrant staying put, the count includes the damage passed on to the Summoner. Pin the values the build gives, after reading them.
+- **K7.** *On the journals* (skipped without them): in 13808 round 9, the Summoner's (8,5) is not counted as less damage still to take than (9,4). In 13808 round 12, with the Beast Tyrant staying put, the count includes the damage passed on to the Summoner. Pin the values the build gives, after reading them. *(With the songs up, (8,5) counts 0.13 less; see "As built".)*
 - **K8.** *Docs:* §3j's cap section, and "as built" here.
 
 **Measurement gates**, before it ships:
@@ -1332,6 +1542,183 @@ Then:
 - Attacks are taken to be the same size. A summon whose expected damage is below the threshold passes nothing on, even though a good draw could kill it.
 - Next round is forecast from the board at the time of asking, so a summon likely to die this round is still there next round.
 - Next round's curses read next round's forecast as it is.
+- *Found in the build:* summons of one class share the class's figures. When one of them is doomed, they all count from the forecast before passing on, so a surviving one doesn't take what's passed to its class.
+- *Found in the build:* attacks passed on aren't passed on a second time. If they kill the summon they reach, the damage beyond its health is lost, as with the cap.
+
+**When the first three are covered** (you asked on 2026-11-27). *Designed on 2026-11-28 as §3n, "Monsters in order", of [phase-3-completion-plan.md](phase-3-completion-plan.md). It comes after the plugin change §3m, not after Part C. You agreed it on 2026-11-28 (decision 6 there).* The proposal below is what it grew from.
+- *One step, "monsters in order", after §3j Part C.* Part C already needs a plugin change and a new installer (C4). The same change can write each monster class's card once it is drawn, which every player sees ("Later" in §3i).
+- *In a turn, the order is then known.* The cards give the order between monster kinds. Within a kind it follows standee numbers, which the journal lacks, so the same change should write those too. The monsters are forecast one after another. Each one after the summon's likely death is forecast without it, whether or not it attacked it before. That covers the first two limits.
+- *The third:* the forecast already works out each attack's full damage odds (`ThreatForecaster`, `Pmf`, which the Threat tile uses), but the advisor keeps only the averages. Keeping the odds gives the chance the summon is dead before each monster acts, which replaces the half-attack rule (decision 4). It would also let a Shield come off each attack rather than off the average. Off the average, as today, a Shield can only look as good as it is or better.
+- *At a card choice* nobody knows the monsters' cards yet, so the order stays unknown there and the first two limits remain.
+
+**As built (2026-11-27; in the installer of 2026-11-28; no code-reviewer run).** K1 to K7 were built test-first, as designed apart from the change below. The new code is `Summons/LaterAttacks.cs`, `SummonWear.LivingShare`, `Coming.Without` and `SongPricing.Landed`. `Coming.Counting`, `Coming.Whole` and `CountingSummons` are gone, and the retaliate test of K4 replaced the old one.
+
+*One change, with your agreement: a summon that lives takes the attacks passed to it.* As first written, every summon class counted from the forecast before passing on. But when one summon dies, the monsters often switch to another, and that damage was then counted nowhere. A monster could also turn from a character to a summon, which lowered the character's count with nothing added back. So a death could leave less to take than under the cap. One board that the Summoner's turn weighs in 13808 round 4, with the Healing Sprite expected to die (damage by class, before shields):
+
+| | Healing Sprite | Nail Sphere | Bear | Plagueherald |
+|---|---|---|---|---|
+| Before passing on | 13.10 | 2.77 | 0.00 | 1.20 |
+| After | 5.33 | 11.00 | 1.19 | 0.96 |
+
+As first written, the Summoner's turn there counted 3.89 damage still to take; with the change it counts 9.55. Now a class with no doomed summon counts from the landed forecast, up to its health. A doomed one counts as the cap does.
+
+*K7.* Without the songs, the advisor gives the design's figures exactly: in round 9 both tiles count 10.75, and in round 12 the count is 22.50, with 18.50 on the Summoner. In your game the Soothsinger's Shield 1 and Disadvantage songs were up. With them, (8,5) counts 5.58 and (9,4) 5.71; the cap had counted (8,5) as 4.36. The average attack on the 1-health Bear then comes to 1.68, so decision 4 takes it as 1.1 attacks to kill it and passes on a little less than one. So K7's "not counted as less" holds only without the songs, and in that turn the advice still moves the Summoner to (8,5), where Step 2 moved it to (9,4). The rule was kept, and the tests pin both sets of figures.
+
+*Gate 1.* In Release, 2,631 of 2,636 tests passed, with 5 skipped. In Debug with the whole suite running, only the card-choice timing check failed (p95 3,175 ms); run alone it passes (2,665 ms). Line coverage of the changed files is 99% to 100%.
+
+*Gate 2: missed for turns, and you accepted it.* Each moment's median over five alternating Release runs, against the cap build. That build was rebuilt from the same source before this work, and it gives the cap's mean place of 5.94.
+
+| p95 | Cap | Built | Change |
+|---|---|---|---|
+| Turns | 173 ms | 220 ms | +27% (limit +20%) |
+| Card choices | 1,439 ms | 1,515 ms | +5% |
+| Ask moments | 284 ms | 293 ms | +3% |
+
+- *Cut short:* card choices cut 85 to 107 pairs a run on both builds (93 on average before, 98 after), which is within the spread between runs. Ask moments cut 3 or 4 on both, turns none, and none were left unweighed. Before the change above, turns measured 178 → 230 ms (+29%).
+- *Cause:* the forecasts of the board without a dead summon. On the slowest turn (1712 round 3, Beast Tyrant), 18 of them took 207 ms, beside 247 ms for the turn's own 18. Blending took 13 ms and finding the doomed summons 0.2 ms.
+- *The fallback wasn't built,* because it can't pass the gate. On six slow turns, 68 of 79 monsters on the boards forecast again attacked a doomed summon, so forecasting only those would save at most about 14% of the extra time.
+- *Skipping small pass-ons,* under ¼ or ½ of an attack, was tried in a scratch copy. At ½ it took one slow turn from 298 to 174 ms but the slowest only from 481 to 444 ms. It would also add the step that decision 4 avoids.
+- *What you chose (2026-11-27):* accept the slower turns. They are still far under the 3 s limit.
+
+*Gate 3.* Against the cap, 5 of 148 top turns, 6 of 168 card choices and 1 of 60 Ask moments changed. Against the Step 2 build, 6, 3 and 3 did. All come from the new count:
+- A doomed summon's later attacks reach a character or another summon, so staying near it looks worse. In 1712 round 2 and 13808 round 5 the Plagueherald now moves away. In 13808 round 4 the Summoner's turn counts 9.55 where the cap counted 3.95.
+- A retaliate song no longer counts attacks that come after a summon's death (1712 round 3, 13808 round 10).
+- What a shield or heal is worth changes with who is attacked, this round and next. In 1712 round 3 the Soothsinger's shield song is worth more next round. In 29868 round 2 the Plagueherald's pair that heals the Bear is now on top.
+- Against Step 2, which had no health limit on summons, the differences mostly come from that limit. The one change against the design's aim is 13808 round 9 (K7 above).
+- Two exact ties came out in the other order between two runs of the same code, with the same scores.
+
+*Gate 4: passes.* Your pairs (167 compared): mean place 5.94 under the cap → 5.92 (Step 2: 5.89), first or tied 64 → 65, top three 95 → 96; 4 better, 3 worse and 160 the same.
+
+### 3l. Both starting positions at a card choice (designed 2026-11-27; built 2026-11-28; in the installer of that day)
+This is the design, with how it was built at the end ("As built"). §3i Step 2 starts each lead from one board, by the likelier case. On 2026-11-27 you chose to check both positions when it can't tell which comes first.
+
+**The idea.** Sometimes monsters may or may not act before your lead, and would stand somewhere else if they did. Then the turn is searched from both boards. You see what they did before you play, so each board gets its own best turn, and the pair is worth their average, weighted by the chances.
+
+**What is wrong today** (§3i, "What Step 2 leaves out"):
+1. A deck more likely than not to come first is always moved. Your attacks reach its monsters even when they come first only 6 times in 8. A deck at even chance or below never moves, even when it comes first half the time.
+2. A moved deck can attack again after your turn, from where it moved, with its cards at or above your lead. An unmoved deck's earlier attacks come from where it stood.
+
+**What the journals show.** A throwaway count over the 168 card choices of the 12 journals: one search for each pair and each way its two leads split the decks, 4,584 today. A deck is *unsure* when some, but not all, of its cards come before the lead. It *moves* when a monster of it would stand somewhere else had it come first (judged from the starting board alone, so the count is approximate).
+- In 1,920 searches (42%) an unsure deck moves: one deck in 1,528, two in 392, never more.
+- Checking both positions of every moving deck makes 1.59 times as many searches. Splitting every unsure deck, moving or not, would make 3.03 times as many.
+
+**Decisions.**
+1. *Only decks whose monsters would move are checked both ways.* An unsure deck that moves no one starts the same either way, and keeps today's average.
+2. *Two moving decks make four boards.* Each deck draws its own card, so a board's chance is the product of its decks' chances. At most 2 decks are split. With more, they are the 2 whose chance is closest to a half (then by deck name). The journals never had more.
+3. *Each board gets its own best turn, and the pair is worth their average.* You choose how to play after seeing what the monsters did. So the best turn is picked on each board before averaging, not one turn judged against the average.
+4. *On each board, a split deck draws only the cards that agree with it.*
+   - Where it came first: its cards below your lead, averaged. Its monsters have acted, and nothing of theirs comes after your turn.
+   - Where it didn't: its cards at or above your lead, averaged. Nothing of theirs comes before.
+   - Weighted by the chances, each card counts as often as it does today. What differs is the board each is judged on.
+5. *Other decks are as today.* A certain deck goes by its cards. An unsure deck that moves no one is averaged over all its cards, with the likelier case for whether it has acted.
+6. *The tile shows averaged figures:* damage, kills, healing, damage still to take, next round and score. The score still adds up from them.
+   - The steps are the likeliest board's turn (today's board). Lost cards (stamina), the condition the sentence names and tie-breaks come from that turn too.
+   - When another board's best turn reads differently, one more step line gives the likeliest such board's turn.
+7. *No change to turn advice,* where who has acted is known. No wire change: steps and the sentence are text.
+
+**How it is priced.**
+- For lead `L`, deck `d` comes first with chance `p_d`, the share of its remaining cards below `L`. `M` is the decks with `p_d > ½` (today's rule).
+- A deck with `0 < p_d < 1` is split when the opening boards for `M ∪ {d}` and `M − {d}` place any figure differently.
+- Each case gives every split deck a side, first or later. Its opening board moves the decks of `M`, with each split deck on its side. Its weight `w` is `Π (p_d if first, else 1 − p_d)`.
+- In a case, a split deck keeps only its cards below `L` (first) or at or above `L` (later). That restricted forecast then goes through today's steps: other summons taking monsters out, the damage before the lead, the reply after it, `Spent` summons, your summons' turns, and next round.
+- Each case is searched as a pair is today. `V = Σ w × (turn score − damage before)`, and every other figure is weighted the same way. The pair keeps the better lead, as today.
+
+**Build plan.** After §3k, whose K6 changes the same part of `LeadStarts`. Tests first, as everywhere. Each item names its tests.
+- **L1.** *A reply with one deck's cards cut down:* `MonsterReply.Keeping(string deck, Func<CardPart, bool> keep)`. It has `Thinned`'s shape: it works out `ToParty`, `ByMonster` and `Attacks` again, keeps `Cards`, and cuts `Alone` the same way.
+  - Tests:
+    - Cut to below `L`, `Before(L)` is those cards' average, and `After(L)` has nothing of the deck. Cut to at or above `L`, it is the other way round.
+    - Weighted by `p` and `1 − p`, the two give the whole reply's `Before` and `After`.
+    - Other decks are unchanged. With `Thinned`, either order gives the same.
+    - A reply without `Cards` is unchanged. `Alone` is cut too.
+- **L2.** *`OpeningBoard.For` can be told which decks come first.* When it isn't told, today's rule (more than a half) applies.
+  - Tests: today's `OpeningBoard` tests pass unchanged. In round 1 of the 2026-11-25 journal (a real-journal test), Hounds told to come first at lead 8 stand where their card 6 or 7 takes them. Told to come later at lead 27, they stay put.
+- **L3.** *The cases of a lead* (new, `Advisor/Timing/LeadCases.cs`): the split decks, and each case's sides, weight and opening board, likeliest first.
+  - Tests:
+    - A certain deck is never split, nor is an unsure deck that moves no one.
+    - Two moving decks give four cases whose weights add up to 1. Three give four, split by the two closest to a half.
+    - At exactly a half, the likeliest case has the deck later.
+    - With nothing split there is one case: today's board, weight 1.
+- **L4.** *`LeadStarts` makes a `LeadStart` for each case.* `LeadStart` gets `Weight` (1 by default) and `Splits` (each split deck, and whether it came first). `AtChoice` returns them as a list, likeliest first, each cached by its signature. The forecast and `After` both go through L1 first.
+  - Tests:
+    - With a made-up deck that attacks only with cards below the lead, the first case's damage before is those cards' average, and the later case's is 0 for it.
+    - Weighted, the damage before equals today's when no summon is involved and no shield song is up.
+    - A summon that only the first case's damage takes out is `Spent` there only.
+    - Other characters' summons play on each case's board.
+- **L5.** *`CardSelection.RankByLead` searches every case* and combines them. A pair is weighed once for each distinct set of case signatures its two leads have. A pair is cut when any case's search is. `CardPair` gets `Cases` (weight, splits, turn, damage before), likeliest first.
+  - Tests:
+    - A deck comes into reach only when it comes first, with chance `p`: a pair that attacks it counts `p` of the damage, not all of it.
+    - On such a board, a lead that waits no longer beats an early lead only because the monsters were moved.
+    - The score is still damage + healing − damage still to take + next round.
+    - A pair is cut if any case is.
+    - With nothing split, the results are exactly today's (a real-journal test with no time limit).
+- **L6.** *Text.*
+  - When split, the sentence adds "The figures average 2 boards (or 4); the steps are for the likeliest."
+  - A step line such as "If the Hounds act after you (25% of the time): …" is added only when another case's half lines differ. It gives the likeliest such case and names each deck whose side differs.
+  - `advise --select` prints every case with its weight, score and halves.
+  - Tests: `PlayText` and `PlayWhy`. The lines appear only when they should, naming the right decks and chances.
+- **L7.** *On the journals* (skipped without them): for round 1 of the 2026-11-25 journal, print each character's top three and where your pair ranks. Pin them after reading.
+- **L8.** *Docs:* "as built" here, and §3i's "What Step 2 leaves out".
+
+**Measurement gates,** before it ships:
+1. Everything passes in Release and Debug. `CardSelectionRealTests` requires card choice p95 within 3 s on whatever build runs it, and it already fails in a full Debug run (it passes alone). If the extra searches make it fail on Debug even alone, check that time in Release only, and say so.
+2. *Time:* five alternating Release runs against the build before this one. Turns stay within 10%. Card choice and Ask p95 stay at or under 3 s. If they don't, split only decks whose chance is from a quarter to three quarters, and measure again.
+3. *Cut searches:* report the pairs cut before and after. For each card choice with a cut pair, compare its top three and top score with a full search.
+4. *Changes:* read the 6 largest changed top pairs. Each should come from monsters that are now in reach only sometimes, or now come to you only sometimes.
+5. *Your pairs:* their mean place is no more than 0.1 worse than the build before's. Report how often your lead and the advised one fall on the same side of each deck (85% before Step 2, 82% with it). Step 2 guessed that moving the likelier case is why it fell, and this measures it.
+
+**Left out.**
+- An unsure deck that moves no one is still averaged, so your turn doesn't change with whether it has acted.
+- On a board where a deck came first, its monsters still stand where its cards most often take them, not one board per card.
+- With more than 2 moving decks, the others go by the likelier case.
+
+**As built (2026-11-28; in the installer of that day; no code-reviewer run).** L1 to L7 were built test-first, except L2: its test and code went in together, so the test was never seen to fail. The new code is `Timing/LeadCases.cs`, `MonsterReply.Keeping`, the `comesFirst` choice of `OpeningBoard.For`, `PairCase` with `CardPair.Cases`, and `PlayText.OtherBoardLine` and `BoardLines`. The wire is unchanged.
+
+*Two changes from the design:*
+- *Only decks from ¼ to ¾ likely to come first are split.* This is gate 2's fallback. As designed, every unsure deck whose monsters would move is split, and the narrower range is used only if card choice misses 3 s. Splitting them all does miss it: in three runs of the card-choice timing check, alone in Release, p95 was 3,033, 3,031 and 3,025 ms. With the narrower range it was 2,389 ms. The cost is that a deck which comes first 1 time in 8, or 7 times in 8, still goes by the likelier case.
+- *Each monster is solved once on each board in a choice* (`LeadStarts.OncePerBoard`). The design doesn't have this. The cases move the same monsters over many of the same boards. In a profile of the slowest choice, preparing its boards before any search took 719 ms without the cache and 82 ms with it.
+
+*A bug of the build, found at gate 4 and fixed.* The build also kept each board's forecast for the choice, on a key that left out the monsters' conditions. A disadvantage song is priced by forecasting the same board with every monster muddled. So it got the plain forecast back and was worth nothing. `TurnAdvisor.MonstersReply` already keeps forecasts, on a key that has the conditions in it, so the second cache saved nothing. It is gone, the solve cache uses that same key (`ForecastKey`), and a test that asks about a muddled board holds this. Every figure below is from the fixed build.
+
+*L7.* The first card choice of the 2026-11-25 journal reads right, with each board getting its own turn. For example, the Plagueherald's top pair attacks with Blistering Vortex when the Hounds came first, and moves and shields with it when they didn't. Each character's top three, weighed with no time limit, are pinned in `FirstPlayCasesRealTests`. Your pair's place, with a tie given as its range:
+
+| Round 1 | §3k | §3l | Top pair now |
+|---|---|---|---|
+| Beast Tyrant | 7th of 45 | 3rd | Howling Bolts and Energizing Strike |
+| Plagueherald | 18th to 19th of 55 | 22nd to 23rd | Blistering Vortex and Spreading Scourge |
+| Soothsinger | 2nd of 36 | 6th to 8th | Echoing Aria and Provoke Terror |
+| Summoner | 16th to 33rd of 36 | 16th to 35th | Unwavering Hand and Biting Wind (two heals on the Bear) |
+
+*Gate 1.* Each full run failed only the card-choice timing check, and that check passes alone. In Release it took 3,084 ms in the full run and 2,389 ms alone. In Debug it took 3,306 ms and 2,994 ms, which alone is only just inside. The other tests passed, with 5 skipped (2,685 in all). §3k passed a full Release run, so failing there is new. **The user accepted this on 2026-11-28.** Line coverage of the changed engine files is 94% to 100%.
+
+*Gate 2: passes.* Each moment's median over five alternating Release runs, against §3k:
+
+| p95 | §3k | Built | Change |
+|---|---|---|---|
+| Turns | 236 ms | 224 ms | −5% (limit +10%) |
+| Card choices | 1,529 ms | 1,881 ms | +23% (limit 3 s) |
+| Ask moments | 292 ms | 297 ms | +2% (limit 3 s) |
+
+- The median card choice went from 180 to 195 ms. In a single run, the slowest went from 2.0 to 4.0 s.
+- *Cut short:* card choices cut 89 to 104 pairs a run on §3k and 342 to 362 now, about 3.5 times as many. Ask moments cut 3 to 5 on both, and turns cut none.
+
+*Gate 3.* 20 card choices had pairs cut short (313 pairs), against 12 (84 pairs) on §3k. Against a full search, all 20 have the same top pair with the same score, and 18 have the same top three. The other two, the Beast Tyrant's and the Plagueherald's round 1 choices in 13808, differ below the first.
+
+*Gate 4: passes.* 9 of 168 top pairs changed, and no Ask moment. The six largest all come from monsters that are now in reach only sometimes, or come to you only sometimes. On a board where a deck came first, it also no longer attacks again after your turn.
+
+| Choice | Top pair's score | Why |
+|---|---|---|
+| 13808 round 4, Plagueherald | −6.36 → −3.57 | The Spitting Drakes come to you only sometimes. When they came first, more damage lands before your turn, so there is more to heal, and they don't attack again after it. |
+| 13808 round 1, Plagueherald | −4.85 → −2.99 | The same, with the Spitting Drakes and Sun Demons both split (4 boards). |
+| 2026-11-25 round 1, Plagueherald | +0.30 → −0.91 | If the Hounds haven't come (25%), the old top pair hits nothing. |
+| 2026-11-25 round 1, Soothsinger | +0.38 → +1.08 | The Hounds, 2 in 8 to come first, were never moved. Now they are in reach 25% of the time. |
+| 29868 round 1, Beast Tyrant | −1.11 → −1.47 | If the Bandit Guards haven't come (25%), the old top pair scores much worse. |
+| 1712 round 3, Summoner | −19.46 → −19.14 | The Inox Archers no longer attack again from where they moved, so two moves tie. |
+
+One top turn also changed, in 1712 round 3: the Soothsinger's two halves come in the other order, with the same score. This isn't from §3l. The two orders tie exactly, and which comes first changes between runs on both builds (on §3k, 51 and 9 of 60 runs).
+
+*Gate 5: passes.* Your pairs (167 compared): mean place 5.92 → 5.96 (limit 6.02), first or tied 65 → 64, top three 96 → 92; 13 better, 17 worse and 137 the same. By class: Beast Tyrant 6.04 → 5.79, Plagueherald 7.83 → 7.78, Soothsinger 4.05 → 4.23, Summoner 5.47 → 5.78.
+
+*Your leads don't match any better.* For each deck at each card choice, your lead and the advised one fell on the same side, judged by the likelier case, in 78% of 288 (§3k: 80%; §3i's figures were 85% before Step 2 and 82% after it). Judged by the card then drawn, it was 81% (84%). The advised pair is yours 55 times (57), with your lead 42 times (46). The advised lead is the pair's higher card in 38 of 168 choices (27). Where you went before a deck, the advice waits for it 43 times (38). Where you waited, it goes first 20 times (19). So §3i's guess that one board per lead is why the advice waits more than you do isn't supported. One possible reason, not measured: a monster that came first no longer attacks twice, which makes waiting cheaper.
 
 ## 4. Rules for the whole phase
 - **Honest mode.** Nothing reads an undrawn card or the random number generator. The monsters' next card is a draw from the cards the deck still has, never the one on top.
@@ -1348,4 +1735,4 @@ Then:
 | Loot and goal hexes missing from the map line | Done in the plugin on 2026-11-22 (the `map` line's `loot`, the reach-position objectives' `positions`); one reinstall, then a scenario played to check them. Loot was checked on a real journal on 2026-11-22, and the goal hexes on 2026-11-24 (an `ActorReachPosition` objective, target 4: `positions` is `[]` while the room is unrevealed, then five hexes from round 8, all on the map the journal had, read the same by `LiveObjectives`) |
 
 ## 6. Done when
-The roadmap's gate: p95 ≤ 3 s, and on recorded scenario starts the advisor beats the greedy baseline on win rate.
+The roadmap's gate: p95 ≤ 3 s, and on recorded scenario starts the advisor beats the greedy baseline on win rate. Self-play is built as §3x of [phase-3-party-plan.md](phase-3-party-plan.md) (2026-12-18, and the gate is met), on room starts (decision 4 in §0 of [phase-3-completion-plan.md](phase-3-completion-plan.md)).

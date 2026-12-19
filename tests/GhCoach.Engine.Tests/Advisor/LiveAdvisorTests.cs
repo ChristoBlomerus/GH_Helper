@@ -15,27 +15,30 @@ namespace GhCoach.Engine.Tests.Advisor;
 /// </summary>
 public sealed class LiveAdvisorTests
 {
-    private const int Strike = 11;
-    private const int Step = 12;
+    internal const int Strike = 11;
+    internal const int Step = 12;
     private const int Bump = 13;
     private const int Volley = 21;
     private const int Snipe = 22;
 
-    private static string J(string text) => text.Replace('\'', '"');
+    internal static string J(string text) => text.Replace('\'', '"');
 
-    private static readonly string Corridor = J(
+    internal static readonly string Corridor = J(
         "{'v':1,'kind':'map','round':1,'width':8,'height':1,'houseRules':'FrosthavenLOS','hexes':[[0,0,1,0,-1],[1,0,1,0,-1],[2,0,1,0,-1],"
         + "[3,0,1,0,-1],[4,0,1,0,-1],[5,0,1,0,-1],[6,0,1,0,-1],[7,0,1,0,-1]],'props':[]}");
 
-    /// <summary>A character whose cards the line lists.</summary>
-    private static string Listed(string classId, int x, string hand = "[]", string round = "[]", string discard = "[]") =>
-        $"{{'class':'{classId}','health':8,'maxHealth':8,'tile':[{x},0],'conditions':[],'longResting':false,'hand':{hand},'round':{round},'discard':{discard}}}";
+    /// <summary>A character whose cards the line lists: with the hand and the round's cards, the plugin writes the modifier deck.</summary>
+    internal static string Listed(string classId, int x, string hand = "[]", string round = "[]", string discard = "[]") =>
+        $"{{'class':'{classId}','health':8,'maxHealth':8,'tile':[{x},0],'conditions':[],'longResting':false,'hand':{hand},'round':{round},'modifierDeck':{{'available':{{}},'discarded':{{}}}},'discard':{discard}}}";
 
-    /// <summary>A character whose cards the line only counts, as the plugin writes another player's in co-op.</summary>
-    private static string Counted(string classId, int x) =>
-        $"{{'class':'{classId}','health':8,'maxHealth':8,'tile':[{x},0],'conditions':[],'longResting':false,'handCount':3,'roundCount':2}}";
+    /// <summary>
+    /// A character whose cards the line only counts, as the plugin writes another player's in co-op. Its discard and lost cards are face up, so
+    /// they are listed even so (<paramref name="discard"/>).
+    /// </summary>
+    internal static string Counted(string classId, int x, string discard = "[]") =>
+        $"{{'class':'{classId}','health':8,'maxHealth':8,'tile':[{x},0],'conditions':[],'longResting':false,'handCount':3,'roundCount':2,'discard':{discard},'lost':[]}}";
 
-    private static string Live(string phase, params string[] players) =>
+    internal static string Live(string phase, params string[] players) =>
         J($"{{'v':1,'kind':'live','phase':'{phase}','round':1,'players':[{string.Join(',', players)}],'heroSummons':[],"
             + "'monsters':[{'faction':'enemy','class':'OozeID','level':1,'tile':[1,0],'conditions':[],'guid':'g-ooze','health':3,'maxHealth':5}]}");
 
@@ -43,7 +46,7 @@ public sealed class LiveAdvisorTests
         J("{'v':1,'kind':'event','t':1,'data':{'$type':'SEventPhase','SubType':'StartTurn','SubTypePhase':'PhaseStart','Type':'Phase','Round':1,'CurrentPhaseActorGuid':'GUID'}}")
             .Replace("GUID", guid, StringComparison.Ordinal);
 
-    private static string AbilityStart(string classId, string guid) =>
+    internal static string AbilityStart(string classId, string guid) =>
         J("{'v':1,'kind':'event','t':2,'data':{'$type':'SEventAbilityAttack','AbilitySubType':'AbilityStart','ActorClassID':'CLASS','ActorType':'Player','Round':1,'CurrentPhaseActorGuid':'GUID'}}")
             .Replace("CLASS", classId, StringComparison.Ordinal)
             .Replace("GUID", guid, StringComparison.Ordinal);
@@ -82,7 +85,7 @@ public sealed class LiveAdvisorTests
             Text: LocalizationTable.Empty,
             Diagnostics: new ImportDiagnostics(0, []));
 
-    private static readonly RulesDatabase AllCards = Rules(StrikeCard, StepCard, BumpCard, VolleyCard, SnipeCard);
+    internal static readonly RulesDatabase AllCards = Rules(StrikeCard, StepCard, BumpCard, VolleyCard, SnipeCard);
 
     /// <summary>The same rules with the game's names for the classes and the monster, as the export has them.</summary>
     private static RulesDatabase Named(RulesDatabase rules) => rules with
@@ -101,7 +104,7 @@ public sealed class LiveAdvisorTests
         ]),
     };
 
-    private static MonsterReply NoReply(LiveBoard board) => MonsterReply.Total(ImmutableDictionary<string, double>.Empty);
+    internal static MonsterReply NoReply(LiveBoard board) => MonsterReply.Total(ImmutableDictionary<string, double>.Empty);
 
     private static LiveAnswer Ask(RulesDatabase rules, params string[] lines) =>
         LiveAdvisor.Ask(JournalReader.Read(lines).Events, rules, TimeSpan.FromSeconds(5), NoReply);
@@ -121,6 +124,38 @@ public sealed class LiveAdvisorTests
         Assert.All(knight.Plays.Skip(1), play => Assert.Contains("below the best", play.Why));
         Assert.True(knight.Plays[0].Score >= knight.Plays[1].Score && knight.Plays[1].Score >= knight.Plays[2].Score);
         Assert.False(answer.Provisional);
+    }
+
+    [Fact]
+    public void At_a_card_selection_each_play_carries_its_two_halves_in_order_and_the_card_it_leads_with()
+    {
+        var knight = Assert.Single(Ask(AllCards, Corridor, Live("SelectAbilityCardsOrLongRest", Listed("KnightID", 0, hand: "[11,12,13]"))).Characters);
+
+        Assert.All(knight.Plays, play =>
+        {
+            Assert.Equal([1, 2], play.Cards.Select(card => card.Order));
+            Assert.Equal(2, play.Cards.Select(card => card.CardId).Distinct().Count());
+            Assert.All(play.Cards, card => Assert.Contains(card.Slot, new[] { "top", "bottom" }));
+            Assert.NotNull(play.Lead);
+            Assert.Contains($"lead Card {play.Lead.CardId} (initiative {play.Lead.Initiative})", play.Title);
+            Assert.Contains(play.Lead.CardId, play.Cards.Select(card => card.CardId));
+            Assert.Null(play.Rest);
+        });
+    }
+
+    [Fact]
+    public void A_turn_carries_its_two_halves_in_the_order_they_are_played_and_has_no_lead()
+    {
+        var knight = Assert.Single(Ask(AllCards, Corridor, Live("ActionSelection", Listed("KnightID", 0, round: "[11,12]"))).Characters);
+
+        Assert.NotEmpty(knight.Plays);
+        Assert.All(knight.Plays, play =>
+        {
+            Assert.Equal([1, 2], play.Cards.Select(card => card.Order));
+            Assert.Equal([Strike, Step], play.Cards.Select(card => card.CardId).Order());
+            Assert.Null(play.Lead);
+            Assert.Null(play.Rest);
+        });
     }
 
     /// <summary>The ooze's one card, at initiative 35, does 2 to the knight.</summary>
@@ -211,6 +246,67 @@ public sealed class LiveAdvisorTests
         Assert.Contains($"Card {Strike} top", knightBest.Title);
     }
 
+    private const int PushCard = 31;
+    private const int ArcherCard = 538;
+
+    /// <summary>The corridor with a trap on (2,0), as the map line after an Archer laid one shows it.</summary>
+    private static readonly string CorridorWithATrap = Corridor.Replace("\"props\":[]", "\"props\":[[2,0,\"Trap\"]]", StringComparison.Ordinal);
+
+    /// <summary>The event after which a trap an ability laid is on the board.</summary>
+    private static string TrapLaid(int card) =>
+        J($"{{'v':1,'kind':'event','t':3,'data':{{'$type':'SEventAbilityTrap','TrapState':'SpawnTrap','AbilitySubType':'AbilityComplete','CardID':{card},'CardType':'MonsterAbility','ActorClassID':'BanditArcherID','Round':1}}}}");
+
+    /// <summary>Level 1 puts a trap at 7; the Archer's card, which says 3, is the only monster card.</summary>
+    private static RulesDatabase WithTraps() => WithTraps(Card(PushCard, "KnightID", 30, Half("Push", 2), Half("Move", 1)), StepCard);
+
+    private static RulesDatabase WithTraps(params AbilityCard[] cards)
+    {
+        var archer = MonsterCardParser.Parse(YamlReader.Parse(
+            $"Parser: EnemyCard\nID: {ArcherCard}\nInitiative: 14\nShuffle: False\nData:\n    Abilities:\n        Trap1:\n            Trap:\n                TrapName: BearTrap\n                Damage: 3\n").Root);
+        return Named(Rules(cards)) with
+        {
+            MonsterCards = ImmutableDictionary<int, MonsterAbilityCard>.Empty.Add(ArcherCard, archer),
+            GroundDamage = new GroundDamageTable([2, 7, 4, 5, 6, 7, 8, 9], [1, 1, 2, 2, 3, 3, 4, 4]),
+        };
+    }
+
+    [Fact]
+    public void A_push_through_a_trap_an_archer_laid_does_the_cards_damage_and_through_one_nobody_laid_the_levels()
+    {
+        var rules = WithTraps();
+        var turn = Live("ActionSelection", Listed("KnightID", 0, round: $"[{PushCard},{Step}]")).Replace("\"health\":3,\"maxHealth\":5", "\"health\":10,\"maxHealth\":10", StringComparison.Ordinal);
+
+        string Steps(params string[] lines) => string.Join('\n', Assert.Single(Ask(rules, lines).Characters).Plays.SelectMany(play => play.Steps));
+        var laid = Steps(Corridor, TrapLaid(ArcherCard), CorridorWithATrap, turn);
+        var scenarios = Steps(Corridor, CorridorWithATrap, turn);
+
+        Assert.Contains("through a trap (3)", laid);
+        Assert.DoesNotContain("through a trap (7)", laid);
+        Assert.Contains("through a trap (7)", scenarios);
+    }
+
+    private const int CrossingCard = 82;
+
+    /// <summary>A half that moves and then attacks: the crossing of a trap and what is reached beyond it.</summary>
+    private static CardHalf MoveThenAttack(int move, int attack) =>
+        new([new Ability("M", "Move", move, YMapping.Empty), new Ability("A", "Attack", attack, YMapping.Empty)], 0, [], YMapping.Empty);
+
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(5, true)]
+    public void A_character_crosses_a_trap_to_reach_a_monster_only_when_what_it_does_there_is_worth_more_than_the_trap(int attack, bool crosses)
+    {
+        // The trap the Archer laid on (2,0) does 3, and the ooze stands beyond it on (4,0), out of reach but across the trap.
+        var rules = WithTraps(Card(CrossingCard, "KnightID", 30, MoveThenAttack(3, attack), Half("Move", 1)), StepCard);
+        var turn = Live("ActionSelection", Listed("KnightID", 0, round: $"[{CrossingCard},{Step}]"))
+            .Replace("\"tile\":[1,0]", "\"tile\":[4,0]", StringComparison.Ordinal)
+            .Replace("\"health\":3,\"maxHealth\":5", "\"health\":20,\"maxHealth\":20", StringComparison.Ordinal);
+
+        var best = Assert.Single(Ask(rules, Corridor, TrapLaid(ArcherCard), CorridorWithATrap, turn).Characters).Plays[0];
+
+        Assert.Equal(crosses, best.Steps.Any(step => step.Contains("move to (3,0) through a trap (3)", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public void On_a_monsters_turn_nothing_is_advised_and_the_note_says_whose_turn_it_is()
     {
@@ -265,6 +361,48 @@ public sealed class LiveAdvisorTests
         Assert.Equal("Longbow is acting, and its cards are not listed to you.", answer.Note);
     }
 
+    /// <summary>A listed character the plugin says is another player's: its cards are shown (a sharing choice), the choice is not yours.</summary>
+    internal static string AnAlly(string listed) => listed.Replace("'class'", "'yours':false,'class'", StringComparison.Ordinal);
+
+    [Fact]
+    public void An_ally_whose_cards_are_listed_is_not_advised_at_a_card_selection_but_yours_is()
+    {
+        var answer = Ask(
+            AllCards,
+            Corridor,
+            Live("SelectAbilityCardsOrLongRest", Listed("KnightID", 0, hand: "[11,12,13]"), AnAlly(Listed("BowID", 2, hand: "[21,22]"))));
+
+        var knight = Assert.Single(answer.Characters);
+        Assert.Equal("KnightID", knight.ClassId);
+    }
+
+    [Fact]
+    public void An_ally_whose_cards_are_listed_is_left_out_when_nobody_is_named_yet_on_a_turn()
+    {
+        var answer = Ask(
+            AllCards,
+            Corridor,
+            Live("ActionSelection", Listed("KnightID", 0, round: "[11,12]"), AnAlly(Listed("BowID", 2, round: "[21,22]"))));
+
+        var knight = Assert.Single(answer.Characters);
+        Assert.Equal("KnightID", knight.ClassId);
+        Assert.True(answer.Provisional);
+    }
+
+    [Fact]
+    public void On_an_allys_turn_the_note_says_it_is_another_players_character_whose_cards_count_in_the_plans()
+    {
+        var answer = Ask(
+            Named(AllCards),
+            Corridor,
+            AbilityStart("BowID", "g-bow"),
+            TurnStart("g-bow"),
+            Live("ActionSelection", Listed("KnightID", 0, round: "[11,12]"), AnAlly(Listed("BowID", 2, round: "[21,22]"))));
+
+        Assert.Empty(answer.Characters);
+        Assert.StartsWith("Longbow is another player's character", answer.Note, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_character_with_one_card_left_and_no_first_half_in_the_journal_is_named_in_the_reason_there_is_no_advice()
     {
@@ -307,6 +445,21 @@ public sealed class LiveAdvisorTests
     }
 
     [Fact]
+    public void A_second_half_carries_the_one_half_left_numbered_second_with_no_lead()
+    {
+        var knight = Assert.Single(AfterTheFirstHalf("Attack").Characters);
+
+        Assert.All(knight.Plays, play =>
+        {
+            var card = Assert.Single(play.Cards);
+            Assert.Equal((Step, "bottom", 2), (card.CardId, card.Slot, card.Order));
+            Assert.Null(play.Lead);
+        });
+        Assert.Contains(knight.Plays, play => play.Cards[0].IsDefault);
+        Assert.Contains(knight.Plays, play => !play.Cards[0].IsDefault);
+    }
+
+    [Fact]
     public void After_a_bottom_half_the_second_half_is_the_other_cards_top_and_the_default_attack_is_weighed_against_it()
     {
         // The ooze has 3 health: card 12's own top is attack 1, the default attack of 2 does more.
@@ -334,6 +487,70 @@ public sealed class LiveAdvisorTests
 
         var best = Assert.Single(answer.Characters).Plays[0];
         Assert.Equal(2.0, best.Damage, precision: 9);
+    }
+
+    [Fact]
+    public void What_the_first_half_infused_is_on_its_way_when_the_second_half_is_weighed()
+    {
+        // The line does not show an infusion until the turn ends, so it is read from the half played (§3o).
+        var embers = Card(15, "KnightID", 25, Half("Attack", 1) with { Infusions = ["Earth"] }, Half("Move", 1));
+
+        var answer = LiveAdvisor.Ask(
+            JournalReader.Read(
+            [
+                Corridor,
+                Live("ActionSelection", Listed("KnightID", 0, round: "[15,12]")),
+                Played("KnightID", "g-knight", 15, "Attack"),
+                Live("ActionSelection", Listed("KnightID", 0, round: "[12]")),
+            ]).Events,
+            Rules(embers, StepCard),
+            TimeSpan.FromSeconds(5),
+            board => MonsterReply.Total(ImmutableDictionary<string, double>.Empty.Add("KnightID", board.Elements.EndTurn().IsAvailable("Earth") ? 5.0 : 2.0)));
+
+        Assert.Equal(5.0, Assert.Single(answer.Characters).Plays[0].DamageTaken, precision: 9);
+    }
+
+    /// <summary>The game's record of a shield applied to one figure, as it logs it for each figure a shield reaches.</summary>
+    private static string ShieldApplied(string classId, int card, int strength) =>
+        J("{'v':1,'kind':'event','t':3,'data':{'$type':'SEventAbilityTargeting','AbilitySubType':'ApplyToActor','CardType':'CharacterAbility',"
+            + $"'CardID':{card},'AbilityType':'Shield','ActorClassID':'{classId}','ActorType':'Player','ActedOnByClassID':'{classId}','ActedOnType':'Player',"
+            + $"'Strength':{strength},'Round':1,'CurrentPhaseActorGuid':'g-knight'}}}}");
+
+    /// <summary>Every monster hits the knight for 3 wherever it stands.</summary>
+    private static MonsterReply ThreeToTheKnight(LiveBoard board) =>
+        MonsterReply.Total(ImmutableDictionary<string, double>.Empty.Add("KnightID", 3.0));
+
+    private static readonly AbilityCard WardCard = Card(14, "KnightID", 25, Half("Shield", 2), Half("Move", 1));
+
+    private static LiveAnswer AfterAShield(params string[] applied) => LiveAdvisor.Ask(
+        JournalReader.Read(
+        [
+            Corridor,
+            Live("ActionSelection", Listed("KnightID", 0, round: "[14,12]")),
+            Played("KnightID", "g-knight", 14, "Shield"),
+            .. applied,
+            Live("ActionSelection", Listed("KnightID", 0, round: "[12]")),
+        ]).Events,
+        Rules(WardCard, StepCard),
+        TimeSpan.FromSeconds(5),
+        ThreeToTheKnight);
+
+    [Fact]
+    public void A_shield_the_first_half_gave_counts_in_the_damage_still_to_take_on_the_second_half()
+    {
+        var answer = AfterAShield(ShieldApplied("KnightID", 14, 2));
+
+        var best = Assert.Single(answer.Characters).Plays[0];
+        Assert.StartsWith("Second half: ", best.Title);
+        Assert.Equal(1.0, best.DamageTaken, precision: 9); // 3 coming, less the shield 2
+    }
+
+    [Fact]
+    public void Without_a_shield_in_the_first_half_all_of_the_damage_is_still_to_take()
+    {
+        var answer = AfterAShield();
+
+        Assert.Equal(3.0, Assert.Single(answer.Characters).Plays[0].DamageTaken, precision: 9);
     }
 
     [Fact]

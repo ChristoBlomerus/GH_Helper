@@ -153,6 +153,18 @@ describe('resolveHostLaunch: what it follows', () => {
     expect(args[args.indexOf('--ruleset') + 1]).toBe('guildmaster')
   })
 
+  it('keeps the records of a live game in the data folder, and none for a replay', () => {
+    const live = launched(withSettings({ journalDir: 'D:\\j' }), environment()).args
+    const replay = launched(
+      withSettings({ journalDir: null }),
+      environment({ packaged: false })
+    ).args
+
+    expect(live[live.indexOf('--records-dir') + 1]).toBe(join(DATA, 'records'))
+    expect(replay[0]).toBe('replay')
+    expect(replay).not.toContain('--records-dir')
+  })
+
   it('passes the rules folder only when one was chosen', () => {
     const without = launched(withSettings({ journalDir: 'D:\\j' }), environment()).args
     const chosen = launched(

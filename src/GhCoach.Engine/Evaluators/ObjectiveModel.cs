@@ -66,7 +66,14 @@ public sealed record ObjectiveContext(
     int Kills,
     double BossHealth,
     int BossesVisible,
-    double? MeanObjectHealth);
+    double? MeanObjectHealth)
+{
+    /// <summary>
+    /// The rounds a reach objective's furthest character still needs to walk to its goal (§3s); null when the goals are not in view, so that
+    /// the objective has no estimate.
+    /// </summary>
+    public int? ReachRounds { get; init; }
+}
 
 /// <summary>Turns the scenario's objectives into needs the damage race can weigh (docs/phase-2-m5-plan.md §3.3).</summary>
 public static class ObjectiveModel
@@ -77,6 +84,8 @@ public static class ObjectiveModel
     private const string ReachRound = "ReachRound";
     private const string XCharactersDie = "XCharactersDie";
     private const string LootX = "LootX";
+    private const string ActorReach = "ActorReachPosition";
+    private const string AnyActorReach = "AnyActorReachPosition";
 
     /// <param name="objectives">The live line's objectives; null when it has none to give (an old journal), which assumes the kill-everything win.</param>
     public static ObjectiveAssessment Assess(IReadOnlyList<LiveObjective>? objectives, ObjectiveContext context)
@@ -135,6 +144,9 @@ public static class ObjectiveModel
                 return Need(NeedKind.Damage, Math.Max(0, target - current) * health);
             case ReachRound when RoundsLeft(objective, context) is { } left:
                 return left <= 0 ? Need(NeedKind.Done) : Need(NeedKind.Survive, left);
+            // A walk to the goal hexes: the party has to last as long as it takes.
+            case ActorReach or AnyActorReach when context.ReachRounds is { } walk:
+                return walk <= 0 ? Need(NeedKind.Done) : Need(NeedKind.Survive, walk);
             default:
                 return Need(NeedKind.Unmodelled);
         }
@@ -192,8 +204,19 @@ public static class ObjectiveModel
                 return Status(Math.Clamp((context.Round - 1.0) / end, 0, 1), $"round {context.Round.ToString(CultureInfo.InvariantCulture)} of {end.ToString(CultureInfo.InvariantCulture)}");
             case DestroyXObjects or XCharactersDie or LootX when objective is { Current: { } current, Target: { } target and > 0 }:
                 return Status(Math.Min(1.0, (double)current / target), $"{current.ToString(CultureInfo.InvariantCulture)} of {target.ToString(CultureInfo.InvariantCulture)}");
+            case ActorReach or AnyActorReach when objective is { Current: { } reached, Target: { } needed and > 0 }:
+                return Status(Math.Min(1.0, (double)reached / needed), AtGoal(reached, needed, context.ReachRounds));
+            case ActorReach or AnyActorReach when context.ReachRounds is { } walk:
+                return Status(null, WalkLine(walk));
             default:
                 return Status();
         }
     }
+
+    /// <summary>"2 of 4 at the goal, about 3 rounds' walk": how many have got there and how far the furthest one still has to go.</summary>
+    private static string AtGoal(int reached, int needed, int? walk) =>
+        $"{reached.ToString(CultureInfo.InvariantCulture)} of {needed.ToString(CultureInfo.InvariantCulture)} at the goal" + (walk is > 0 ? $", {WalkLine(walk.Value)}" : string.Empty);
+
+    private static string WalkLine(int rounds) =>
+        rounds <= 0 ? "at the goal" : $"about {rounds.ToString(CultureInfo.InvariantCulture)} {(rounds == 1 ? "round's" : "rounds'")} walk";
 }

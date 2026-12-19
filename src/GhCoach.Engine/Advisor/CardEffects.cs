@@ -32,7 +32,10 @@ public sealed record CardEffect(
     /// <summary>The card the effect was read from, when whoever read it said (<see cref="GreedyTurn"/>'s slots do); 0 when it is not known. A song is told apart from another by it.</summary>
     public int CardId { get; init; }
 
-    /// <summary>Conditions an attack carries besides the card's own: those of the summon that makes it (<see cref="Command.For"/>); none otherwise.</summary>
+    /// <summary>
+    /// Conditions an attack carries besides those written in its body: those of the summon that makes it (<see cref="Command.For"/>), or of an
+    /// element used up for it (<see cref="ConsumedEffects"/>); none otherwise.
+    /// </summary>
     public ImmutableArray<string> SummonConditions { get; init; } = [];
 
     /// <summary>
@@ -40,6 +43,12 @@ public sealed record CardEffect(
     /// for any ability but a sub-ability or a part of a merged one (<c>AbilityData.cs:806</c>), which a card's <c>MultiPassAttack</c> overrides.
     /// </summary>
     public bool MultiPass { get; init; } = true;
+
+    /// <summary>The push or pull the ability does to each of its targets (<see cref="ForcedMoves.Of"/>); null when it does none the advisor plays.</summary>
+    public ForcedMove? Forced { get; init; }
+
+    /// <summary>The attack is made with advantage whatever the attacker has, as an item gives it (§3p); no card half says so.</summary>
+    public bool Advantage { get; init; }
 }
 
 /// <summary>
@@ -66,7 +75,7 @@ public static class CardEffects
         return [.. half.Abilities.Select(ability => Stamped(From(ability), cardId))];
     }
 
-    private static CardEffect Stamped(CardEffect effect, int cardId) =>
+    internal static CardEffect Stamped(CardEffect effect, int cardId) =>
         effect with { CardId = cardId, Parts = [.. effect.Parts.Select(part => Stamped(part, cardId))] };
 
     /// <summary>
@@ -102,7 +111,7 @@ public static class CardEffects
         var own = ability.Type is { } type ? TypeMap(body, type) : null;
         var merged = ability.Type?.StartsWith(MergedPrefix, StringComparison.Ordinal) == true;
 
-        return new CardEffect(
+        var effect = new CardEffect(
             ability.Name,
             ability.Type ?? OtherType,
             ability.Amount ?? 0,
@@ -118,6 +127,7 @@ public static class CardEffects
         {
             MultiPass = bool.TryParse(body.Str(MultiPassKey) ?? own?.Str(MultiPassKey), out var written) ? written : multiPassByDefault,
         };
+        return effect with { Forced = ForcedMoves.Of(effect) };
     }
 
     /// <summary>

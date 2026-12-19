@@ -20,6 +20,7 @@ internal sealed class RulesDatabaseBuilder
     private readonly Dictionary<string, DifficultySetting> _difficulties = new(StringComparer.Ordinal);
     private readonly List<ImportIssue> _issues = [];
     private int _filesRead;
+    private GroundDamageTable? _groundDamage;
 
     public LocalizationTable Text { get; set; } = LocalizationTable.Empty;
 
@@ -58,6 +59,10 @@ internal sealed class RulesDatabaseBuilder
                 foreach (var threat in CatalogueParser.ParseThreats(root))
                     Put(_threats, threat, t => t.MonsterId, path);
                 break;
+            case "Headquarters":
+                if (CatalogueParser.ParseGroundDamage(root) is { } ground)
+                    PutGround(ground, path);
+                break;
             case var other:
                 Report(IssueKind.UnsupportedType, path, $"Parser type '{other ?? "(none)"}' is not imported.");
                 break;
@@ -78,7 +83,17 @@ internal sealed class RulesDatabaseBuilder
         Difficulties: [.. _difficulties.Values],
         Threats: _threats.ToImmutableDictionary(StringComparer.Ordinal),
         Text: Text,
-        Diagnostics: new ImportDiagnostics(_filesRead, [.. _issues]));
+        Diagnostics: new ImportDiagnostics(_filesRead, [.. _issues]))
+    {
+        GroundDamage = _groundDamage ?? GroundDamageTable.None,
+    };
+
+    private void PutGround(GroundDamageTable ground, string path)
+    {
+        if (_groundDamage is not null)
+            Report(IssueKind.Override, path, "The ground damage table replaces an earlier one.");
+        _groundDamage = ground;
+    }
 
     private void Put<TKey, TValue>(Dictionary<TKey, TValue> target, TValue value, Func<TValue, TKey> keyOf, string path)
         where TKey : notnull

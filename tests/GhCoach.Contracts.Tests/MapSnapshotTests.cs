@@ -19,11 +19,31 @@ public sealed class MapSnapshotTests
 
     public enum FPropType { Tile, Door, Trap, Obstacle, TerrainWater, GenericProp, Chest, GoalChest, MoneyToken, CarryableQuestItem, Resource, MonsterGrave }
 
-    public sealed class FProp
+    public class FProp
     {
         public FPropType ObjectType { get; set; }
         public string PropGuid { get; set; } = Secret;
     }
+
+    public enum FCondition { NA, Poison, Wound, Immobilize, Disarm, Stun, Muddle }
+
+    /// <summary><c>CObjectTrap</c> (<c>CObjectTrap.cs:19-39</c>), with the owner its base class finds.</summary>
+    public sealed class FTrap : FProp
+    {
+        public FTrap() => ObjectType = FPropType.Trap;
+
+        public bool Damage { get; set; } = true;
+        public bool HasCustomDamageSet { get; set; }
+        public int DamageValue { get; set; }
+        public object? Owner { get; set; }
+        public List<FCondition>? Conditions { get; set; }
+        public int AdjacentRange { get; set; }
+    }
+
+    /// <summary><c>CScenario.SLTE</c>, the scenario level's table entry.</summary>
+    public sealed class FLevelEntry { public int TrapDamage { get; set; } = 8; }
+
+    public sealed class FScenario { public FLevelEntry SLTE { get; set; } = new(); }
 
     public sealed class FTile
     {
@@ -228,6 +248,78 @@ public sealed class MapSnapshotTests
         Assert.Empty(Hexes(unknown));
         Assert.Equal([0, 2], Hexes(failing).Select(h => h[0]));
         Assert.Equal(0, JsonDocument.Parse(missing!).RootElement.GetProperty("hexes").GetArrayLength());
+    }
+
+    // What each trap does (docs/phase-3-completion-plan.md §3m P6, once §3j C4): [x, y, damage, [conditions], adjacent range].
+
+    private static JsonElement WithTrap(FProp trap, object? scenario)
+    {
+        var (tiles, nodes) = Grid(1, 1);
+        tiles[0, 0] = new FTile { m_HexMap = Room1, m_Props = [trap] };
+        return JsonDocument.Parse(MapSnapshot.ToJson(tiles, nodes, "None", 1, (_, _) => true, scenario)!).RootElement;
+    }
+
+    private static (int X, int Y, int Damage, string Conditions, int Adjacent)[] Traps(JsonElement root) =>
+        root.GetProperty("traps").EnumerateArray()
+            .Select(t => (t[0].GetInt32(), t[1].GetInt32(), t[2].GetInt32(), string.Join(",", t[3].EnumerateArray().Select(c => c.GetString())), t[4].GetInt32()))
+            .ToArray();
+
+    [Fact]
+    public void A_trap_does_the_scenario_levels_damage_with_its_conditions_and_adjacent_range()
+    {
+        var root = WithTrap(new FTrap { Conditions = [FCondition.Stun, FCondition.NA], AdjacentRange = 1 }, new FScenario());
+
+        Assert.Equal([(0, 0, 8, "Stun", 1)], Traps(root));
+    }
+
+    [Theory]
+    [InlineData(true, false, 5)]
+    [InlineData(false, true, 3)]
+    public void A_trap_with_its_own_damage_or_an_owner_keeps_it(bool custom, bool owned, int damage)
+    {
+        var trap = new FTrap { HasCustomDamageSet = custom, Owner = owned ? new object() : null, DamageValue = damage };
+
+        Assert.Equal([(0, 0, damage, "", 0)], Traps(WithTrap(trap, new FScenario())));
+    }
+
+    [Fact]
+    public void A_trap_that_only_gives_conditions_does_no_damage()
+    {
+        var trap = new FTrap { Damage = false, Conditions = [FCondition.Poison] };
+
+        Assert.Equal([(0, 0, 0, "Poison", 0)], Traps(WithTrap(trap, new FScenario())));
+    }
+
+    [Fact]
+    public void A_trap_whose_damage_cant_be_told_is_listed_as_a_prop_only()
+    {
+        var levelUnknown = WithTrap(new FTrap(), scenario: null);
+        var notATrapObject = WithTrap(new FProp { ObjectType = FPropType.Trap }, new FScenario());
+
+        foreach (var root in new[] { levelUnknown, notATrapObject })
+        {
+            Assert.Empty(Traps(root));
+            Assert.Equal(["Trap"], root.GetProperty("props").EnumerateArray().Select(p => p[2].GetString()));
+        }
+    }
+
+    [Fact]
+    public void A_trap_with_its_own_damage_needs_no_scenario_level()
+    {
+        var trap = new FTrap { HasCustomDamageSet = true, DamageValue = 4 };
+
+        Assert.Equal([(0, 0, 4, "", 0)], Traps(WithTrap(trap, scenario: null)));
+    }
+
+    [Fact]
+    public void Withholds_traps_on_hexes_that_are_not_revealed()
+    {
+        var (tiles, nodes) = Grid(1, 1);
+        tiles[0, 0] = new FTile { m_HexMap = Hidden, m_Props = [new FTrap()] };
+
+        var root = JsonDocument.Parse(MapSnapshot.ToJson(tiles, nodes, "None", 1, (x, y) => Reveal(tiles, x, y), new FScenario())!).RootElement;
+
+        Assert.Empty(Traps(root));
     }
 
     [Fact]

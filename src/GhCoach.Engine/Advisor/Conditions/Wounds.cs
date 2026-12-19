@@ -15,6 +15,12 @@ internal static class Wounds
     /// <summary>The turns a monster has still to start this round and next, which is how often a Wound on it ticks before it acts next round.</summary>
     public static int TicksToCome(bool acted) => acted ? 1 : 2;
 
+    /// <summary>
+    /// The ticks a Wound put on a monster now is priced for (§3i, item 15): this round's, when it is yet to act, and one a round for
+    /// <see cref="Horizon.Cap"/> rounds from the next one. The caller never counts more than the monster's health.
+    /// </summary>
+    public static int TicksPriced(bool acted) => (acted ? 0 : 1) + Horizon.Cap;
+
     /// <summary>The monsters that die at the start of their turn this round, before they act, by <see cref="MonsterReply.KeyOf"/>.</summary>
     /// <param name="applied">The conditions on monsters besides what the board shows.</param>
     /// <param name="acted">The monsters that have had their turn this round.</param>

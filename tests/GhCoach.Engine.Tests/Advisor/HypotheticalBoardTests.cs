@@ -37,6 +37,38 @@ public sealed class HypotheticalBoardTests
     }
 
     [Fact]
+    public void A_shield_given_a_summon_goes_with_it_on_the_board()
+    {
+        var state = BoardSketch.State(Row, Knight(), BoardSketch.Summon("WolfID", 1) with { Health = 4 }, Ooze(5, 5));
+
+        var next = HypotheticalBoard.Next(state, new PlayValue([], [], [new Gain(0, 2), new Gain(1, 1)], 0, []));
+
+        Assert.Equal(1, next.Live.Figures[1].Shield);
+        Assert.Equal(0, next.Live.Figures[0].Shield); // a character's is priced where it is taken, and changes nothing the monsters do
+        Assert.NotEqual(GreedyTurn.ExposureCache.KeyOf(state.Live), GreedyTurn.ExposureCache.KeyOf(next.Live));
+    }
+
+    [Fact]
+    public void A_sleeping_monster_a_play_targets_wakes()
+    {
+        var state = BoardSketch.State(Row, Knight(), Ooze(1, 5) with { Conditions = ["Sleep"] }, Ooze(2, 5) with { Conditions = ["Sleep"] });
+
+        var next = HypotheticalBoard.Next(state, Value(0, hits: [new AttackHit(1, 2.0, 0.0)]));
+
+        Assert.False(next.Live.Figures[1].Has("Sleep"));
+        Assert.True(next.Live.Figures[2].Has("Sleep"));
+    }
+
+    [Fact]
+    public void Boards_that_differ_only_in_a_monsters_sleep_are_asked_about_apart()
+    {
+        var asleep = BoardSketch.State(Row, Knight(), Ooze(1, 5) with { Conditions = ["Sleep"] }).Live;
+        var awake = asleep with { Figures = asleep.Figures.SetItem(1, asleep.Figures[1] with { Conditions = [] }) };
+
+        Assert.NotEqual(GreedyTurn.ExposureCache.KeyOf(asleep), GreedyTurn.ExposureCache.KeyOf(awake));
+    }
+
+    [Fact]
     public void A_target_that_is_more_likely_dead_than_not_is_gone_and_the_actors_place_in_the_list_holds()
     {
         var state = BoardSketch.State(Row, Knight(), Ooze(1, 2), Ooze(2, 5));

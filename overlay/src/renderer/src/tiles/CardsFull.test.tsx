@@ -10,7 +10,33 @@ describe('CardsFull', () => {
     render(<CardsFull tile={tile} />)
 
     expect(screen.getByRole('heading', { name: 'Berserker' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Sawbones' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /^Sawbones/ })).toBeInTheDocument()
+  })
+
+  it('marks a character that is another player’s as an ally, and not one of yours', () => {
+    render(<CardsFull tile={tile} />)
+
+    expect(screen.getByRole('heading', { name: 'Sawbonesally' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Berserker' })).not.toHaveTextContent('ally')
+  })
+
+  it('says all hands are shared when they are, and nothing about it otherwise', () => {
+    const { rerender } = render(<CardsFull tile={tile} sharing="all" />)
+    expect(screen.getByTestId('sharing-note')).toHaveTextContent('All hands shared')
+
+    rerender(<CardsFull tile={tile} sharing="yours" />)
+    expect(screen.queryByTestId('sharing-note')).not.toBeInTheDocument()
+    rerender(<CardsFull tile={tile} />)
+    expect(screen.queryByTestId('sharing-note')).not.toBeInTheDocument()
+  })
+
+  it('says why a hand is hidden: because it is another player’s, or because sharing is off', () => {
+    const { rerender } = render(<CardsFull tile={tile} sharing="yours" />)
+    expect(screen.getByText(/co-op: only your own are shown/)).toBeInTheDocument()
+
+    rerender(<CardsFull tile={tile} sharing="none" />)
+
+    expect(screen.getByText(/card sharing is off/)).toBeInTheDocument()
   })
 
   it('lists every card with its initiative and what each half does', () => {
@@ -34,6 +60,33 @@ describe('CardsFull', () => {
     expect(
       within(screen.getByRole('row', { name: /Blood Pact/ })).queryByText('this round')
     ).not.toBeInTheDocument()
+  })
+
+  it('lists every pile and tags a card that is not in hand with where it is', () => {
+    const [berserker] = tile.characters
+    const [round, hand] = berserker.cards
+    const everywhere = {
+      ...berserker,
+      cards: [
+        round,
+        hand,
+        { ...hand, id: 90, name: 'Spent Card', pile: 'discard' as const },
+        { ...hand, id: 91, name: 'Standing Card', pile: 'board' as const },
+        { ...hand, id: 92, name: 'Gone Card', pile: 'lost' as const }
+      ]
+    }
+    render(<CardsFull tile={{ ...tile, characters: [everywhere] }} />)
+
+    expect(
+      within(screen.getByRole('row', { name: /Spent Card/ })).getByText('discard')
+    ).toBeVisible()
+    expect(
+      within(screen.getByRole('row', { name: /Standing Card/ })).getByText('on the board')
+    ).toBeVisible()
+    expect(within(screen.getByRole('row', { name: /Gone Card/ })).getByText('lost')).toBeVisible()
+    expect(
+      within(screen.getByRole('row', { name: /Blood Pact/ })).queryByText(/discard|board/)
+    ).toBeNull()
   })
 
   it('says what losing the card costs and what it could not price', () => {

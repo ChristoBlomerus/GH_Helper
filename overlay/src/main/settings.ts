@@ -1,5 +1,6 @@
 import { dirname } from 'node:path'
 import { z } from 'zod'
+import { cardSharingSchema, DEFAULT_CARD_SHARING } from '../shared/cardSharing'
 import type { FileOps } from './fileOps'
 import { fileStamp } from './fileStamp'
 
@@ -29,6 +30,8 @@ const settingsSchema = z.object({
   /** The "export the game's YML once" hint has been shown, so it is not repeated at every start. */
   exportHintShown: z.boolean().catch(false),
   ruleset: z.enum(['campaign', 'guildmaster']).catch('campaign'),
+  /** Whose cards the plugin lists (docs/phase-4-plan.md §4c); the overlay writes it to the plugin's `sharing.json` when it is chosen. */
+  cardSharing: cardSharingSchema.catch(DEFAULT_CARD_SHARING),
   /** The display the overlay covers; null means the primary one. */
   displayId: z.number().int().nullable().catch(null),
   opacity: z.number().min(0.3).max(1).catch(1),
@@ -50,6 +53,7 @@ export const DEFAULT_SETTINGS: Settings = {
   gameDir: null,
   exportHintShown: false,
   ruleset: 'campaign',
+  cardSharing: DEFAULT_CARD_SHARING,
   displayId: null,
   opacity: 1,
   hotkeys: { toggle: 'F9', edit: 'Shift+F9', ask: 'F10' }

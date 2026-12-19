@@ -9,13 +9,15 @@ namespace GhCoach.Host.Protocol;
 /// <summary>Where the scenario stands: which segment of the journal, how far it got, and whether it ended.</summary>
 /// <param name="Segment">1-based within the journal file.</param>
 /// <param name="ResumedAtRound">Set when the journal began mid-scenario; totals start at that round.</param>
-public sealed record ScenarioInfo(int Segment, int Round, string? Phase, int? ResumedAtRound, bool Finished);
+/// <param name="Sharing">Whose cards the plugin wrote on the latest live line (docs/phase-4-plan.md §4c): <c>yours</c>, <c>all</c> or <c>none</c>; null when the line says nothing (a journal from before plugin 0.4.0, or no live line yet).</param>
+public sealed record ScenarioInfo(int Segment, int Round, string? Phase, int? ResumedAtRound, bool Finished, string? Sharing = null);
 
 /// <summary>Everything the overlay's tiles show for one scenario. Also the content of a session dump.</summary>
-public sealed record TileSet(BoardTile Board, DamageTile Damage, SupportTile Support, PaceTile Pace, DeckTile Deck, ThreatTile Threat, WinTile Win, CardsTile Cards);
+public sealed record TileSet(BoardTile Board, DamageTile Damage, SupportTile Support, PaceTile Pace, DeckTile Deck, ThreatTile Threat, WinTile Win, CardsTile Cards, ReviewTile Review, GoalTile Goal, MomentsTile Moments, RecordsTile Records);
 
 /// <summary>The scenario and its tiles at one moment: the same value is sent live and written at the end of a segment.</summary>
-public sealed record OverlayState(ScenarioInfo Scenario, TileSet Tiles);
+/// <param name="PartyClasses">The classes of the party's characters in order of appearance: whose cards the catalogue carries. Not part of the state message.</param>
+public sealed record OverlayState(ScenarioInfo Scenario, TileSet Tiles, ImmutableArray<string> PartyClasses = default);
 
 /// <param name="HasLive">False until the journal has a <c>live</c> line, which the monsters and elements come from.</param>
 /// <param name="StrongElements">Element names in the strong column, in a fixed order.</param>
@@ -47,7 +49,24 @@ public sealed record DamageRow(
 
 /// <param name="FirstRound">The round the first value belongs to.</param>
 /// <param name="ByRound">Effective damage (overkill left out) per round from <paramref name="FirstRound"/> to the latest round with damage; rounds with none are 0.</param>
-public sealed record DamageTile(ImmutableArray<DamageRow> Rows, int FirstRound, ImmutableArray<int> ByRound);
+public sealed record DamageTile(ImmutableArray<DamageRow> Rows, int FirstRound, ImmutableArray<int> ByRound)
+{
+    /// <summary>What the party's Poison and Wound did to monsters, one row per applier and condition (docs/phase-4-review-plan.md §4i). The damage is already in the rows above.</summary>
+    public ImmutableArray<ConditionDamageRow> Conditions { get; init; } = [];
+
+    /// <summary>What the monsters' Poison and Wound did to the party's side, one row per monster kind and condition.</summary>
+    public ImmutableArray<ConditionDamageRow> Taken { get; init; } = [];
+}
+
+/// <param name="Id">The applier's class ID; empty when the journal does not say who it was.</param>
+/// <param name="Name">The applier's display name; "Unknown" when the journal does not say.</param>
+/// <param name="Condition"><c>Poison</c> or <c>Wound</c>.</param>
+/// <param name="PutOn">How many times it was put on a figure.</param>
+/// <param name="RoundsActive">The rounds it was on a figure, summed over the figures.</param>
+/// <param name="Damage">The effective damage it did.</param>
+/// <param name="PerRound"><paramref name="Damage"/> over <paramref name="RoundsActive"/>; null before it has been on a figure for a round.</param>
+/// <param name="Cured">How many times it was taken off before the figure died.</param>
+public sealed record ConditionDamageRow(string Id, string Name, bool IsSummon, string Condition, int PutOn, int RoundsActive, int Damage, double? PerRound, int Cured);
 
 /// <param name="TankShareHits">This member's share of the monster hits the party took.</param>
 /// <param name="TankShareDamage">This member's share of the damage those hits did.</param>
@@ -103,6 +122,7 @@ public sealed record PaceTile(ImmutableArray<PaceRow> Rows);
 /// <param name="AfterReshuffle">The draw pile is empty, so the numbers describe the deck as it will be after the reshuffle.</param>
 /// <param name="UnknownCards">Cards whose name isn't in the rules data; they are left out of the odds.</param>
 /// <param name="Odds">Base attacks 1 to 6; empty when hidden or when no card is known.</param>
+/// <param name="Yours">The character is yours for the advice; false for an ally's, whose deck is shown when all hands are shared.</param>
 public sealed record DeckRow(
     string Id,
     string Name,
@@ -115,7 +135,8 @@ public sealed record DeckRow(
     bool ShufflePending,
     int UnknownCards,
     bool AfterReshuffle,
-    ImmutableArray<OddsRow> Odds);
+    ImmutableArray<OddsRow> Odds,
+    bool Yours = true);
 
 /// <param name="Availability"><c>ok</c>, <c>no-live</c> (no live line yet), or the rules state that stops the odds: <c>loading</c>, <c>missing</c>, <c>failed</c>.</param>
 /// <param name="AsOfPhase">The phase of the live line the deck was read from; draws between live lines make it a little stale.</param>
@@ -184,7 +205,25 @@ public sealed record WinTile(
     int FirstRound,
     ImmutableArray<double> ByRound,
     ImmutableArray<ObjectiveRow> Objectives,
-    WinDrivers? Drivers);
+    WinDrivers? Drivers)
+{
+    /// <summary>Why the chance is what it is (docs/phase-4-review-plan.md §4h); null when there is no chance to explain or the scenario is over.</summary>
+    public WinWhyRow? Why { get; init; }
+
+    /// <summary>What would raise the chance and by how much, best first, at most three; empty when nothing would add a whole percent.</summary>
+    public ImmutableArray<WinLeverRow> Levers { get; init; } = [];
+}
+
+/// <summary>The reasons for a win chance, in three short lines.</summary>
+/// <param name="Need">The need that decides it and its margin.</param>
+/// <param name="Ends">What ends the race first, and for whom.</param>
+/// <param name="Change">Which way the chance moved since an earlier round start and the input that moved it most; null when it did not move a whole percent.</param>
+public sealed record WinWhyRow(string Need, string Ends, string? Change);
+
+/// <summary>One thing the players could do to raise the win chance.</summary>
+/// <param name="Text">The lever in words.</param>
+/// <param name="Gain">The chance it would add, 0 to 1 (0.09 is nine percentage points).</param>
+public sealed record WinLeverRow(string Text, double Gain);
 
 /// <summary>What using one half of a card is worth, before the board is considered (docs/phase-3-plan.md, P3-M2).</summary>
 /// <param name="Damage">Expected damage to one target, from the cards left in the character's modifier deck; the printed number when the deck isn't known.</param>
@@ -204,13 +243,130 @@ public sealed record HalfRow(
 
 /// <param name="Name">The card's display name, or "Card <paramref name="Id"/>" when the rules data has none.</param>
 /// <param name="InRound">Chosen for this round and not played yet; the other cards are in hand.</param>
-public sealed record CardRow(int Id, string Name, int Initiative, bool InRound, HalfRow Top, HalfRow Bottom);
+/// <param name="Pile">Where the card is (docs/phase-4-plan.md §4d D6): <c>round</c> (chosen for this round), <c>hand</c>, <c>discard</c>, <c>board</c> (a persistent bonus on the table) or <c>lost</c>. <paramref name="InRound"/> is true for <c>round</c> alone.</param>
+public sealed record CardRow(int Id, string Name, int Initiative, bool InRound, HalfRow Top, HalfRow Bottom, string Pile = "hand");
 
 /// <param name="Hidden">The plugin wrote only card counts (co-op honest mode), so there are no cards to price.</param>
 /// <param name="DeckKnown">The modifier deck's cards are known, so damage is the deck's average; otherwise it is the printed number.</param>
 /// <param name="UnknownCards">Card IDs the rules data doesn't have; they are left out of <paramref name="Cards"/>.</param>
-/// <param name="Cards">This round's cards first, then the hand, each in card ID order.</param>
-public sealed record CharacterCards(string Id, string Name, bool Hidden, bool DeckKnown, int UnknownCards, ImmutableArray<CardRow> Cards);
+/// <param name="Cards">This round's cards first, then the hand, the discard pile, the cards on the board and the lost pile, each in card ID order.</param>
+/// <param name="Yours">The character is yours for the advice; false for an ally's, whose cards are listed when all hands are shared.</param>
+public sealed record CharacterCards(string Id, string Name, bool Hidden, bool DeckKnown, int UnknownCards, ImmutableArray<CardRow> Cards, bool Yours = true);
 
 /// <param name="Availability"><c>ok</c>; <c>no-live</c>; or the rules state that stops it: <c>loading</c>, <c>missing</c>, <c>failed</c>.</param>
 public sealed record CardsTile(string Availability, ImmutableArray<CharacterCards> Characters);
+
+/// <summary>One side of a reviewed moment (docs/phase-4-plan.md §4f): what the advisor said to do, or what was done, as a play the overlay draws like the one F10 shows.</summary>
+/// <param name="Cards">The halves in the order played; empty for a long rest.</param>
+/// <param name="Lead">The card the character acts at, for a choice of cards; null for a turn.</param>
+/// <param name="Rest"><c>long</c> or <c>short</c> for a rest, otherwise null.</param>
+/// <param name="Score">The advisor's score for it, in health.</param>
+public sealed record ReviewPlay(string Title, ImmutableArray<AdviceCard> Cards, AdviceLead? Lead, string? Rest, double Score);
+
+/// <param name="Kind"><c>choice</c> (the cards taken into the round, or a rest) or <c>turn</c>.</param>
+/// <param name="Verdict"><c>same</c> (within the tolerance), <c>advice</c> (the advice scored higher), <c>yours</c> (what was played scored higher) or <c>unweighed</c> (the advisor never weighed what was played).</param>
+/// <param name="Gap">The advice's score less what was played's, in health; 0 when <c>unweighed</c>.</param>
+/// <param name="Rank">Where the advisor ranked what was played, 1 being the best; 0 when <c>unweighed</c>.</param>
+/// <param name="Of">How many choices or turns the advisor ranked.</param>
+/// <param name="Played">Null when <c>unweighed</c>: the play is then only said to be one the advisor did not rank.</param>
+public sealed record ReviewRow(
+    int Round,
+    string ClassId,
+    string Name,
+    string Kind,
+    string Verdict,
+    double Gap,
+    int Rank,
+    int Of,
+    ReviewPlay Advised,
+    ReviewPlay? Played);
+
+/// <summary>The scenario so far in one line (docs/phase-4-plan.md §4f decision 5): counts of each verdict and how far ahead the advice was, in health. Not a grade.</summary>
+/// <param name="AsAdvised">Moments where what was played scored the same as the best.</param>
+/// <param name="Gap">What the advice was ahead by in all, summed over the moments it was ahead.</param>
+/// <param name="LargestGap">The biggest gap, and <paramref name="LargestRound"/> its round.</param>
+public sealed record ReviewLine(int Moments, int AsAdvised, int AdviceBetter, int YoursBetter, int Unweighed, double Gap, double LargestGap, int LargestRound);
+
+/// <param name="Availability"><c>ok</c>, or the rules state that stops it: <c>loading</c>, <c>missing</c>, <c>failed</c>.</param>
+/// <param name="Rows">Every moment judged so far in the scenario, the latest round first; within a round the characters in order, the choice before the turn.</param>
+/// <param name="Line">Null while no moment has been judged.</param>
+/// <param name="Pending">Moments the journal has shown that are not judged yet.</param>
+public sealed record ReviewTile(string Availability, ImmutableArray<ReviewRow> Rows, ReviewLine? Line, int Pending)
+{
+    /// <summary>A review with nothing in it.</summary>
+    public static ReviewTile None(string availability = "ok") => new(availability, [], null, 0);
+}
+
+/// <summary>
+/// The figures that belong to the scenario's own goal (docs/phase-4-review-plan.md §4j): one group for each kind of win objective the scenario lists,
+/// with a row for each character in it. What a group can say depends on the goal; the tile is generic over that, so a goal gets its columns here.
+/// </summary>
+/// <param name="Availability"><c>ok</c>; <c>no-live</c> (no live line yet); or <c>no-goal</c> (the live line lists no win objective this tile has figures for, or the journal is from before the plugin wrote objectives).</param>
+public sealed record GoalTile(string Availability, ImmutableArray<GoalGroup> Groups)
+{
+    /// <summary>A tile with nothing in it.</summary>
+    public static GoalTile None(string availability = "no-live") => new(availability, []);
+}
+
+/// <param name="Kind"><c>reach</c> (get to a hex), <c>kill</c> (every enemy, or the bosses), <c>loot</c> or <c>survive</c> (last until a round).</param>
+/// <param name="Title">What the objective asks for, in words.</param>
+/// <param name="Note">How far the objective has got, or what the figures do not cover; null when there is nothing to add.</param>
+/// <param name="Rows">One for each character; empty when the group has nothing to say yet (a goal not revealed).</param>
+public sealed record GoalGroup(string Kind, string Title, string? Note, ImmutableArray<GoalColumn> Columns, ImmutableArray<GoalRow> Rows);
+
+/// <param name="Key">Stable within a kind, e.g. <c>gained</c>.</param>
+/// <param name="Unit"><c>count</c>, <c>signed</c> (a count that can be below zero, drawn with its sign), <c>percent</c> (a fraction from 0 to 1) or <c>round</c> (a round number, shown as "round 3").</param>
+public sealed record GoalColumn(string Key, string Label, string Unit);
+
+/// <param name="Cells">In the order of the group's columns; null is "not known" or "never", drawn as a dash.</param>
+public sealed record GoalRow(string Id, string Name, bool IsSummon, ImmutableArray<double?> Cells);
+
+/// <summary>
+/// The moments of the scenario that made a difference the stats do not show (docs/phase-4-review-plan.md §4k): a heal that kept someone in, a kill
+/// that came before a monster acted, a shield or lost cards that kept someone up, an exhaustion, a round that moved the win chance. The size of each
+/// is what it changed in the win chance, or in health where the chance has no model.
+/// </summary>
+/// <param name="Availability"><c>ok</c>; or the rules state that stops the sizing in win chance (<c>loading</c>, <c>missing</c>, <c>failed</c>), when the moments are found and sized in health.</param>
+/// <param name="Top">The biggest three, moments sized in win chance before those sized in health.</param>
+/// <param name="Newest">The latest moment, when it is from the round under way or the one before; null otherwise.</param>
+/// <param name="All">Every moment, in order of round.</param>
+/// <param name="Series">The win chance at the start of each round, for the timeline; empty without the rules data.</param>
+public sealed record MomentsTile(string Availability, ImmutableArray<MomentRow> Top, MomentRow? Newest, ImmutableArray<MomentRow> All, ImmutableArray<MomentChance> Series)
+{
+    /// <summary>A tile with nothing in it.</summary>
+    public static MomentsTile None(string availability = "ok") => new(availability, [], null, [], []);
+}
+
+/// <param name="Kind"><c>kept-in</c>, <c>kill</c>, <c>shield</c>, <c>cards</c>, <c>exhaustion</c> or <c>swing</c>.</param>
+/// <param name="Text">The moment in a sentence, with names.</param>
+/// <param name="Size">How big it was, in <paramref name="Unit"/>.</param>
+/// <param name="Unit"><c>points</c> (of win chance) or <c>health</c>.</param>
+/// <param name="ClassId">The character it is credited to (the healer, the killer, the one kept in or exhausted); null for a round swing.</param>
+public sealed record MomentRow(string Kind, int Round, string Text, double Size, string Unit, string? ClassId);
+
+/// <param name="Chance">The win chance from 0 to 1 at the start of the round; null when the round's objectives have no model.</param>
+public sealed record MomentChance(int Round, double? Chance);
+
+/// <summary>
+/// How each character of the party is doing against its own best in this campaign (docs/phase-4-review-plan.md §4l): this scenario's figures so
+/// far next to the best of any finished scenario and the best of the same scenario. A record needs an earlier figure to beat.
+/// </summary>
+/// <param name="Availability"><c>ok</c>, or <c>off</c> (the host was not given a records folder).</param>
+/// <param name="CampaignKnown">False when the journal names no campaign (one from before plugin 0.4.0): its scenarios are kept together as "No campaign", apart from every named campaign's.</param>
+/// <param name="Played">How many scenarios of this campaign have finished (won or lost) and are in the records.</param>
+public sealed record RecordsTile(string Availability, bool CampaignKnown, int Played, ImmutableArray<RecordCharacter> Characters)
+{
+    /// <summary>A tile with nothing in it.</summary>
+    public static RecordsTile None(string availability = "off") => new(availability, false, 0, []);
+}
+
+/// <param name="Figures">One for each stat in the order the page lists them (<c>RecordStat.All</c>).</param>
+public sealed record RecordCharacter(string ClassId, string Name, ImmutableArray<RecordFigure> Figures);
+
+/// <param name="Stat">The stat's name: <c>damage</c>, <c>kills</c>, <c>killsBeforeAct</c>, <c>biggestHit</c>, <c>damageInRound</c>, <c>healing</c>, <c>shielded</c>, <c>assists</c>, <c>conditionDamage</c>, <c>damageTaken</c> or <c>xp</c>.</param>
+/// <param name="Now">This scenario's figure so far (a scenario carried on after a restart includes its earlier part).</param>
+/// <param name="Best">The best figure of any finished scenario of the campaign; null when the character has none.</param>
+/// <param name="BestScenario">The scenario that figure was set in; null with <paramref name="Best"/>.</param>
+/// <param name="BestHere">The best figure of an earlier finish of this same scenario; null when there is none.</param>
+/// <param name="IsNew"><paramref name="Now"/> beats <paramref name="Best"/> (so there was one to beat).</param>
+public sealed record RecordFigure(string Stat, int Now, int? Best, string? BestScenario, int? BestHere, bool IsNew);

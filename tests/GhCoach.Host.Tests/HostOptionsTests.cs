@@ -49,6 +49,21 @@ public sealed class HostOptionsTests
         Assert.Equal(("R", "guildmaster", "S"), (options.RulesDirectory, options.Ruleset, options.SessionsDirectory));
     }
 
+    [Fact]
+    public void Records_are_off_unless_a_records_folder_is_given()
+    {
+        Assert.Null(Parse(out _, "live", "--journal-dir", "j")!.RecordsDirectory);
+        Assert.Equal("Rec", Parse(out _, "live", "--journal-dir", "j", "--records-dir", "Rec")!.RecordsDirectory);
+    }
+
+    [Fact]
+    public void The_records_folder_needs_a_value()
+    {
+        Assert.Null(Parse(out var error, "live", "--journal-dir", "j", "--records-dir"));
+
+        Assert.Equal("--records-dir needs a value.", error);
+    }
+
     [Theory]
     [InlineData]
     [InlineData("sideways")]

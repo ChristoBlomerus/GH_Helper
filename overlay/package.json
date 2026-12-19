@@ -1,6 +1,6 @@
 {
   "name": "ghcoach-overlay",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "description": "GhCoach overlay: tray app that shows live coaching tiles over Gloomhaven Digital",
   "main": "./out/main/index.js",
   "author": "GhCoach",

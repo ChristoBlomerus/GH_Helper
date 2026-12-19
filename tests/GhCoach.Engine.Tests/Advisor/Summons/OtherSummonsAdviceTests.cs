@@ -3,6 +3,7 @@ using GhCoach.Engine.Advisor;
 using GhCoach.Engine.Advisor.Live;
 using GhCoach.Engine.Advisor.Recorded;
 using GhCoach.Engine.Advisor.Songs;
+using GhCoach.Engine.Advisor.Summons;
 using GhCoach.Engine.Advisor.Timing;
 using GhCoach.Engine.Journal;
 using GhCoach.Engine.MonsterAi;
@@ -35,13 +36,16 @@ public sealed class OtherSummonsAdviceTests
         + "[3,0,1,0,-1],[4,0,1,0,-1],[5,0,1,0,-1],[6,0,1,0,-1],[7,0,1,0,-1]],'props':[]}");
 
     private static string Character(string classId, int x, string hand, string round) =>
-        $"{{'class':'{classId}','health':8,'maxHealth':8,'tile':[{x},0],'conditions':[],'longResting':false,'hand':{hand},'round':{round}}}";
+        $"{{'class':'{classId}','health':8,'maxHealth':8,'tile':[{x},0],'conditions':[],'longResting':false,'hand':{hand},'round':{round},'modifierDeck':{{'available':{{}},'discarded':{{}}}}}}";
 
     /// <summary>The ooze, on 3 health, is next to the knight on 0 and to the other character's wolf on 2, whose attack 3 kills it.</summary>
-    private static string Live(string phase, string knight, string beast) =>
-        J($"{{'v':1,'kind':'live','phase':'{phase}','round':1,'players':[{knight},{beast}],"
-            + $"'heroSummons':[{{'class':'{Wolf}','health':8,'maxHealth':8,'tile':[2,0],'conditions':[]}}],"
+    private static string Live(string phase, string knight, string beast, bool withWolf = true)
+    {
+        var wolf = withWolf ? $"{{'class':'{Wolf}','health':8,'maxHealth':8,'tile':[2,0],'conditions':[]}}" : "";
+        return J($"{{'v':1,'kind':'live','phase':'{phase}','round':1,'players':[{knight},{beast}],"
+            + $"'heroSummons':[{wolf}],"
             + "'monsters':[{'faction':'enemy','class':'OozeID','level':1,'tile':[1,0],'conditions':[],'guid':'g1','health':3,'maxHealth':5}]}");
+    }
 
     private static CardHalf Half(string type, int amount, string raw = "{}") =>
         new([new Ability("A", type, amount, YMapping.Empty)], 0, [], raw == "{}" ? YMapping.Empty : (YMapping)YamlReader.Parse(raw).Root);
@@ -102,6 +106,26 @@ public sealed class OtherSummonsAdviceTests
         Assert.Equal(1.0, ScoreOf(Step, Bump), precision: 9); // leads at 40: half of them are, and the wolf surely kills
     }
 
+    [Fact]
+    public void At_a_card_choice_an_ally_whose_cards_are_hidden_may_lead_with_any_of_its_classs_cards()
+    {
+        // In co-op the line only counts the other's cards. Its class's are the same two, so the scores are those above, not a flat half.
+        var hidden = $"{{'class':'{Beast}','health':8,'maxHealth':8,'tile':[7,0],'conditions':[],'longResting':false,'handCount':2,'roundCount':0,'level':1}}";
+        var history = JournalReader.Read(
+        [
+            Corridor,
+            Live("SelectAbilityCardsOrLongRest", Character(Knight, 0, "[11,12,13]", "[]"), hidden),
+            Live("MonsterClassesSelectAbilityCards", Character(Knight, 0, "[13]", "[11,12]"), hidden),
+        ]).Events;
+        var selection = Assert.Single(RecordedSelections.Of(history));
+
+        var advice = CardSelectionAdvisor.For(selection, Knight, Rules(), history, NoReply, TimeSpan.MaxValue);
+
+        double ScoreOf(int first, int second) => advice.Ranked.Pairs.Single(pair => pair.First.Id == first && pair.Second.Id == second).Score;
+        Assert.Equal(3.0, ScoreOf(Strike, Step), precision: 9);
+        Assert.Equal(1.0, ScoreOf(Step, Bump), precision: 9);
+    }
+
     // ---- the monsters' reply, split by when each monster's cards come (docs/phase-3-plan.md §3i, items 11 to 12a) ----
 
     /// <summary>Each living ooze draws a card at <paramref name="initiative"/> that does <paramref name="damage"/> to <paramref name="whom"/>.</summary>
@@ -116,11 +140,11 @@ public sealed class OtherSummonsAdviceTests
         };
     };
 
-    private static IReadOnlyList<JournalEvent> AtChoice() => JournalReader.Read(
+    private static IReadOnlyList<JournalEvent> AtChoice(bool withWolf = true) => JournalReader.Read(
     [
         Corridor,
-        Live("SelectAbilityCardsOrLongRest", Character(Knight, 0, "[11,12,13]", "[]"), Character(Beast, 7, "[21,22]", "[]")),
-        Live("MonsterClassesSelectAbilityCards", Character(Knight, 0, "[13]", "[11,12]"), Character(Beast, 7, "[]", "[21,22]")),
+        Live("SelectAbilityCardsOrLongRest", Character(Knight, 0, "[11,12,13]", "[]"), Character(Beast, 7, "[21,22]", "[]"), withWolf),
+        Live("MonsterClassesSelectAbilityCards", Character(Knight, 0, "[13]", "[11,12]"), Character(Beast, 7, "[]", "[21,22]"), withWolf),
     ]).Events;
 
     private static CardPair PairOf(SelectionAdvice advice, int first, int second) =>
@@ -160,7 +184,7 @@ public sealed class OtherSummonsAdviceTests
 
         foreach (var lead in new[] { 30, 40, 41, 50 })
         {
-            var start = starts(lead);
+            var start = Assert.Single(starts(lead));
             Assert.Equal(2.0, start.TakenBefore + start.Reply(start.Start.Live).ToParty.Values.Sum(), precision: 9);
         }
     }
@@ -170,8 +194,8 @@ public sealed class OtherSummonsAdviceTests
     {
         var starts = LeadStarts.AtChoice(Choice(Knight, OozeCard(60)));
 
-        Assert.Same(starts(50), starts(55)); // both after the other's 35 and 45, and before the ooze's 60
-        Assert.NotSame(starts(40), starts(50));
+        Assert.Same(Assert.Single(starts(50)), Assert.Single(starts(55))); // both after the other's 35 and 45, and before the ooze's 60
+        Assert.NotSame(Assert.Single(starts(40)), Assert.Single(starts(50)));
     }
 
     [Fact]
@@ -179,7 +203,7 @@ public sealed class OtherSummonsAdviceTests
     {
         var starts = LeadStarts.AtChoice(Choice(Knight, OozeCard(20, damage: 3)));
 
-        var start = starts(30);
+        var start = Assert.Single(starts(30));
 
         Assert.Equal(3.0, start.TakenBefore, precision: 9); // the wolf's owner leads after the ooze's 20, so the wolf can't stop it
         Assert.Contains("OozeID@1,0", start.Start.Acted);
@@ -217,7 +241,7 @@ public sealed class OtherSummonsAdviceTests
     public void A_summon_the_damage_before_your_lead_takes_out_has_no_more_to_take_after_it(double perCard, double takenBefore, double after)
     {
         var choice = Choice(Beast, TwoOozeCardsOnTheWolf(perCard));
-        var start = LeadStarts.AtChoice(choice)(50);
+        var start = Assert.Single(LeadStarts.AtChoice(choice)(50));
 
         // Asked on the choice's board: a wolf that lives to act kills the Ooze, which would leave nothing coming to either case.
         var left = SongPricing.Taken(
@@ -226,11 +250,194 @@ public sealed class OtherSummonsAdviceTests
         Assert.Equal((takenBefore, after), (Math.Round(start.TakenBefore, 9), Math.Round(left, 9)));
     }
 
+    /// <summary>
+    /// Each living ooze draws one of two cards, at 10 or 90, either of which does <paramref name="damage"/> in 3 attacks to the wolf, or to
+    /// the knight when the wolf isn't there.
+    /// </summary>
+    private static Func<LiveBoard, MonsterReply> TwoOozeCardsThatFollowTheWolf(double damage) => board =>
+    {
+        var whom = board.Figures.Any(figure => figure.ClassId == Wolf) ? Wolf : Knight;
+        var does = ImmutableDictionary<string, double>.Empty.Add(whom, damage);
+        var attacks = ImmutableDictionary<string, ImmutableDictionary<int, double>>.Empty.Add(whom, ImmutableDictionary<int, double>.Empty.Add(1, 3.0));
+        var oozes = board.Figures.Where(figure => figure.Role == FigureRole.Monster).Select(MonsterReply.KeyOf).ToList();
+        ImmutableArray<CardPart> cards = [new CardPart(901, 10, does) { Attacks = attacks }, new CardPart(902, 90, does) { Attacks = attacks }];
+        return new MonsterReply(ImmutableDictionary<string, double>.Empty.Add(whom, damage * oozes.Count))
+        {
+            ByMonster = oozes.ToImmutableDictionary(key => key, _ => does),
+            Attacks = oozes.ToImmutableDictionary(key => key, _ => attacks),
+            Cards = oozes.ToImmutableDictionary(key => key, _ => new MonsterByCard(0, "OozeID", cards)),
+        };
+    };
+
+    [Fact]
+    public void A_summon_the_damage_before_your_lead_takes_out_passes_its_later_attacks_on_before_and_after_it()
+    {
+        var start = Assert.Single(LeadStarts.AtChoice(Choice(Beast, TwoOozeCardsThatFollowTheWolf(36)))(50));
+
+        var after = GreedyTurn.NetExposure(
+            new GreedyTurn.ExposureCache(start.Reply).ComingAfter(start.Start), start.Start, ImmutableDictionary<string, double>.Empty);
+
+        // Before: 18 in 1.5 attacks at the wolf, whose 8 health lasts 8 × 1.5 / 18 + ½ = 7/6 of them, so the knight gets 2/9 of the 18.
+        // After: the wolf has nothing left, and all 18 go to the knight.
+        Assert.Equal((8.0 + 4.0, 18.0), (Math.Round(start.TakenBefore, 9), Math.Round(after, 9)));
+        Assert.Equal(8 - 4, start.Start.Live.Figures.Single(figure => figure.ClassId == Knight).Health);
+    }
+
+    // ---- one start for each case of a deck that may or may not come first (§3l, L4) ----
+
+    /// <summary>
+    /// Each living ooze draws one of these cards, each of which does its damage to <paramref name="whom"/> and takes the ooze to its tile.
+    /// </summary>
+    private static Func<LiveBoard, MonsterReply> OozeDeck(string whom, params (int Initiative, double Damage, int EndsOn)[] deck) => board =>
+    {
+        static ImmutableDictionary<string, double> Dealt(string whom, double damage) =>
+            damage > 0 ? ImmutableDictionary<string, double>.Empty.Add(whom, damage) : ImmutableDictionary<string, double>.Empty;
+
+        ImmutableArray<CardPart> cards =
+            [.. deck.Select(card => new CardPart(900 + card.Initiative, card.Initiative, Dealt(whom, card.Damage)) { Ends = [new EndTile(card.EndsOn, 0, 1.0)] })];
+        var does = Dealt(whom, deck.Average(card => card.Damage));
+        var oozes = board.Figures.Where(figure => figure.Role == FigureRole.Monster).Select(MonsterReply.KeyOf).ToList();
+        return new MonsterReply(Dealt(whom, oozes.Count * deck.Average(card => card.Damage)))
+        {
+            ByMonster = oozes.ToImmutableDictionary(key => key, _ => does),
+            Cards = oozes.ToImmutableDictionary(key => key, _ => new MonsterByCard(0, "OozeID", cards)),
+        };
+    };
+
+    private static double Total(MonsterReply reply) => reply.ToParty.Values.Sum();
+
+    [Fact]
+    public void A_deck_that_would_move_makes_a_start_for_each_case_with_its_own_cards()
+    {
+        var choice = Choice(Knight, OozeDeck(Knight, (10, 4, 3), (20, 2, 3), (90, 0, 1), (95, 0, 1)));
+
+        var starts = LeadStarts.AtChoice(choice)(50);
+
+        Assert.Equal(
+            [(0.5, new DeckSide("OozeID", false), 0.0), (0.5, new DeckSide("OozeID", true), 3.0)],
+            starts.Select(start => (start.Weight, Assert.Single(start.Splits), Math.Round(start.TakenBefore, 9))));
+        Assert.NotEqual(starts[0].Signature, starts[1].Signature);
+        Assert.All(starts, start => Assert.Equal(new DeckSplit(2, 4), start.Timing["OozeID"])); // the deck as it is, in both
+    }
+
+    [Fact]
+    public void Weighted_what_comes_before_and_after_the_lead_is_what_it_was_on_one_board()
+    {
+        var choice = Choice(Knight, OozeDeck(Knight, (10, 4, 3), (90, 6, 1)), withWolf: false);
+        var lead = GhCoach.Engine.Advisor.Timing.Lead.At(50, choice.Forecast);
+
+        var starts = LeadStarts.AtChoice(choice)(50);
+
+        var (later, first) = (starts[0], starts[1]);
+        Assert.Equal(Total(choice.Forecast.Before(lead)), starts.Sum(start => start.Weight * start.TakenBefore), precision: 9);
+        Assert.Equal(Total(choice.Forecast.After(lead)), starts.Sum(start => start.Weight * Total(start.Reply(choice.Board))), precision: 9);
+        // Came first, the deck has nothing more to do; didn't, it has done nothing yet and its 90 is still to come.
+        Assert.Equal((4.0, 0.0), (first.TakenBefore, Total(first.Reply(choice.Board))));
+        Assert.Equal((0.0, 6.0), (later.TakenBefore, Total(later.Reply(choice.Board))));
+        Assert.Equal((8 - 4, 8), (first.Start.Actor.Health, later.Start.Actor.Health));
+        Assert.Contains("OozeID@1,0", first.Start.Acted); // the Ooze read on (1,0), now on (3,0), keeps its key
+        Assert.Empty(later.Start.Acted);
+    }
+
+    [Fact]
+    public void A_summon_that_only_one_cases_damage_takes_out_is_spent_in_that_case_alone()
+    {
+        var choice = Choice(Beast, OozeDeck(Wolf, (10, 9, 3), (90, 0, 1)));
+
+        var starts = LeadStarts.AtChoice(choice)(50);
+
+        var wolf = choice.Board.Figures.ToList().FindIndex(figure => figure.ClassId == Wolf);
+        var (later, first) = (starts[0], starts[1]);
+        Assert.Equal(SummonWear.Spent(1).Key(), first.Start.WearOf(wolf).Key()); // the board keeps it on 1, with nothing left to lose
+        Assert.Empty(first.Start.Openings);
+        Assert.Equal(SummonWear.Unhurt.Key(), later.Start.WearOf(wolf).Key());
+        Assert.Single(later.Start.Openings);
+    }
+
+    [Fact]
+    public void Another_characters_summon_acts_on_each_cases_own_board()
+    {
+        var choice = Choice(Knight, OozeDeck(Knight, (40, 4, 6), (90, 5, 1)));
+
+        var starts = LeadStarts.AtChoice(choice)(50);
+
+        var (later, first) = (starts[0], starts[1]);
+        // Where it was, the ooze is next to the wolf, which kills it before its 90; moved to 6 it is out of the wolf's reach.
+        Assert.Equal("OozeID@1,0", Assert.Single(later.Start.OtherKills).Monster);
+        Assert.Equal(0.0, Total(later.Reply(choice.Board)), precision: 9);
+        Assert.Empty(first.Start.OtherKills);
+        Assert.Equal(4.0, first.TakenBefore, precision: 9); // all of it, though the wolf's owner may lead before the ooze's 40
+    }
+
+    [Fact]
+    public void Leads_that_come_to_the_same_case_share_its_start()
+    {
+        var starts = LeadStarts.AtChoice(Choice(Knight, OozeDeck(Knight, (40, 4, 6), (90, 5, 1))));
+
+        var (at50, at55) = (starts(50), starts(55));
+
+        Assert.Equal(2, at50.Length);
+        Assert.Same(at50[0], at55[0]);
+        Assert.Same(at50[1], at55[1]);
+    }
+
+    [Fact]
+    public void Each_monster_is_solved_once_on_each_board_whatever_leads_and_cases_come_to_it()
+    {
+        var solves = new System.Collections.Concurrent.ConcurrentBag<string>();
+        var choice = Choice(Knight, OozeDeck(Knight, (10, 4, 3), (40, 4, 3), (90, 5, 1)));
+        MonsterByCard? Solved(LiveBoard board, int figure)
+        {
+            solves.Add($"{TurnAdvisor.ForecastKey(board)}#{figure}");
+            return choice.Forecast.Cards![MonsterReply.KeyOf(choice.Board.Figures[figure])];
+        }
+
+        var starts = LeadStarts.AtChoice(choice with { Solve = Solved });
+        Assert.Equal(4, new[] { 30, 50 }.Sum(lead => starts(lead).Length)); // both leads have both cases
+
+        Assert.NotEmpty(solves);
+        Assert.Equal(solves.Distinct().Count(), solves.Count);
+    }
+
+    [Fact]
+    public void A_board_that_differs_only_in_a_monsters_conditions_is_forecast_as_itself()
+    {
+        // As a disadvantage song is priced: the same board is asked about again with its monsters muddled.
+        var choice = Choice(Knight, board =>
+            MonsterReply.Total(ImmutableDictionary<string, double>.Empty.Add(Knight, board.Figures.Any(figure => figure.Has("Muddle")) ? 2 : 4)));
+        var muddled = choice.Board with
+        {
+            Figures = [.. choice.Board.Figures.Select(figure => figure.Role == FigureRole.Monster ? figure with { Conditions = ["Muddle"] } : figure)],
+        };
+
+        var start = Assert.Single(LeadStarts.AtChoice(choice)(50));
+
+        Assert.Equal((4.0, 2.0), (Total(start.Reply(choice.Board)), Total(start.Reply(muddled))));
+    }
+
+    [Fact]
+    public void The_asked_card_choice_says_its_figures_average_two_boards_and_gives_the_other_boards_turn()
+    {
+        var answer = LiveAdvisor.Ask(
+            JournalReader.Read(
+            [
+                Corridor,
+                Live("SelectAbilityCardsOrLongRest", Character(Knight, 0, "[11,12,13]", "[]"), Character(Beast, 7, "[21,22]", "[]")),
+            ]).Events,
+            Rules(), TimeSpan.FromSeconds(30), OozeDeck(Knight, (10, 4, 3), (90, 0, 1)));
+
+        // The Ooze may come first at any of the knight's leads, and then stands on 3 instead of next to it.
+        var play = answer.Characters.Single(character => character.ClassId == Knight).Plays[0];
+        Assert.EndsWith(" The figures average 2 boards; the steps are for the likeliest.", play.Why, StringComparison.Ordinal);
+        Assert.StartsWith("If the OozeIDs act before you (50% of the time): ", play.Steps[^1], StringComparison.Ordinal);
+        Assert.Equal(2, play.Boards);
+    }
+
     /// <summary>The card choice of the corridor, as the advisor reads it for one character.</summary>
-    private static CardChoice Choice(string classId, Func<LiveBoard, MonsterReply> reply)
+    private static CardChoice Choice(string classId, Func<LiveBoard, MonsterReply> reply, bool withWolf = true)
     {
         var rules = Rules();
-        var history = AtChoice();
+        var history = AtChoice(withWolf);
         var selection = Assert.Single(RecordedSelections.Of(history));
         var actor = selection.Board.Figures.ToList().FindIndex(figure => figure.Role == FigureRole.Player && figure.ClassId == classId);
         return new CardChoice(

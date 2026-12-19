@@ -98,9 +98,21 @@ public sealed class CardSelectionAdvisorTests
     }
 
     [Fact]
-    public void A_card_the_rules_do_not_have_is_named()
+    public void A_card_the_rules_do_not_have_leaves_out_its_pairs_and_is_named_in_the_note()
     {
         var advice = Advise(Journal(), Rules(StrikeCard, StepCard));
+
+        // The other cards are still advised (docs/phase-4-plan.md §4d D7); the card the rules lack is only left out of the pairs.
+        Assert.Null(advice.Unavailable);
+        var pair = Assert.Single(advice.Ranked.Pairs);
+        Assert.Equal([Strike, Step], new[] { pair.First.Id, pair.Second.Id }.Order());
+        Assert.Contains($"Card {Bump} is not in the rules", advice.Note);
+    }
+
+    [Fact]
+    public void A_hand_with_too_few_known_cards_to_make_a_pair_names_the_card_the_rules_lack()
+    {
+        var advice = Advise(Journal(hand: "[11,13]"), Rules(StrikeCard));
 
         Assert.Empty(advice.Ranked.Pairs);
         Assert.Contains($"card {Bump}", advice.Unavailable);

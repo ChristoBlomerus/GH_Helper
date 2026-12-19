@@ -1,8 +1,14 @@
 import { z } from 'zod'
 import { appStatusSchema } from '../shared/appStatus'
 import { askViewSchema } from '../shared/ask'
+import { cardSharingSchema, cardSharingViewSchema } from '../shared/cardSharing'
 import {
   ASK_CHANNEL,
+  CARD_SHARING_CHANNEL,
+  CARD_SHARING_GET_CHANNEL,
+  CARD_SHARING_SET_CHANNEL,
+  CATALOGUE_CHANNEL,
+  CATALOGUE_GET_CHANNEL,
   COMMAND_CHANNEL,
   DISPLAY_CHANNEL,
   DISPLAY_GET_CHANNEL,
@@ -19,7 +25,7 @@ import {
   layoutFileSchema
 } from '../shared/layout'
 import { isOverlayMode, OVERLAY_MODE_CHANNEL } from '../shared/overlayMode'
-import { stateMessageSchema } from '../shared/protocol'
+import { catalogueMessageSchema, stateMessageSchema } from '../shared/protocol'
 
 /** The part of Electron's `ipcRenderer` the bridge uses, so tests don't need Electron. */
 export interface IpcLike {
@@ -74,9 +80,22 @@ export function createBridge(ipc: IpcLike): GhCoachApi {
       ),
     onState: (callback) => subscribe(STATE_CHANNEL, bySchema(stateMessageSchema), callback),
     onStatus: (callback) => subscribe(STATUS_CHANNEL, bySchema(appStatusSchema), callback),
+    onCatalogue: (callback) =>
+      subscribe(CATALOGUE_CHANNEL, bySchema(catalogueMessageSchema), callback),
     onDisplay: (callback) => subscribe(DISPLAY_CHANNEL, bySchema(displayInfoSchema), callback),
     onCommand: (callback) => subscribe(COMMAND_CHANNEL, bySchema(layoutCommandSchema), callback),
     onAsk: (callback) => subscribe(ASK_CHANNEL, bySchema(askViewSchema), callback),
+    onCardSharing: (callback) =>
+      subscribe(CARD_SHARING_CHANNEL, bySchema(cardSharingViewSchema), callback),
+    getCardSharing: () =>
+      ask(CARD_SHARING_GET_CHANNEL, [], bySchema(cardSharingViewSchema.nullable()), null),
+    setCardSharing: async (mode) => {
+      // Checked here too, so the page cannot make main handle a value it never expected.
+      if (!cardSharingSchema.safeParse(mode).success) return false
+      return ask(CARD_SHARING_SET_CHANNEL, [mode], bySchema(z.boolean()), false)
+    },
+    getCatalogue: () =>
+      ask(CATALOGUE_GET_CHANNEL, [], bySchema(catalogueMessageSchema.nullable()), null),
     getDisplay: () => ask(DISPLAY_GET_CHANNEL, [], bySchema(displayInfoSchema.nullable()), null),
     getLayout: () => ask(LAYOUT_GET_CHANNEL, [], bySchema(layoutFileSchema), EMPTY_LAYOUT_FILE),
     saveLayout: async (layout) => {

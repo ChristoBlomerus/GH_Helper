@@ -2,10 +2,13 @@ import { useId } from 'react'
 import type { TileSet } from '../../../shared/protocol'
 import { UNAVAILABLE_NOTES as UNAVAILABLE } from './availability'
 import { humanizePhase, oneDecimal, percent } from './format'
-import { Note, TileShell } from './parts'
+import { Note, SharingNote, TileShell } from './parts'
+import { ALL_HANDS_NOTE, hiddenDeckText, type Sharing } from './sharingText'
 
 interface DeckTileProps {
   tile: TileSet['deck']
+  /** Whose cards the plugin listed (the scenario's `sharing`): the tile says so when all hands are shared. */
+  sharing?: Sharing
 }
 
 type DeckRow = TileSet['deck']['rows'][number]
@@ -76,7 +79,15 @@ function Odds({ row, showAll }: { row: DeckRow; showAll: boolean }): React.JSX.E
   )
 }
 
-function DeckSection({ row, showAll }: { row: DeckRow; showAll: boolean }): React.JSX.Element {
+function DeckSection({
+  row,
+  showAll,
+  sharing
+}: {
+  row: DeckRow
+  showAll: boolean
+  sharing: Sharing
+}): React.JSX.Element {
   const unknown = row.unknownCards
   const headingId = useId()
   return (
@@ -84,11 +95,12 @@ function DeckSection({ row, showAll }: { row: DeckRow; showAll: boolean }): Reac
       <header className="t-deck__head">
         <h3 className="t-name" id={headingId}>
           {row.name}
+          {!row.yours && <span className="t-tag">ally</span>}
         </h3>
         {row.shufflePending && <span className="t-badge">Shuffle next</span>}
       </header>
       {row.hidden ? (
-        <Note>Hidden in co-op: only your own deck is shown.</Note>
+        <Note>{hiddenDeckText(sharing)}</Note>
       ) : (
         <>
           <p className="t-deck__stats">
@@ -117,7 +129,7 @@ function DeckSection({ row, showAll }: { row: DeckRow; showAll: boolean }): Reac
  * The modifier decks: what is left in them and what an attack is worth. The odds are exact for the cards still in the deck, so a
  * character whose deck is thin in good cards shows it before the draw.
  */
-export function DeckTile({ tile }: DeckTileProps): React.JSX.Element {
+export function DeckTile({ tile, sharing }: DeckTileProps): React.JSX.Element {
   if (tile.availability !== 'ok') {
     const known = UNAVAILABLE.get(tile.availability)
     return (
@@ -136,11 +148,14 @@ export function DeckTile({ tile }: DeckTileProps): React.JSX.Element {
       {tile.rows.length === 0 ? (
         <Note>No decks yet</Note>
       ) : (
-        tile.rows.map((row) => <DeckSection key={row.id} row={row} showAll={showAll} />)
+        tile.rows.map((row) => (
+          <DeckSection key={row.id} row={row} showAll={showAll} sharing={sharing} />
+        ))
       )}
       {tile.asOfPhase !== null && (
         <p className="t-foot t-muted">As of {humanizePhase(tile.asOfPhase)}</p>
       )}
+      <SharingNote sharing={sharing} text={ALL_HANDS_NOTE} />
     </TileShell>
   )
 }

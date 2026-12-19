@@ -5,7 +5,8 @@ namespace GhCoach.Engine.MonsterAi.Agreement;
 
 /// <summary>
 /// The initiative the monster AI's focus tie-break sees for a player or a hero summon (lower acts first).
-/// A player acts at the initiative of the first card chosen this round, or last when long resting or not yet chosen.
+/// A player acts at the initiative of the first card chosen this round, or at the one shown when its cards are hidden, and last when long
+/// resting or not yet chosen.
 /// A hero summon acts right beside its owner's turn, so it takes the owner's initiative: on a real journal the Bear's turn came next to
 /// its owner's every round, and giving it the last place made the solver pick the wrong target in 7 of 26 turns.
 /// </summary>
@@ -34,7 +35,10 @@ public static class FigureInitiative
     {
         if (player.LongResting)
             return Last;
-        return player.CardsPlayed.Length > 0 && rules.AbilityCards.TryGetValue(player.CardsPlayed[0], out var card) ? card.Initiative : Last;
+        if (player.CardsPlayed.Length > 0)
+            return rules.AbilityCards.TryGetValue(player.CardsPlayed[0], out var card) ? card.Initiative : Last;
+        // A character whose cards are hidden (an ally, in co-op) shows its initiative once the cards are revealed.
+        return player.ShownInitiative ?? Last;
     }
 
     /// <summary>

@@ -73,6 +73,17 @@ public sealed class ThreatForecasterTests(ITestOutputHelper output)
     private static TargetThreat Of(ThreatForecast forecast, string classId) => forecast.Targets.Single(t => t.ClassId == classId);
 
     [Fact]
+    public void A_card_the_board_shows_is_the_only_one_forecast()
+    {
+        // Either card may come, and one attacks: without the card face up the Axe expects half of 2.
+        var rules = Rules([Card(901, Melee), Card(902, Stay)], ("OozeID", 2, [901, 902]));
+
+        Assert.Equal(1.0, Of(Forecast(rules, Ooze(0), Hero(1, health: 5)), "AxeID").Expected, precision: 6);
+        Assert.Equal(0.0, Of(Forecast(rules, Ooze(0) with { Card = 902 }, Hero(1, health: 5)), "AxeID").Expected, precision: 6);
+        Assert.Equal(2.0, Of(Forecast(rules, Ooze(0) with { Card = 901 }, Hero(1, health: 5)), "AxeID").Expected, precision: 6);
+    }
+
+    [Fact]
     public void A_melee_monster_beside_a_character_is_sure_to_hit_for_its_attack()
     {
         var rules = Rules([Card(901, Melee)], ("OozeID", 2, [901]));
@@ -125,6 +136,21 @@ public sealed class ThreatForecasterTests(ITestOutputHelper output)
         var axe = Of(Forecast(rules, Ooze(0, "g1"), Ooze(2, "g2"), Hero(1, health: 9)), "AxeID");
 
         Assert.Equal(4.0, axe.Expected, precision: 6);
+    }
+
+    [Fact]
+    public void The_advisors_replies_name_each_boards_own_monster_though_the_boards_look_alike()
+    {
+        // The second board's Ooze is the one read on (2,0), pushed onto (0,0) where the first board's stands.
+        var reply = TurnAdvisor.MonstersReply(Rules([Card(901, Melee)], ("OozeID", 2, [901])), Map(), [], 1);
+        var first = Ooze(0, "g1");
+        var second = Ooze(2, "g2") with { X = 0 };
+
+        var one = reply(new LiveBoard(1, "SelectAbilityCardsOrLongRest", [first, Hero(1, health: 9)]));
+        var other = reply(new LiveBoard(1, "SelectAbilityCardsOrLongRest", [second, Hero(1, health: 9)]));
+
+        Assert.Equal([MonsterReply.KeyOf(first)], one.ByMonster!.Keys);
+        Assert.Equal([MonsterReply.KeyOf(second)], other.ByMonster!.Keys);
     }
 
     [Fact]

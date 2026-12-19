@@ -23,6 +23,7 @@ public sealed class FirstPlayCasesRealTests(RealExportFixture fixture) : IClassF
     private const string BeastTyrant = "BeastTyrantID";
     private const string Soothsinger = "SoothsingerID";
     private const int SongOfSpeed = 350;
+    private const int MelodyAndHarmony = 366;
     private const int EchoingAria = 362;
     private const int PatchFur = 483;
     private const int Maul = 484;
@@ -133,6 +134,89 @@ public sealed class FirstPlayCasesRealTests(RealExportFixture fixture) : IClassF
     }
 
     [Fact]
+    public void At_the_first_card_choice_the_hounds_go_where_they_are_told_to_come()
+    {
+        var (rules, events) = Recorded();
+        var (asked, liveAt) = AtFirstChoice(events, 1);
+        var map = MapAt(asked);
+        var board = Companions.At(map, LiveBoard.From(asked[liveAt]), 1, rules).Board;
+        var forecast = TurnAdvisor.StartReply(rules, map, board, PlayedHistory.Before(asked, liveAt), 1);
+
+        var told = OpeningBoard.For(board, forecast, Lead.At(8, forecast), comesFirst: _ => true);
+        var held = OpeningBoard.For(board, forecast, Lead.At(27, forecast), comesFirst: _ => false);
+
+        Assert.Equal(board.Figures, held.Board.Figures);
+        Assert.Empty(held.Acted);
+        // Their cards below 8 are the 6 and the 7: each Hound stands where one of those takes it, or stays where it was.
+        Assert.Equal(6, told.Acted.Count);
+        foreach (var index in Indices(board, figure => figure.Role == FigureRole.Monster))
+        {
+            var was = board.Figures[index];
+            var now = told.Board.Figures[index];
+            var ends = forecast.Cards![MonsterReply.KeyOf(was)].Parts.Where(part => part.Initiative < 8).SelectMany(part => part.Ends).Select(end => (end.X, end.Y));
+            Assert.Contains((now.X, now.Y), ends.Append((was.X, was.Y)));
+        }
+        Assert.NotEqual(board.Figures, told.Board.Figures);
+    }
+
+    [Fact]
+    public void At_the_first_card_choice_each_characters_best_pairs_and_yours_are_as_read()
+    {
+        var (rules, events) = Recorded();
+        var selection = RecordedSelections.Of(events).First(one => one.Round == 1);
+        var output = TestContext.Current.TestOutputHelper;
+        var read = new List<string>();
+
+        foreach (var (classId, chosen) in selection.Chosen.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            var advice = CardSelectionAdvisor.For(selection, classId, rules, events, budget: Unhurried);
+            Assert.Null(advice.Unavailable);
+            var ranked = advice.Ranked;
+            Assert.True(ranked.Complete, $"{classId}: {ranked.Cut} of {ranked.Possible} pairs were cut short");
+            var yours = ranked.Pairs.ToList().FindIndex(pair => new[] { pair.First.Id, pair.Second.Id }.Order().SequenceEqual(chosen.Order()));
+            read.Add(string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"{classId}: {string.Join(", ", ranked.Pairs.Take(3).Select(Pinned))}; yours {yours + 1}"));
+            output?.WriteLine($"{classId}: yours ranks {yours + 1} of {ranked.Pairs.Length}");
+            foreach (var (pair, position) in ranked.Pairs.Take(3).Select((pair, position) => (pair, position)).Append((ranked.Pairs[yours], yours)))
+            {
+                output?.WriteLine($"  {position + 1}. {Pinned(pair)}, damage {pair.Best.Damage:0.00}, takes {pair.Best.Exposure:0.00}");
+                output?.WriteLine($"     {PlayWhy.WhenItActs(PlayTiming.Of(pair, rules))}");
+                foreach (var half in pair.Best.Halves)
+                    output?.WriteLine($"       {PlayText.HalfLine(rules, [pair.First, pair.Second], half)}");
+                foreach (var line in PlayText.BoardLines(rules, [pair.First, pair.Second], pair.Cases))
+                    output?.WriteLine($"       {line}");
+            }
+        }
+
+        // Read on 2026-11-27 with both starting positions checked (§3l, L7): each pair as first+second@lead, its boards and its score.
+        // Read again on 2026-11-28 with commands looked ahead (§3j Part B): Rampage's or Jaws of Death's bottom moves the Bear among the
+        // Hounds, so that Lash Out's top reaches four of them; the other characters' lines are unchanged.
+        // Read again on 2026-11-28 with pushes (§3j Part C): where the Hounds act first, Jaws of Death's bottom pushes the elite Hound out
+        // of its retaliate and beside where the Bear goes next, so that Lash Out's top reaches three of them instead of two; the others are unchanged.
+        // Read again on 2026-12-08 with Wound and Poison priced until cured (§3i, item 15): round 1 starts with Wounds, so the pairs that
+        // cure them rose (Energizing Strike's party heal, Tranquil Trill's heal song, 315's party heal), each cure worth one more tick.
+        // Read again on 2026-12-17 with elements (§3o): an infusion an ally holds a consume for is worth half its bonus next round, 0.5
+        // here. Blistering Vortex's Air (where its top attacks) lifts 302+315 by three quarters of that, and the Air or Dark from the bottoms
+        // of Wild Animation and Living Night puts them ahead of Biting Wind beside Unwavering Hand.
+        // Read again on 2026-12-17 with what §3q prices. The Soothsinger's Bless (364) and prevention (349) put their pairs with Echoing
+        // Aria first. The Summoner's second and third are now Endless Spikes' retaliate on the Bear and Negative Energy's curses. Yours
+        // moved as other pairs gained or lost: Mass Extinction for the Plagueherald, Negative Energy and the summons for the Summoner.
+        Assert.Equal(
+            [
+                "BeastTyrantID: 486+490@490 x2 -1.45, 490+502@490 x2 -2.84, 492+490@492 x1 -2.94; yours 3",
+                "PlagueheraldID: 302+315@315 x2 +2.04, 308+315@308 x2 +1.55, 289+315@289 x2 +0.91; yours 33",
+                "SoothsingerID: 364+362@362 x2 +5.70, 349+362@362 x2 +2.74, 362+369@362 x2 +1.08; yours 9",
+                "SummonerID: 240+237@240 x2 -6.63, 253+240@240 x2 -8.13, 255+237@255 x1 -8.27; yours 20",
+            ],
+            read);
+    }
+
+    private static string Pinned(CardPair pair) => string.Create(
+        System.Globalization.CultureInfo.InvariantCulture,
+        $"{pair.First.Id}+{pair.Second.Id}@{pair.Lead.Id} x{pair.Cases.Length} {pair.Score:+0.00;-0.00}");
+
+    [Fact]
     public void Patch_furs_shield_reaches_the_bear_wherever_it_stands_and_not_the_beast_tyrant()
     {
         var (rules, events) = Recorded();
@@ -194,7 +278,7 @@ public sealed class FirstPlayCasesRealTests(RealExportFixture fixture) : IClassF
     }
 
     [Fact]
-    public void In_the_empty_room_of_round_three_no_best_pair_loses_a_card_or_takes_the_song_of_speed_down()
+    public void In_the_empty_room_of_round_three_the_only_card_lost_is_for_the_song_slot_and_the_song_of_speed_stays_up()
     {
         var (rules, events) = Recorded();
         var (asked, liveAt) = AtFirstChoice(events, 3);
@@ -210,9 +294,10 @@ public sealed class FirstPlayCasesRealTests(RealExportFixture fixture) : IClassF
 
             Assert.Null(advice.Unavailable);
             var best = advice.Ranked.Pairs[0].Best;
-            Assert.True(
-                best is { CardsLost: 0, SongsReplaced: 0 },
-                $"{player.ClassId}: the best pair loses {best.CardsLost} card(s) and replaces {best.SongsReplaced} song(s)");
+            // With nothing to hit, the one card worth losing is the second song slot (docs/phase-3-completion-plan.md §3s): the Soothsinger
+            // keeps the Song of Speed up for the walk and can still sing another. You asked for it after the first play of this room.
+            Assert.Equal(player.ClassId == Soothsinger ? [MelodyAndHarmony] : [], best.Halves.Where(half => half.Loses).Select(half => half.CardId));
+            Assert.Equal((0, 0), (best.GroundCards, best.SongsReplaced));
         }
     }
 

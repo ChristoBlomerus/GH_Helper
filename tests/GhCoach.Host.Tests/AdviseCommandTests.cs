@@ -152,6 +152,29 @@ public sealed class AdviseCommandTests : IDisposable
     }
 
     [Fact]
+    public void The_party_plan_of_a_card_choice_is_asked_for_with_a_flag()
+    {
+        var (code, output, _) = Run("--select", "--plan", "--journal", SelectionJournal(), "--rules", _directory, "--round", "1");
+
+        Assert.Equal(0, code);
+        Assert.Contains("round 1 card selection, AxeID", output);
+        // With an empty rules folder nobody has advice, so there is nothing to plan.
+        Assert.Contains("round 1, no party plan", output);
+    }
+
+    [Theory]
+    [InlineData("--plan")]
+    [InlineData("--select", "--plan", "--actor", "AxeID")]
+    public void A_party_plan_is_a_card_choices_and_every_characters(params string[] flags)
+    {
+        var (code, output, error) = Run([.. flags, "--journal", SelectionJournal(), "--rules", _directory, "--round", "1"]);
+
+        Assert.Equal(2, code);
+        Assert.Contains("Usage: GhCoach.Host advise", error);
+        Assert.Equal("", output);
+    }
+
+    [Fact]
     public void The_greedy_baseline_does_not_apply_to_card_selection()
     {
         var (code, output, error) = Run("--select", "--greedy", "--journal", SelectionJournal(), "--rules", _directory, "--round", "1");

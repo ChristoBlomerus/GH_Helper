@@ -2,7 +2,9 @@ import {
   MAX_DISPLAYS,
   TILE_IDS,
   type DisplayLayout,
+  type FitMode,
   type LayoutFile,
+  type Placement,
   type TileId,
   type TileRect
 } from '../../../shared/layout'
@@ -13,6 +15,14 @@ export const SNAP = 8
 export const SCREEN_MARGIN = 16
 /** The gap between tiles in the default layout. */
 export const TILE_GAP = 16
+/**
+ * The room a tile keeps for its title: the line inside it in view mode, and the title bar that edit mode puts there instead. A tile is
+ * measured without its title and this is added, so it is as tall in view mode as in edit mode and nothing moves when the mode changes
+ * (docs/phase-4-plan.md §4b decision 7).
+ */
+export const HEADER_ALLOWANCE = 40
+/** What surrounds a tile's content: the body's padding (10 above and below) and the panel's border (1 each side). */
+export const FRAME_CHROME = 22
 
 export interface Size {
   width: number
@@ -26,10 +36,16 @@ export interface Rect {
   h: number
 }
 
+/** What the user changed when a tile's rectangle changed: it was moved (`placed`), or its height was given (`fit`). */
+export interface TilePatch {
+  placed?: Placement
+  fit?: FitMode
+}
+
 export interface TileSpec {
   id: TileId
   title: string
-  /** The default size, and the smallest size the tile can be given; all on the snap grid. */
+  /** The default width, and the height a tile has until its content has been measured; all on the snap grid. */
   width: number
   height: number
   minWidth: number
@@ -37,13 +53,14 @@ export interface TileSpec {
 }
 
 /**
- * What each tile is called and how big it starts. Tuned on real data in M5 (screenshots, two characters and a summon): a tile starts
- * just big enough to show all of that without cutting a column or a row off, and its minimum is the narrowest its table can be.
+ * What each tile is called and how wide it starts. Widths show every column with a party of four and its summons; a tile's height follows
+ * its content (docs/phase-4-plan.md §4b), so `height` is only where it starts before the content has been measured.
  */
 export const TILE_SPECS: Readonly<Record<TileId, TileSpec>> = {
   board: { id: 'board', title: 'Board', width: 360, height: 240, minWidth: 280, minHeight: 112 },
   pace: { id: 'pace', title: 'Pace', width: 512, height: 256, minWidth: 448, minHeight: 128 },
-  damage: { id: 'damage', title: 'Damage', width: 448, height: 288, minWidth: 384, minHeight: 128 },
+  // 528 px: eight rows (a party of four and four summons) need 517 px for every column (tileFit.spec.ts, 2026-12-18).
+  damage: { id: 'damage', title: 'Damage', width: 528, height: 288, minWidth: 384, minHeight: 128 },
   // 552 px shows every column with a party of four and its summons (measured on the saved journals, 2026-11-25); the rest is room for
   // bigger figures later in a long scenario.
   support: {
@@ -66,11 +83,60 @@ export const TILE_SPECS: Readonly<Record<TileId, TileSpec>> = {
   win: { id: 'win', title: 'Win chance', width: 384, height: 312, minWidth: 304, minHeight: 112 },
   cards: { id: 'cards', title: 'Cards', width: 464, height: 232, minWidth: 368, minHeight: 112 },
   // Three plays for one character with the best play's steps and a note or two; with several characters, the best play of each.
-  ask: { id: 'ask', title: 'What next?', width: 480, height: 400, minWidth: 384, minHeight: 160 }
+  ask: { id: 'ask', title: 'What next?', width: 480, height: 400, minWidth: 384, minHeight: 160 },
+  // The advice and what was played side by side, two compact cards across each: 640 px for a round of two characters (docs/phase-4-plan.md §4f).
+  review: { id: 'review', title: 'Review', width: 640, height: 280, minWidth: 448, minHeight: 112 },
+  // A group of up to five columns for a party of four, with a note under its title (docs/phase-4-review-plan.md §4j).
+  goal: { id: 'goal', title: 'Goal', width: 480, height: 240, minWidth: 352, minHeight: 112 },
+  // The latest moment and the three biggest, a sentence each with its size (docs/phase-4-review-plan.md §4k).
+  moments: {
+    id: 'moments',
+    title: 'Key moments',
+    width: 480,
+    height: 224,
+    minWidth: 352,
+    minHeight: 112
+  },
+  // The new records of this scenario, a line each (docs/phase-4-review-plan.md §4l); the full view tables every stat of every character.
+  records: {
+    id: 'records',
+    title: 'Records',
+    width: 416,
+    height: 176,
+    minWidth: 320,
+    minHeight: 112
+  }
+}
+
+/**
+ * Tiles that start hidden: the other nine fill three columns of a 1080p screen, so a tenth would cover or push out one the user reads
+ * during play. The review is read between rounds (docs/phase-4-plan.md §4f), and the goal's figures are about one scenario's objective
+ * (docs/phase-4-review-plan.md §4j), and the key moments are looked back on (§4k), and the records are for the end of a scenario (§4l; the
+ * stars in the Damage and Support tiles say the same while it is played). A layout saved before the tile existed starts it hidden
+ * too, so a tile the user arranged is not covered by one it did not ask for. They are shown from the edit bar, or from the toolbar's pages.
+ */
+const HIDDEN_BY_DEFAULT: readonly TileId[] = ['review', 'goal', 'moments', 'records']
+
+/** The sizes tiles had before they followed their content: a saved tile of exactly this size was never resized by its user. */
+const LEGACY_SIZES: Readonly<Record<TileId, { w: number; h: number }>> = {
+  board: { w: 360, h: 240 },
+  pace: { w: 512, h: 256 },
+  damage: { w: 448, h: 288 },
+  support: { w: 560, h: 232 },
+  deck: { w: 416, h: 320 },
+  threat: { w: 448, h: 288 },
+  win: { w: 384, h: 312 },
+  cards: { w: 464, h: 232 },
+  ask: { w: 480, h: 400 },
+  review: { w: 640, h: 280 },
+  goal: { w: 480, h: 240 },
+  moments: { w: 480, h: 224 },
+  records: { w: 416, h: 176 }
 }
 
 const snap = (value: number): number => Math.round(value / SNAP) * SNAP
 const snapDown = (value: number): number => Math.floor(value / SNAP) * SNAP
+const snapUp = (value: number): number => Math.ceil(value / SNAP) * SNAP
 const between = (value: number, low: number, high: number): number =>
   Math.min(Math.max(value, low), high)
 
@@ -88,33 +154,92 @@ function fit(rect: Rect, spec: TileSpec, display: Size): Rect {
   }
 }
 
-/** The planned default: a column at the right edge, in the tile order; when a column is full, the next one starts to its left. */
-export function defaultLayout(display: Size): DisplayLayout {
+/** What a tile's height is, given the height its content measured at: the content, its frame and the title bar's room, on the grid. */
+export function tileHeightFor(contentHeight: number): number {
+  return snapUp(contentHeight + FRAME_CHROME + HEADER_ALLOWANCE)
+}
+
+interface FlowItem {
+  id: TileId
+  w: number
+  h: number
+}
+
+/**
+ * Lays tiles out in columns from the right edge, in the order given: a tile goes under the one before it, and starts the next column to
+ * the left when it would pass the bottom of the display.
+ */
+function flow(display: Size, items: readonly FlowItem[]): Map<TileId, Rect> {
   const bottom = snapDown(display.height - SCREEN_MARGIN)
   let columnRight = snapDown(display.width - SCREEN_MARGIN)
   let columnWidth = 0
   let y = SCREEN_MARGIN
-  let columnHasTiles = false
+  const placedTiles = new Map<TileId, Rect>()
 
-  const tiles: TileRect[] = TILE_IDS.map((id) => {
-    const spec = TILE_SPECS[id]
-    if (columnHasTiles && y + spec.height > bottom) {
+  for (const item of items) {
+    // Below the top margin means the column already has a tile in it.
+    if (y > SCREEN_MARGIN && y + item.h > bottom) {
       columnRight -= columnWidth + TILE_GAP
       columnWidth = 0
       y = SCREEN_MARGIN
-      columnHasTiles = false
     }
     const placed = fit(
-      { x: columnRight - spec.width, y, w: spec.width, h: spec.height },
-      spec,
+      { x: columnRight - item.w, y, w: item.w, h: item.h },
+      TILE_SPECS[item.id],
       display
     )
     y += placed.h + TILE_GAP
     columnWidth = Math.max(columnWidth, placed.w)
-    columnHasTiles = true
-    return { id, ...placed }
-  })
-  return { tiles, hidden: [] }
+    placedTiles.set(item.id, placed)
+  }
+  return placedTiles
+}
+
+/** Every tile of the default layout in its place: following its content, flowing in the columns. */
+export function defaultLayout(display: Size): DisplayLayout {
+  const placed = flow(
+    display,
+    TILE_IDS.filter((id) => !HIDDEN_BY_DEFAULT.includes(id)).map((id) => ({
+      id,
+      w: TILE_SPECS[id].width,
+      h: TILE_SPECS[id].height
+    }))
+  )
+  const tiles: TileRect[] = TILE_IDS.map((id) => ({
+    id,
+    // A tile that starts hidden flows with the others when it is shown, so where it is until then does not matter.
+    ...(placed.get(id) ??
+      fit(
+        { x: SCREEN_MARGIN, y: SCREEN_MARGIN, w: TILE_SPECS[id].width, h: TILE_SPECS[id].height },
+        TILE_SPECS[id],
+        display
+      )),
+    fit: 'content',
+    placed: 'auto'
+  }))
+  return { tiles, hidden: [...HIDDEN_BY_DEFAULT] }
+}
+
+/** Where the tiles started on this display before they followed their content, to tell a tile its user never touched. */
+function legacyDefaults(display: Size): Map<TileId, Rect> {
+  return flow(
+    display,
+    TILE_IDS.map((id) => ({ id, w: LEGACY_SIZES[id].w, h: LEGACY_SIZES[id].h }))
+  )
+}
+
+/**
+ * A tile saved before `fit` and `placed` existed: it follows its content if it is the size it started at, and flows with the others if
+ * it is where it started. Anything else is the user's, and stays as saved.
+ */
+function migrated(tile: TileRect, legacy: Rect | undefined, spec: TileSpec): TileRect {
+  const sameSize = legacy !== undefined && tile.w === legacy.w && tile.h === legacy.h
+  const samePlace = legacy !== undefined && tile.x === legacy.x && tile.y === legacy.y
+  const fitMode: FitMode = tile.fit ?? (sameSize ? 'content' : 'fixed')
+  const placement: Placement = tile.placed ?? (samePlace ? 'auto' : 'user')
+  // A tile the user never resized takes today's default width, which may be a different one.
+  const width = tile.fit === undefined && sameSize ? spec.width : tile.w
+  return { ...tile, w: width, fit: fitMode, placed: placement }
 }
 
 /**
@@ -124,12 +249,49 @@ export function defaultLayout(display: Size): DisplayLayout {
 export function normalizeLayout(saved: DisplayLayout | undefined, display: Size): DisplayLayout {
   const defaults = defaultLayout(display)
   if (saved === undefined) return defaults
+  const legacy = legacyDefaults(display)
   const tiles = TILE_IDS.map((id): TileRect => {
     const found = saved.tiles.find((tile) => tile.id === id)
     if (found === undefined) return defaults.tiles.find((tile) => tile.id === id) as TileRect
-    return { id, ...fit(found, TILE_SPECS[id], display) }
+    const spec = TILE_SPECS[id]
+    const known =
+      found.fit === undefined || found.placed === undefined
+        ? migrated(found, legacy.get(id), spec)
+        : found
+    return { id, ...fit(known, spec, display), fit: known.fit, placed: known.placed }
   })
-  return { tiles, hidden: [...new Set(saved.hidden)] }
+  const unseen = HIDDEN_BY_DEFAULT.filter((id) => !saved.tiles.some((tile) => tile.id === id))
+  return { tiles, hidden: [...new Set([...saved.hidden, ...unseen])] }
+}
+
+/**
+ * The layout as it is drawn: each tile that follows its content is as tall as its content measured at (never past the display), and
+ * the tiles that flow are laid out again in the columns with those heights. Tiles the user placed stay where they are.
+ */
+export function effectiveLayout(
+  layout: DisplayLayout,
+  heights: Readonly<Partial<Record<TileId, number>>>,
+  display: Size
+): DisplayLayout {
+  const tallest = snapDown(display.height - 2 * SCREEN_MARGIN)
+  const sized = layout.tiles.map((tile): TileRect => {
+    const measured = heights[tile.id]
+    if (tile.fit === 'fixed' || measured === undefined) return tile
+    const spec = TILE_SPECS[tile.id]
+    return {
+      ...tile,
+      h: between(snapUp(measured), spec.minHeight, Math.max(spec.minHeight, tallest))
+    }
+  })
+  const flowing = sized.filter((tile) => tile.placed !== 'user' && !layout.hidden.includes(tile.id))
+  const places = flow(display, flowing)
+  return {
+    ...layout,
+    tiles: sized.map((tile) => {
+      const place = places.get(tile.id)
+      return { ...tile, ...(place ?? fit(tile, TILE_SPECS[tile.id], display)) }
+    })
+  }
 }
 
 /** Moves and/or resizes one tile. The result is snapped, at least the minimum size and on the display. */
@@ -137,15 +299,35 @@ export function setTileRect(
   layout: DisplayLayout,
   id: TileId,
   rect: Rect,
-  display: Size
+  display: Size,
+  patch: TilePatch = {}
 ): DisplayLayout {
   if (!layout.tiles.some((tile) => tile.id === id)) return layout
   return {
     ...layout,
     tiles: layout.tiles.map((tile) =>
-      tile.id === id ? { id, ...fit(rect, TILE_SPECS[id], display) } : tile
+      tile.id === id
+        ? {
+            id,
+            ...fit(rect, TILE_SPECS[id], display),
+            fit: patch.fit ?? tile.fit ?? 'content',
+            placed: patch.placed ?? tile.placed ?? 'auto'
+          }
+        : tile
     )
   }
+}
+
+/** Gives a tile back its default width and a height that follows its content, and has it flow with the others again. */
+export function fitTile(layout: DisplayLayout, id: TileId, display: Size): DisplayLayout {
+  const spec = TILE_SPECS[id]
+  return setTileRect(
+    layout,
+    id,
+    { ...(layout.tiles.find((tile) => tile.id === id) as TileRect), w: spec.width, h: spec.height },
+    display,
+    { fit: 'content', placed: 'auto' }
+  )
 }
 
 /** Hides a tile; it keeps its place for when it is shown again. */
@@ -160,7 +342,7 @@ export function showTile(layout: DisplayLayout, id: TileId, display: Size): Disp
   return {
     hidden: layout.hidden.filter((hiddenId) => hiddenId !== id),
     tiles: layout.tiles.map((tile) =>
-      tile.id === id ? { id, ...fit(tile, TILE_SPECS[id], display) } : tile
+      tile.id === id ? { ...tile, ...fit(tile, TILE_SPECS[id], display) } : tile
     )
   }
 }

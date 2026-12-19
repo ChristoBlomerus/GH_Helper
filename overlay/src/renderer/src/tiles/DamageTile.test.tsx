@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { fixtureState } from '../../../shared/protocolFixtures'
 import { DamageTile } from './DamageTile'
+import type { RecordFigure } from './recordsText'
 
 const tile = fixtureState().tiles.damage
 
@@ -123,10 +124,80 @@ describe('DamageTile', () => {
   })
 
   it('says there is no damage yet, with no table, when nothing has been dealt', () => {
-    render(<DamageTile tile={{ rows: [], firstRound: 0, byRound: [] }} />)
+    render(
+      <DamageTile tile={{ rows: [], firstRound: 0, byRound: [], conditions: [], taken: [] }} />
+    )
 
     expect(screen.getByText('No damage yet')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  describe('Poison and Wound (§4i)', () => {
+    const poisoner = { ...tile.conditions[0], id: 'BerserkerID', name: 'Berserker' }
+    const wounder = { ...tile.conditions[1], id: 'BerserkerID', name: 'Berserker' }
+    const withConditions = { ...tile, conditions: [poisoner, wounder] }
+
+    it('gives the applier’s row a second line of what its Poison and Wound did', () => {
+      render(<DamageTile tile={withConditions} />)
+
+      const berserker = within(screen.getByRole('row', { name: /Berserker/ }))
+      expect(berserker.getByText('of which Poison 23 · Wound 6')).toBeInTheDocument()
+    })
+
+    it('leaves the second line out when they did nothing, and for a character who applied none', () => {
+      const idle = {
+        ...withConditions,
+        conditions: [
+          { ...poisoner, damage: 0 },
+          { ...wounder, damage: 0 }
+        ]
+      }
+      render(<DamageTile tile={idle} />)
+
+      expect(screen.queryByText(/of which/)).not.toBeInTheDocument()
+    })
+
+    it('shows the ledger only in the full view', () => {
+      const { rerender } = render(<DamageTile tile={withConditions} />)
+      expect(screen.queryByTestId('damage-conditions')).not.toBeInTheDocument()
+
+      rerender(<DamageTile tile={withConditions} full />)
+      expect(screen.getByTestId('damage-conditions')).toBeInTheDocument()
+    })
+
+    it('lists a row for each applier and condition with what was put on, the rounds, the damage, a round and the cures', () => {
+      render(<DamageTile tile={withConditions} full />)
+
+      const rows = within(screen.getByTestId('damage-conditions')).getAllByRole('row').slice(1)
+      expect(
+        rows.map((row) =>
+          within(row)
+            .getAllByRole('cell')
+            .map((cell) => cell.textContent)
+        )
+      ).toEqual([
+        ['9', '21', '23', '1.1', '1'],
+        ['4', '7', '6', '0.9', '0']
+      ])
+      expect(within(rows[0]).getByText('Poison')).toBeInTheDocument()
+      expect(within(rows[1]).getByText('Wound')).toBeInTheDocument()
+    })
+
+    it('shows what the monsters’ conditions did to your side as a section of its own', () => {
+      render(<DamageTile tile={tile} full />)
+
+      const taken = screen.getByTestId('damage-taken')
+      expect(within(taken).getByText('Hound Elite')).toBeInTheDocument()
+      expect(within(taken).getByText('2', { selector: '.t-amber' })).toBeInTheDocument()
+    })
+
+    it('has no ledger and no note when no condition did anything', () => {
+      render(<DamageTile tile={{ ...tile, conditions: [], taken: [] }} full />)
+
+      expect(screen.queryByTestId('damage-conditions')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('damage-taken')).not.toBeInTheDocument()
+      expect(screen.queryByText(/already in the figures above/)).not.toBeInTheDocument()
+    })
   })
 
   it('also says so when the characters are listed but have dealt nothing', () => {
@@ -135,6 +206,53 @@ describe('DamageTile', () => {
     render(<DamageTile tile={idle} />)
 
     expect(screen.getByText('No damage yet')).toBeInTheDocument()
+  })
+
+  describe('records (§4l)', () => {
+    const records = fixtureState().tiles.records
+    const figure = (stat: string, isNew: boolean): RecordFigure => ({
+      stat,
+      now: 9,
+      best: 7,
+      bestScenario: 'S1',
+      bestHere: null,
+      isNew
+    })
+    const withFigures = (figures: RecordFigure[]): typeof records => ({
+      ...records,
+      characters: [{ ...records.characters[0], figures }]
+    })
+
+    it('puts a star beside the damage of a character who has beaten their best, saying what it beat', () => {
+      render(<DamageTile tile={tile} records={records} />)
+
+      const star = screen.getByTestId('record-BerserkerID-damage')
+      expect(star).toHaveAttribute('title', 'New record: 21 (was 18)')
+      expect(within(screen.getByRole('row', { name: /Berserker/ })).getByText('★')).toBe(
+        star.firstElementChild
+      )
+    })
+
+    it('puts a star beside the kills too when they are the record', () => {
+      render(
+        <DamageTile
+          tile={tile}
+          records={withFigures([figure('damage', false), figure('kills', true)])}
+        />
+      )
+
+      expect(screen.getByTestId('record-BerserkerID-kills')).toBeInTheDocument()
+      expect(screen.queryByTestId('record-BerserkerID-damage')).not.toBeInTheDocument()
+    })
+
+    it('has no stars for a character the records do not list, or without records', () => {
+      const { rerender } = render(<DamageTile tile={tile} records={records} />)
+      expect(screen.queryByTestId('record-SawbonesID-damage')).not.toBeInTheDocument()
+
+      rerender(<DamageTile tile={tile} />)
+
+      expect(screen.queryByTestId(/^record-/)).not.toBeInTheDocument()
+    })
   })
 
   it('has the test id and title of its tile', () => {

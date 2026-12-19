@@ -77,48 +77,125 @@ describe('WinTile', () => {
     ).toBeInTheDocument()
   })
 
-  it('says in a sentence what the number rests on', () => {
+  it('says why the chance is what it is, in the three lines the host wrote', () => {
     render(<WinTile tile={tile} />)
 
-    const drivers = screen.getByTestId('win-drivers')
-    expect(drivers).toHaveTextContent(/Needs about 38 enemy health/)
-    expect(drivers).toHaveTextContent(/the party deals about 11\.\d a round, so about 4 rounds/)
-    expect(drivers).toHaveTextContent(/cards last about 5\.5 rounds \(Sawbones’s cards first\)/)
+    const why = screen.getByTestId('win-why')
+    expect(within(why).getAllByRole('listitem')).toHaveLength(3)
+    expect(why).toHaveTextContent(/Needs 38 enemy health; the party deals 11\.3 a round/)
+    expect(why).toHaveTextContent(/Cards run out first for the Sawbones \(3\.5 rounds\)/)
+    expect(within(why).getByText(/\+21% since round 4/)).toHaveClass('t-moss')
   })
 
-  it('says when the party cannot finish in time', () => {
-    const late = { ...tile, drivers: { ...tile.drivers!, roundsNeeded: null } }
-    render(<WinTile tile={late} />)
+  it('shows a fall in the chance in danger red and leaves the line out when it did not move', () => {
+    const fell = { ...tile, why: { ...tile.why!, change: '-12% since round 3: the board changed' } }
+    const { rerender } = render(<WinTile tile={fell} />)
+    expect(screen.getByText(/-12% since round 3/)).toHaveClass('t-blood')
 
-    expect(screen.getByTestId('win-drivers')).toHaveTextContent(/cannot finish in time/)
+    rerender(<WinTile tile={{ ...tile, why: { ...tile.why!, change: null } }} />)
+    expect(within(screen.getByTestId('win-why')).getAllByRole('listitem')).toHaveLength(2)
   })
 
-  it('says how many rounds are left to survive', () => {
-    const survive = {
-      ...tile,
-      drivers: { ...tile.drivers!, damageNeeded: null, roundsToSurvive: 8, roundsNeeded: null }
+  it('lists what would raise the chance, each with its gain as a whole percent', () => {
+    render(<WinTile tile={tile} />)
+
+    const levers = screen.getByTestId('win-levers')
+    expect(levers).toHaveTextContent('To raise it:')
+    const items = within(levers).getAllByRole('listitem')
+    expect(items.map((item) => item.textContent)).toEqual([
+      '+9%Kill the Bandit Guard (9 health)',
+      '+5%One more round of cards for the Sawbones: a rest in time, or a card fewer lost',
+      '+2%One more damage a round from the Berserker'
+    ])
+  })
+
+  it('leaves the lever list out when nothing would add a whole percent', () => {
+    render(<WinTile tile={{ ...tile, levers: [] }} />)
+
+    expect(screen.queryByTestId('win-levers')).not.toBeInTheDocument()
+    expect(screen.queryByText(/To raise it/)).not.toBeInTheDocument()
+  })
+
+  it('shows no reasons and no levers once the scenario is over', () => {
+    render(<WinTile tile={{ ...tile, availability: 'over', chance: 1, result: 'win' }} />)
+
+    expect(screen.queryByTestId('win-why')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('win-levers')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('win-drivers')).not.toBeInTheDocument()
+  })
+
+  describe('without the host’s reasons (an older host)', () => {
+    const sentence = { ...tile, why: null, levers: [] }
+
+    it('says in a sentence what the number rests on', () => {
+      render(<WinTile tile={sentence} />)
+
+      const drivers = screen.getByTestId('win-drivers')
+      expect(drivers).toHaveTextContent(/Needs about 38 enemy health/)
+      expect(drivers).toHaveTextContent(/the party deals about 11\.\d a round, so about 4 rounds/)
+      expect(drivers).toHaveTextContent(
+        /the party’s cards last about 5\.5 rounds \(Sawbones’s are the last to run out\)/
+      )
+      expect(screen.queryByTestId('win-why')).not.toBeInTheDocument()
+    })
+
+    it('says when the party cannot finish in time', () => {
+      const late = { ...sentence, drivers: { ...tile.drivers!, roundsNeeded: null } }
+      render(<WinTile tile={late} />)
+
+      expect(screen.getByTestId('win-drivers')).toHaveTextContent(/cannot finish in time/)
+    })
+
+    it('says how many rounds are left to survive', () => {
+      const survive = {
+        ...sentence,
+        drivers: { ...tile.drivers!, damageNeeded: null, roundsToSurvive: 8, roundsNeeded: null }
+      }
+      render(<WinTile tile={survive} />)
+
+      expect(screen.getByTestId('win-drivers')).toHaveTextContent(
+        /Needs the party to last 8 more rounds/
+      )
+    })
+
+    it.each([
+      ['health', /the party’s health lasts about 5\.5 rounds \(Sawbones is the last to fall\)/],
+      ['characters', /enough characters fall in about 5\.5 rounds/],
+      ['deadline', /a round limit ends it in 5\.5 rounds/]
+    ])('names a %s limit', (limitKind, text) => {
+      render(<WinTile tile={{ ...sentence, drivers: { ...tile.drivers!, limitKind } }} />)
+
+      expect(screen.getByTestId('win-drivers')).toHaveTextContent(text)
+    })
+
+    it('says nothing limits the party when the race has no end in sight (the host’s 99 rounds)', () => {
+      render(<WinTile tile={{ ...sentence, drivers: { ...tile.drivers!, roundsLeft: 99 } }} />)
+
+      expect(screen.getByTestId('win-drivers')).toHaveTextContent(/nothing limits it/)
+    })
+
+    it('does not call a long but real limit no limit at all', () => {
+      render(<WinTile tile={{ ...sentence, drivers: { ...tile.drivers!, roundsLeft: 92 } }} />)
+
+      expect(screen.getByTestId('win-drivers')).not.toHaveTextContent(/nothing limits it/)
+      expect(screen.getByTestId('win-drivers')).toHaveTextContent(/about 92 rounds/)
+    })
+  })
+
+  it('names a reach objective for what it asks and shows how far along it is', () => {
+    const reach = {
+      type: 'ActorReachPosition',
+      result: 'win',
+      complete: false,
+      optional: false,
+      progress: 0.5,
+      detail: '2 of 4 at the goal, about 3 rounds’ walk',
+      modelled: true
     }
-    render(<WinTile tile={survive} />)
+    render(<WinTile tile={{ ...tile, objectives: [reach] }} />)
 
-    expect(screen.getByTestId('win-drivers')).toHaveTextContent(
-      /Needs the party to last 8 more rounds/
-    )
-  })
-
-  it.each([
-    ['health', /health lasts about 5\.5 rounds \(Sawbones falls first\)/],
-    ['characters', /enough characters fall in about 5\.5 rounds/],
-    ['deadline', /a round limit ends it in 5\.5 rounds/]
-  ])('names a %s limit', (limitKind, text) => {
-    render(<WinTile tile={{ ...tile, drivers: { ...tile.drivers!, limitKind } }} />)
-
-    expect(screen.getByTestId('win-drivers')).toHaveTextContent(text)
-  })
-
-  it('says nothing limits the party when the race has no end in sight', () => {
-    render(<WinTile tile={{ ...tile, drivers: { ...tile.drivers!, roundsLeft: 99 } }} />)
-
-    expect(screen.getByTestId('win-drivers')).toHaveTextContent(/nothing limits it/)
+    const row = screen.getByRole('row', { name: /Reach the goal/ })
+    expect(within(row).getByText('2 of 4 at the goal, about 3 rounds’ walk')).toBeInTheDocument()
   })
 
   it('says the objectives are assumed when the journal does not list them', () => {

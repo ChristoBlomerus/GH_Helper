@@ -49,8 +49,38 @@ public sealed class Plugin : BaseUnityPlugin
     private static readonly MapChangeTracker _mapChanges = new MapChangeTracker();
     private static int _mapFailures;
 
-    /// <summary>When false, hands, selected cards and modifier decks are replaced by counts: set it for co-op, where other players' cards are private.</summary>
-    private static bool _showAllPlayersCards = true;
+    /// <summary>
+    /// Whose cards the journal lists, from the <c>[Honesty] CardSharing</c> setting (docs/phase-4-plan.md §4c): <c>yours</c> (the default),
+    /// <c>all</c> (every character's, online too) or <c>none</c> (counts only, yours too). The overlay can override it while the game runs
+    /// with <c>BepInEx\GhCoach\sharing.json</c> (<see cref="SharingFile"/>), which is asked at each phase.
+    /// </summary>
+    private static CardSharing _cardSharing = CardSharing.Yours;
+    private static SharingFile? _sharingFile;
+
+    /// <summary>What was in force at the last phase, for the line an ally's pick asks for between phases.</summary>
+    private static CardSharing _sharingNow = CardSharing.Yours;
+    private static Func<string, bool>? _isYoursNow;
+    private static string _lastPhase = "";
+
+    /// <summary>An ally's pick is written at most this often (docs/phase-4-plan.md §4c, decision 4).</summary>
+    private const int AllyPickIntervalMilliseconds = 250;
+    private static readonly LineThrottle _allyPicks = new LineThrottle(AllyPickIntervalMilliseconds);
+
+    /// <summary>The phase the game announces when a scenario starts.</summary>
+    private const string ScenarioStartPhase = "StartScenarioEffects";
+
+    /// <summary>The scenario state the last <c>scenario</c> line described; another object means another scenario.</summary>
+    private static WeakReference? _lastScenarioState;
+    private static FieldInfo? _saveDataInstance;
+    private static bool _saveDataResolved;
+    private static int _scenarioLineFailures;
+    private static int _sharingFailures;
+
+    /// <summary>Whose cards the journal may list: everyone's offline, only yours online (unless everyone's are shared).</summary>
+    private static readonly CardPrivacy _cardPrivacy = new CardPrivacy();
+    private static MethodInfo? _isOnlineGetter;
+    private static bool _networkResolved;
+    private static int _privacyFailures;
 
     private static bool IsHidden(string member)
     {
@@ -78,16 +108,37 @@ public sealed class Plugin : BaseUnityPlugin
             return;
         }
 
-        _showAllPlayersCards = Config.Bind(
+        var legacyShowAll = Config.Bind(
             "Honesty",
             "ShowAllPlayersCards",
             true,
-            "true: snapshots list every character's hand and modifier deck (right for solo play). false: counts only (set this for co-op).").Value;
+            "Kept so an older config still counts: false means CardSharing = none. Use CardSharing instead.").Value;
+        var named = Config.Bind(
+            "Honesty",
+            "CardSharing",
+            "yours",
+            "yours: snapshots list the cards of your own characters (offline, everyone's). all: every character's cards, online too " +
+            "(the overlay can switch this while the game runs). none: counts only, for every character.").Value;
+        _cardSharing = ConfiguredSharing(legacyShowAll, named);
+        _sharingFile = new SharingFile(System.IO.Path.Combine(Paths.BepInExRootPath, "GhCoach", SharingFile.FileName), message => _log?.LogWarning(message));
 
         ResolveState();
         var harmony = new Harmony(Id);
         Patch(harmony, "ScenarioRuleLibrary.SEventLog", "AddEvent", nameof(OnEvent));
         Patch(harmony, "ScenarioRuleLibrary.PhaseManager", "SetNextPhase", nameof(OnPhase));
+        // Hooked whatever the mode, so the overlay can switch to everyone's cards without a restart; it does nothing unless they are shared.
+        Patch(harmony, "ScenarioRuleLibrary.CCharacterClass", "ProxySetStartRoundDeckState", nameof(OnAllyPick));
+    }
+
+    /// <summary>The setting: the old switch set to false is the most private mode; a word that isn't a mode is the default, with a warning.</summary>
+    private static CardSharing ConfiguredSharing(bool legacyShowAll, string named)
+    {
+        if (!legacyShowAll)
+            return CardSharing.None;
+        if (CardSharingNames.TryParse(named, out var sharing))
+            return sharing;
+        _log?.LogWarning($"CardSharing \"{named}\" is not yours, all or none; using yours.");
+        return CardSharing.Yours;
     }
 
     private void OnDestroy() => _journal?.Dispose();
@@ -144,9 +195,115 @@ public sealed class Plugin : BaseUnityPlugin
             return;
         }
         var name = __args[0]?.ToString() ?? "";
-        WriteSnapshot(name);
-        WriteLiveSnapshot(name);
+        var sharing = CurrentSharing();
+        var showCardsOf = ShowCardsOf(name, ref sharing, out var isYours);
+        _lastPhase = name;
+        _sharingNow = sharing;
+        _isYoursNow = isYours;
+        WriteScenarioLine(name);
+        WriteSnapshot(name, showCardsOf);
+        WriteLiveSnapshot(name, showCardsOf, sharing, isYours);
+        _allyPicks.Written(NowMilliseconds());
         WriteMapSnapshot();
+    }
+
+    /// <summary>The mode in force: the overlay's file while it is there, else the setting. Anything unexpected shares nothing.</summary>
+    private static CardSharing CurrentSharing()
+    {
+        try
+        {
+            return _sharingFile?.Current() ?? _cardSharing;
+        }
+        catch (Exception ex)
+        {
+            if (Interlocked.Increment(ref _sharingFailures) <= MaxLoggedFailures)
+                _log?.LogError($"The sharing choice could not be read, so no cards are listed: {ex.GetType().Name}: {ex.Message}");
+            return CardSharing.None;
+        }
+    }
+
+    /// <summary>
+    /// Whose cards this phase's lines may list (<see cref="CardPrivacy"/>), and whose characters are yours. Any failure lists nobody's, and
+    /// <paramref name="sharing"/> then says so.
+    /// </summary>
+    private static Func<string, bool>? ShowCardsOf(string phase, ref CardSharing sharing, out Func<string, bool>? isYours)
+    {
+        try
+        {
+            ResolveNetwork();
+            var showCardsOf = _cardPrivacy.ShowCardsOf(sharing, IsOnline(), phase, _scenarioGetter?.Invoke(null, null), out var yours);
+            isYours = yours;
+            return showCardsOf;
+        }
+        catch (Exception ex)
+        {
+            if (Interlocked.Increment(ref _privacyFailures) <= MaxLoggedFailures)
+                _log?.LogError($"Card privacy check failed, so no cards are listed: {ex.GetType().Name}: {ex.Message}");
+            sharing = CardSharing.None;
+            isYours = null;
+            return _ => false;
+        }
+    }
+
+    private static bool? IsOnline() => _isOnlineGetter?.Invoke(null, null) as bool?;
+
+    /// <summary>
+    /// Postfix of <c>CCharacterClass.ProxySetStartRoundDeckState(StartRoundCardState)</c>: an ally's round cards, hand and piles were copied
+    /// to this game as it picked them (docs/phase-4-plan.md §4c, decision 4). It only notes the pick, because the game may call it from
+    /// another thread; <see cref="Update"/> writes the line on the main thread. Nothing is noted unless everyone's cards are shared.
+    /// </summary>
+    private static void OnAllyPick()
+    {
+        if (_sharingNow == CardSharing.All)
+            _allyPicks.Request();
+    }
+
+    /// <summary>
+    /// Every frame, on the main thread: writes the live line an ally's pick asked for, once the interval since the last line has passed,
+    /// so a burst of picks ends on the latest. The phase is the one the game is in. Costs a flag check when nothing is shared.
+    /// </summary>
+    private void Update()
+    {
+        if (_sharingNow == CardSharing.All && _allyPicks.TryTake(NowMilliseconds()))
+            WriteLiveSnapshot(_lastPhase, null, CardSharing.All, _isYoursNow);
+    }
+
+    /// <summary>
+    /// The <c>scenario</c> line (docs/phase-4-plan.md §4c, decision 5): once per scenario, right after the phase line that first sees its
+    /// state (or announces its start). It carries the campaign's random key and the scenario's ID, never a name.
+    /// </summary>
+    private static void WriteScenarioLine(string phase)
+    {
+        try
+        {
+            var state = _stateGetter?.Invoke(null, null);
+            if (state == null || (ReferenceEquals(_lastScenarioState?.Target, state) && phase != ScenarioStartPhase))
+                return;
+            _lastScenarioState = new WeakReference(state);
+            ResolveNetwork();
+            var json = ScenarioLine.ToJson(state, ScenarioLine.CurrentAdventure(SaveDataInstance()), IsOnline());
+            if (json != null)
+                Write(json);
+        }
+        catch (Exception ex)
+        {
+            if (Interlocked.Increment(ref _scenarioLineFailures) <= MaxLoggedFailures)
+                _log?.LogError($"Scenario line failed: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    /// <summary>The game's <c>SaveData.Instance</c>, found by name at the first scenario (its assembly may not be loaded in <c>Awake</c>).</summary>
+    private static object? SaveDataInstance()
+    {
+        if (!_saveDataResolved)
+        {
+            _saveDataResolved = true;
+            var type = AccessTools.TypeByName("SaveData");
+            _saveDataInstance = type == null ? null : AccessTools.Field(type, "Instance");
+            if (_saveDataInstance == null)
+                _log?.LogWarning("SaveData.Instance not found: scenario lines carry no campaign key.");
+        }
+        return _saveDataInstance?.GetValue(null);
     }
 
     /// <summary>
@@ -162,7 +319,9 @@ public sealed class Plugin : BaseUnityPlugin
             if (tiles == null || pathFinder == null)
                 return;
             var round = CurrentRound();
-            var json = MapSnapshot.ToJson(tiles, pathFinder, _houseRulesGetter?.Invoke(null, null)?.ToString(), round, (x, y) => IsTileRevealed(tiles as Array, x, y));
+            var json = MapSnapshot.ToJson(
+                tiles, pathFinder, _houseRulesGetter?.Invoke(null, null)?.ToString(), round, (x, y) => IsTileRevealed(tiles as Array, x, y),
+                _scenarioGetter?.Invoke(null, null));
             if (json == null)
                 return;
             if (_mapChanges.ShouldWrite(json, round))
@@ -179,7 +338,7 @@ public sealed class Plugin : BaseUnityPlugin
     /// The running actors (<c>ScenarioManager.Scenario</c>): current mid-round, unlike the saved state copy that only refreshes at round start.
     /// Monsters on unrevealed tiles are withheld; if a tile can't be checked it counts as hidden.
     /// </summary>
-    private static void WriteLiveSnapshot(string phase)
+    private static void WriteLiveSnapshot(string phase, Func<string, bool>? showCardsOf, CardSharing sharing, Func<string, bool>? isYours)
     {
         try
         {
@@ -188,8 +347,8 @@ public sealed class Plugin : BaseUnityPlugin
                 return;
             var tiles = _tilesGetter?.Invoke(null, null) as Array;
             var json = LiveSnapshot.ToJson(
-                scenario, phase, CurrentRound(), _showAllPlayersCards ? null : _ => false, (x, y) => IsTileRevealed(tiles, x, y), ElementBoard(), LogHiddenMonsters,
-                _stateGetter?.Invoke(null, null));
+                scenario, phase, CurrentRound(), showCardsOf, (x, y) => IsTileRevealed(tiles, x, y), ElementBoard(), LogHiddenMonsters,
+                _stateGetter?.Invoke(null, null), sharing, isYours);
             if (json != null)
                 Write(json);
         }
@@ -251,14 +410,14 @@ public sealed class Plugin : BaseUnityPlugin
     /// Runs on the thread that called SetNextPhase, which is the rules thread as far as the decompile shows (unverified at run time).
     /// If it ever races a change, the read fails and that one snapshot is lost. Only reads, bounded in size; never costs the phase line or the game.
     /// </summary>
-    private static void WriteSnapshot(string phase)
+    private static void WriteSnapshot(string phase, Func<string, bool>? showCardsOf)
     {
         try
         {
             var state = _stateGetter?.Invoke(null, null);
             if (state == null)
                 return;
-            var json = StateSnapshot.ToJson(state, phase, _showAllPlayersCards ? null : _ => false);
+            var json = StateSnapshot.ToJson(state, phase, showCardsOf);
             if (json != null)
                 Write(json);
         }
@@ -285,6 +444,22 @@ public sealed class Plugin : BaseUnityPlugin
         _elementBoard = AccessTools.TypeByName("ScenarioRuleLibrary.ElementInfusionBoardManager");
         if (_scenarioGetter == null)
             _log?.LogWarning("ScenarioManager.Scenario not found: no live snapshots.");
+    }
+
+    /// <summary>
+    /// Finds the static <c>FFSNetwork.IsOnline</c> getter (in <c>GH.Runtime</c>) once, by name, at the first phase: <c>Awake</c> can run before
+    /// that assembly is loaded, while a phase means a scenario is running. Without it the journal can't tell solo from co-op, so it lists only
+    /// characters the game marks as yours (<see cref="CardPrivacy"/>), which offline may be none.
+    /// </summary>
+    private static void ResolveNetwork()
+    {
+        if (_networkResolved)
+            return;
+        _networkResolved = true;
+        var network = AccessTools.TypeByName("FFSNetwork");
+        _isOnlineGetter = network == null ? null : AccessTools.PropertyGetter(network, "IsOnline");
+        if (_isOnlineGetter == null)
+            _log?.LogWarning("FFSNetwork.IsOnline not found: only characters marked as yours are listed, so a solo game may list no cards.");
     }
 
     /// <summary>Reads <c>CurrentScenarioState.RoundNumber</c>; -1 when no scenario is loaded or the member isn't found.</summary>

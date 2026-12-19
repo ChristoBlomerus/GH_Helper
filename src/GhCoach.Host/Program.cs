@@ -21,6 +21,12 @@ if (args is ["outlook", .. var outlookArgs])
 if (args is ["advise", .. var adviseArgs])
     return AdviseCommand.Run(adviseArgs, Console.Out, Console.Error);
 
+if (args is ["review", .. var reviewArgs])
+    return ReviewCommand.Run(reviewArgs, Console.Out, Console.Error);
+
+if (args is ["selfplay", .. var selfPlayArgs])
+    return SelfPlayCommand.Run(selfPlayArgs, Console.Out, Console.Error);
+
 var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 if (!HostOptions.TryParse(args, userProfile, localAppData, out var options, out var error) || options is null)

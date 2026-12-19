@@ -1,9 +1,13 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Diagnostics;
+using GhCoach.Engine.Advisor.Bonuses;
 using GhCoach.Engine.Advisor.Conditions;
+using GhCoach.Engine.Advisor.Items;
 using GhCoach.Engine.Advisor.Live;
+using GhCoach.Engine.Advisor.Progress;
 using GhCoach.Engine.Advisor.Songs;
+using GhCoach.Engine.Advisor.Summons;
 using GhCoach.Engine.Journal;
 using GhCoach.Engine.MonsterAi.Agreement;
 using GhCoach.Engine.Odds;
@@ -36,11 +40,22 @@ public sealed record TurnHalf(
 
     /// <summary>The half commands, and could have picked a figure whose play is not priced: a monster, or another character.</summary>
     public bool CommandsOthers { get; init; }
+
+    /// <summary>The elements the half's card could have used up when it was played (§3o).</summary>
+    public ImmutableArray<string> CouldUse { get; init; } = [];
+
+    /// <summary>The item that lets the half be played besides the two (§3p: Ring of Haste); null for a half of the turn's own.</summary>
+    public string? Item { get; init; }
 }
 
-/// <summary>What one summon did when a half commanded it: played from its own hex, on the board the plays before it left.</summary>
+/// <summary>What one figure did when a half commanded it: played from its own hex, on the board the plays before it left.</summary>
+/// <param name="SummonClassId">The commanded figure's class: a summon's, or an ally character's (<see cref="Role"/> says which).</param>
 /// <param name="From">The tile it started on, as <c>(x,y)</c>: the character can have several summons of one class.</param>
-public sealed record CommandedPlay(string SummonClassId, string From, Play Play, PlayValue Value, ImmutableArray<string> Steps);
+public sealed record CommandedPlay(string SummonClassId, string From, Play Play, PlayValue Value, ImmutableArray<string> Steps)
+{
+    /// <summary>Whether it is a summon or an ally character given an action (docs/phase-3-completion-plan.md §3q).</summary>
+    public FigureRole Role { get; init; } = FigureRole.HeroSummon;
+}
 
 /// <summary>A whole turn: its two halves in the order they are played, and what it comes to.</summary>
 /// <param name="Exposure">The damage the party is still expected to take from the monsters after the turn, less the shields it gave.</param>
@@ -64,14 +79,85 @@ public sealed record TurnOption(
     /// <summary>What the Stun, Disarm, Immobilize or Muddle on each monster saves, where it saves anything (docs/phase-3-plan.md §3h, Step 2).</summary>
     public ImmutableArray<ConditionSaving> Savings { get; init; } = [];
 
+    /// <summary>The part of <see cref="Damage"/> that traps and hazardous terrain on pushes' ways do (§3j, C7); null without any.</summary>
+    public GroundShare? Ground { get; init; }
+
     /// <summary>What your summons did on their turns before this one (docs/phase-3-plan.md §3j, A6); the turn's figures include it.</summary>
     public ImmutableArray<CommandedPlay> Opening { get; init; } = [];
 
-    /// <summary>The cards the turn puts in the lost pile: of two turns that score the same, the one that loses fewer is better.</summary>
-    public int CardsLost => Halves.Count(half => half.Loses);
+    /// <summary>
+    /// The monsters still to act that will go for someone else once a figure of yours they were after is dead, of those the turn neither
+    /// stops nor likely kills (docs/phase-3-completion-plan.md §3n, N6).
+    /// </summary>
+    public ImmutableArray<MonsterRedirect> Redirects { get; init; } = [];
+
+    /// <summary>
+    /// The cards the turn puts in the lost pile, those a character pays to keep its health from the ground of its own moves included: of two
+    /// turns that score the same, the one that loses fewer is better.
+    /// </summary>
+    public int CardsLost => Halves.Count(half => half.Loses) + GroundCards;
+
+    /// <summary>The cards a character pays to keep from losing all its health to the traps and hazardous terrain on its own moves (docs/phase-3-completion-plan.md §3y).</summary>
+    public int GroundCards { get; init; }
+
+    /// <summary>
+    /// What the cards the turn loses cost, which <see cref="Score"/> has taken off (docs/phase-3-plan.md §3i, Step 3, item 16): the rounds
+    /// they take from the character that the scenario would have used, at what a round of it is worth. 0 while the cards last, and for a
+    /// half whose effects are not priced, which is not charged.
+    /// </summary>
+    public double StaminaCost { get; init; }
+
+    /// <summary>
+    /// The chance the retaliates the turn draws take all the character's health (docs/phase-3-plan.md §3i, D1). <see cref="Score"/> has
+    /// taken off that chance at the price of one lost card, which <see cref="StaminaCost"/> does not include.
+    /// </summary>
+    public double ExhaustChance { get; init; }
+
+    /// <summary>
+    /// What <see cref="Score"/> has added for the player's seeing the draw before the second half (docs/phase-3-completion-plan.md §3t, T1):
+    /// the second half weighed on both outcomes of a first half that may kill, less what it comes to on the likelier board alone. Less than
+    /// nothing when the second half does less on the other board. 0 when no monster was in doubt, and for card choice, which keeps one board.
+    /// </summary>
+    public double Outcomes { get; init; }
+
+    /// <summary>
+    /// What the elements the turn leaves give your other characters this round, or what it takes from them (§3o), which
+    /// <see cref="Score"/> includes; next round's part is in <see cref="NextRound"/>.
+    /// </summary>
+    public double ElementsNow { get; init; }
+
+    /// <summary>The elements the turn leaves or takes that matter to your other characters.</summary>
+    public ImmutableArray<ElementNote> ElementNotes { get; init; } = [];
+
+    /// <summary>What each summon the turn places is worth over the rounds after, which <see cref="NextRound"/> includes (§3q).</summary>
+    public ImmutableArray<SummonNote> SummonNotes { get; init; } = [];
+
+    /// <summary>What the turn's Bless, curses and Strengthen on your own side are worth, one each (§3q).</summary>
+    public ImmutableArray<AllyNote> AllyNotes { get; init; } = [];
+
+    /// <summary>What each persistent bonus the turn leaves on the board is worth over the rounds after, which <see cref="NextRound"/> includes (docs/phase-4-plan.md §4g).</summary>
+    public ImmutableArray<BonusNote> BonusNotes { get; init; } = [];
+
+    /// <summary>The items with abilities of their own the turn uses once its halves are played, each with what it does (§3p).</summary>
+    public ImmutableArray<ItemUse> AfterItems { get; init; } = [];
+
+    /// <summary>The hexes the turn brings the character nearer where it is heading (§3s), which <see cref="Score"/> values; 0 when it heads nowhere.</summary>
+    public int Progress { get; init; }
+
+    /// <summary>The tile of the closed door the turn opens with the whole party at it (§3s); null when it opens none that way.</summary>
+    public (int X, int Y)? Opens { get; init; }
+
+    /// <summary>The items the turn uses, of its halves and after them.</summary>
+    public int ItemsUsed => Halves.Sum(half => half.Value.Used.Length) + AfterItems.Length;
+
+    /// <summary>The board and the shields the halves leave, which an item used after them starts from.</summary>
+    internal (TurnState State, ImmutableDictionary<string, double> Shields)? End { get; init; }
 
     /// <summary>The songs the turn takes the place of; after the cards lost, fewer is better.</summary>
     public int SongsReplaced => Halves.Count(half => half.Value.Replaced != 0);
+
+    /// <summary>The elements the turn uses up; of turns that tie on everything else, the one that leaves more is better (§3o).</summary>
+    public int ElementsUsed => Halves.Sum(half => half.Value.Consumed?.Elements.Length ?? 0);
 }
 
 /// <summary>The turns that were weighed, best first, and how many of the turns the cards allow that was.</summary>
@@ -79,6 +165,12 @@ public sealed record RankedTurns(ImmutableArray<TurnOption> Options, int Weighed
 {
     /// <summary>False when the time ran out first: the best turn may be one that was not weighed.</summary>
     public bool Complete => Weighed == Possible;
+
+    /// <summary>
+    /// Every finished turn the search weighed, the best of each card combination among them: what else could be done, such as hitting
+    /// another of two equal targets (docs/phase-3-party-plan.md §3v, decision 4).
+    /// </summary>
+    public ImmutableArray<TurnOption> Variants { get; init; } = [];
 }
 
 /// <summary>
@@ -104,6 +196,9 @@ public static class GreedyTurn
 
     /// <summary>The least a condition has to save to be named: the figures are shown to one decimal.</summary>
     private const double LeastSaving = 0.05;
+
+    /// <summary>How many of the best turns have Ring of Haste weighed at their end, which plays one more half on each (§3p).</summary>
+    private const int MostHastened = 2;
 
     /// <summary>The most tiles the monsters are asked about when plays tie: a forecast of a busy board takes a quarter of a second.</summary>
     internal const int MostTilesAsked = 5;
@@ -166,8 +261,9 @@ public static class GreedyTurn
 
         // What each turn does before anyone answers costs no forecast, and it is what the best turns have most of.
         var nobody = new ExposureCache(_ => MonsterReply.Total(ImmutableDictionary<string, double>.Empty));
+        var unasked = start.WithOwnPlacements();
         var promising = plans
-            .Select(slots => (Slots: slots, Hope: Play(start, slots, deck, nobody, () => true, commands).Score))
+            .Select(slots => (Slots: slots, Hope: Play(unasked, slots, deck, nobody, () => true, commands).Score))
             .OrderByDescending(plan => plan.Hope)
             .ToList();
 
@@ -179,23 +275,40 @@ public static class GreedyTurn
                 break;
             options.Add(Play(start, slots, deck, exposure, () => clock.Elapsed >= budget, commands));
         }
-        return new RankedTurns([.. BestFirst(options, option => option)], options.Count, plans.Count);
+        return new RankedTurns(WithHaste(options, deck, exposure, commands), options.Count, plans.Count);
+    }
+
+    /// <summary>The turns a question ends with, the best of them with Ring of Haste weighed at their end, best first (§3p).</summary>
+    internal static ImmutableArray<TurnOption> WithHaste(
+        List<TurnOption> options,
+        ImmutableArray<DeckGroup> deck,
+        ExposureCache exposure,
+        CommandRules? commands)
+    {
+        var ranked = BestFirst(options, option => option).ToList();
+        for (var index = 0; index < ranked.Count && index < MostHastened; index++)
+            ranked[index] = ItemPlays.Hastened(ranked[index], deck, exposure, commands);
+        return [.. BestFirst(ranked, option => option)];
     }
 
     /// <summary>
-    /// Best first (docs/phase-3-plan.md §3i): the higher score; of scores that are the same, the one that keeps more, which is fewer lost cards
-    /// and then fewer songs replaced; and then the order they came in.
+    /// Best first (docs/phase-3-plan.md §3i): the higher score; of scores that are the same, the one that keeps more, which is fewer lost cards,
+    /// then fewer songs replaced, then fewer elements used, then fewer items used; and then the order they came in.
     /// </summary>
     internal static IOrderedEnumerable<T> BestFirst<T>(IEnumerable<T> items, Func<T, TurnOption> turnOf) =>
         items
             .OrderByDescending(item => Math.Round(turnOf(item).Score, ScoreDigits))
             .ThenBy(item => turnOf(item).CardsLost)
-            .ThenBy(item => turnOf(item).SongsReplaced);
+            .ThenBy(item => turnOf(item).SongsReplaced)
+            .ThenBy(item => turnOf(item).ElementsUsed)
+            .ThenBy(item => turnOf(item).ItemsUsed);
 
     /// <summary>Whether a turn weighed later is better than one already kept: it scores more, or the same while keeping more.</summary>
     internal static bool Beats(TurnOption later, TurnOption kept) =>
         later.Score > kept.Score + Tie
-        || (later.Score >= kept.Score - Tie && (later.CardsLost, later.SongsReplaced).CompareTo((kept.CardsLost, kept.SongsReplaced)) < 0);
+        || (later.Score >= kept.Score - Tie
+            && (later.CardsLost, later.SongsReplaced, later.ElementsUsed, later.ItemsUsed)
+                .CompareTo((kept.CardsLost, kept.SongsReplaced, kept.ElementsUsed, kept.ItemsUsed)) < 0);
 
     /// <summary>The ways to play the one half a turn has left, best first, with no limit on time.</summary>
     public static ImmutableArray<TurnOption> RankHalf(
@@ -246,7 +359,7 @@ public static class GreedyTurn
                 break;
             options.Add(Play(start, slots, deck, exposure, () => clock.Elapsed >= budget, commands));
         }
-        return new RankedTurns([.. BestFirst(options, option => option)], options.Count, plans.Count);
+        return new RankedTurns(WithHaste(options, deck, exposure, commands), options.Count, plans.Count);
     }
 
     internal sealed record Slot(AbilityCard Card, HalfSlot Which, bool IsDefault)
@@ -257,6 +370,14 @@ public static class GreedyTurn
                 : CardEffects.Of(Which == HalfSlot.Top ? Card.Top : Card.Bottom, Card.Id);
 
         public bool Loses => !IsDefault && (Which == HalfSlot.Top ? Card.TopPile : Card.BottomPile) != CardPile.Discard;
+
+        /// <summary>What the half may use elements for; the default action has none (§3o).</summary>
+        public ImmutableArray<ElementConsume> Consumes => IsDefault ? [] : Printed.Consumes;
+
+        /// <summary>The elements the half infuses; the default action infuses none.</summary>
+        public ImmutableArray<string> Infusions => IsDefault ? [] : Printed.Infusions;
+
+        private CardHalf Printed => Which == HalfSlot.Top ? Card.Top : Card.Bottom;
     }
 
     /// <summary>Every sequence of two halves the cards allow: which card in which slot, each slot its card's half or the default, either order.</summary>
@@ -283,26 +404,44 @@ public static class GreedyTurn
     }
 
     /// <summary>The turn the greedy baseline plays for these slots: each half the best it can be at that moment.</summary>
-    internal static TurnOption Play(TurnState start, Slot[] slots, ImmutableArray<DeckGroup> deck, ExposureCache exposure, Func<bool> hurry, CommandRules? commands)
+    /// <param name="outcomes">What the second half comes to more on both outcomes of the first than on the likelier board (§3t, T1), given the board the first half left; the second half is weighed on one board when null.</param>
+    internal static TurnOption Play(
+        TurnState start,
+        Slot[] slots,
+        ImmutableArray<DeckGroup> deck,
+        ExposureCache exposure,
+        Func<bool> hurry,
+        CommandRules? commands,
+        Func<Reached, double>? outcomes = null)
     {
         var state = start;
         var played = ImmutableArray.CreateBuilder<TurnHalf>();
         var shields = start.OpeningShields;
+        var worth = 0.0;
 
         foreach (var slot in slots)
         {
-            var (play, value) = BestPlay(state, slot.Effects, deck, exposure, shields, hurry);
+            var (play, value) = BestPlay(state, [.. ElementPlays.Of(state, slot, deck)], exposure, shields, hurry);
             var reached = Advance(state, slot, play, value, shields, deck, exposure, commands);
+            if (played.Count == 0 && outcomes is not null)
+                worth = outcomes(reached);
             played.Add(reached.Half);
             (state, shields) = (reached.State, reached.Shields);
         }
-        return Finish(played.ToImmutable(), state, shields, exposure, commands);
+        var option = Finish(played.ToImmutable(), state, shields, exposure, commands);
+        return worth == 0.0 ? option : WithOutcomes(option, worth);
     }
 
-    /// <summary>A half that has been played, and the board and the shields it leaves for the half after it.</summary>
-    internal sealed record Reached(TurnHalf Half, TurnState State, ImmutableDictionary<string, double> Shields);
+    /// <summary>The turn with <paramref name="worth"/> added to its score for the second half's other outcome (§3t, T1).</summary>
+    internal static TurnOption WithOutcomes(TurnOption option, double worth) => option with { Outcomes = worth, Score = option.Score + worth };
 
-    /// <summary>Plays <paramref name="play"/> as the half in <paramref name="slot"/>: what it does, the board after it, and what the summons it commands then do.</summary>
+    /// <summary>A half that has been played, the board and the shields it leaves for the half after it, and the way its commands went.</summary>
+    internal sealed record Reached(TurnHalf Half, TurnState State, ImmutableDictionary<string, double> Shields, CommandWay Way);
+
+    /// <summary>
+    /// Plays <paramref name="play"/> as the half in <paramref name="slot"/>: what it does, the board after it, and what the summons it commands
+    /// then do, the best each can at that moment unless <paramref name="way"/> says how they go.
+    /// </summary>
     internal static Reached Advance(
         TurnState state,
         Slot slot,
@@ -311,23 +450,47 @@ public static class GreedyTurn
         ImmutableDictionary<string, double> shields,
         ImmutableArray<DeckGroup> deck,
         ExposureCache exposure,
-        CommandRules? commands)
+        CommandRules? commands,
+        CommandWay? way = null)
     {
         var steps = Describe(state, play, value);
-        var covered = Shielded(shields, state, value);
-        var commanded = Commanded(HypotheticalBoard.Next(state, value), slot.Effects, commands, deck, exposure, covered);
-        if (commands is not null && commanded.Plays.IsEmpty)
+        var commanded = way ?? CommandedAfter(state, slot, value, shields, deck, exposure, commands);
+        if (commands is not null && commanded.Moves.IsEmpty)
         {
             var instead = commanded.CommandsOthers ? "play the command as printed" : "command no one: nothing it can command is in reach";
             steps = [.. steps.Select(step => step == CommandStep ? instead : step)];
         }
-        var half = new TurnHalf(slot.Card.Id, slot.Which, slot.IsDefault, slot.Loses, slot.Effects, play, value, steps)
+        var half = new TurnHalf(slot.Card.Id, slot.Which, slot.IsDefault, slot.Loses, EffectsOf(slot, value), play, value, steps)
         {
-            Commanded = commanded.Plays,
+            Commanded = [.. commanded.Moves.Select(Told)],
             CommandsOthers = commanded.CommandsOthers,
+            CouldUse = [.. slot.Consumes.SelectMany(consume => consume.Elements).Where(state.Live.Elements.IsAvailable).Distinct()],
         };
-        return new Reached(half, commanded.State, commanded.Shields);
+        return new Reached(half, commanded.State, commanded.Shields, commanded);
     }
+
+    /// <summary>What the summons the half commands do after its own abilities have made <paramref name="value"/>, each its best at that moment.</summary>
+    internal static CommandWay CommandedAfter(
+        TurnState state,
+        Slot slot,
+        PlayValue value,
+        ImmutableDictionary<string, double> shields,
+        ImmutableArray<DeckGroup> deck,
+        ExposureCache exposure,
+        CommandRules? commands) =>
+        Commanded(HypotheticalBoard.Next(state, value), EffectsOf(slot, value), commands, deck, exposure, Shielded(shields, state, value));
+
+    /// <summary>The half's abilities as the play performs them: with what it used elements (§3o) or an item (§3p) for, else as printed.</summary>
+    internal static ImmutableArray<CardEffect> EffectsOf(Slot slot, PlayValue value) =>
+        value.Consumed?.Effects
+        ?? (value.Used.Select(use => use.Effects).FirstOrDefault(effects => !effects.IsDefault) is { IsDefault: false } changed ? changed : slot.Effects);
+
+    /// <summary>A commanded summon's play, as the turn lists it.</summary>
+    private static CommandedPlay Told(CommandedMove move) =>
+        new(move.From.Actor.ClassId, TileText(move.From, move.From.ActorHex), move.Play, move.Value, Describe(move.From, move.Play, move.Value))
+        {
+            Role = move.From.Actor.Role,
+        };
 
     /// <summary>
     /// The turn made of the halves played, scored on the board they leave: damage and healing, less what the monsters are still expected to
@@ -342,46 +505,129 @@ public static class GreedyTurn
         CommandRules? commands)
     {
         var coming = exposure.ComingAfter(state);
+        // The items with abilities of their own used once the halves are played (§3p), each only when it is worth more than keeping it.
+        var extras = ItemPlays.AtEnd(state, shields, exposure);
         // A curse turns some of the attacks still to come into misses, and with Poison it has hits left to come (docs/phase-3-plan.md §3h).
-        var conditions = ConditionPricing.OfTurn(state, coming);
+        // It answers the attacks as they land, those after a summon's death passed on (§3k), which is worked out only when there is one.
+        var cursed = state.Applied.Values.Any(put => put.Contains(CardConditions.Curse));
+        var conditions = ConditionPricing.OfTurn(state, cursed ? SongPricing.Landed(coming, state.Songs, state, shields) : coming);
         // What your summons did before the turn counts in its figures (§3j, A6).
         var values = state.Openings.Select(opening => opening.Value)
             .Concat(halves.SelectMany(half => half.Commanded.Select(commanded => commanded.Value).Prepend(half.Value)))
             .ToList();
+        // A shield against attacks takes its part off what is coming (§3p, I6).
+        var armour = ItemPlays.Armour(state, coming);
         // The retaliates the turn's attacks drew come after the shields, which do not take them off (docs/phase-3-plan.md §3i).
-        var net = Math.Max(0, NetExposure(coming, state, shields) - conditions.ThisRound) + Retaliated(values, state);
-        double damage = values.Sum(v => v.Damage), kills = values.Sum(v => v.Kills) + KilledByWounds(state), healing = values.Sum(v => v.Healing);
+        // The cards' guards of this round take damage off what is coming and deal some back (§3q).
+        var guarded = RoundGuards.Worth(coming, state, state.Guards, shields);
+        // The summons the turn places draw some of the monsters off the party (§3q), judged on the board the turn started on.
+        BoardFigure[] placed = [.. values.SelectMany(value => value.Summoned)];
+        var placement = placed.Length == 0 ? null : SummonWorth.Of(state, placed, exposure.ComingAfter);
+        var drawn = placement is null
+            ? 0
+            : SongPricing.Taken(placement.Before, placement.Start.Songs, placement.Start, shields)
+                - SongPricing.Taken(placement.Coming, placement.Placed.Songs, placement.Placed, shields);
+        var net = Math.Max(0, NetExposure(coming, state, shields) - conditions.ThisRound - guarded.Prevented - drawn - armour) + Retaliated(values, state);
+        double damage = values.Sum(v => v.Damage) + guarded.Dealt, kills = values.Sum(v => v.Kills) + KilledByWounds(state);
+        var healing = values.Sum(v => v.Healing) + extras.Sum(extra => extra.Value.Healing);
         var stops = Disables.On(state.Applied, _ => true).Any();
         if (state.Songs.HasChanged || stops)
         {
             var started = state.Songs.AtStart();
             // What the songs would have dealt had no monster been stopped, so that a stunned one's attacks into a retaliate are given up.
             var untouched = stops ? exposure.ComingAfter(state.WithApplied(Disables.WithoutAll(state.Applied))) : coming;
-            damage += SongPricing.Retaliated(coming, state.Songs, state) - SongPricing.Retaliated(untouched, started, state);
+            damage += SongPricing.RetaliatedAsItLands(coming, state.Songs, state, shields) - SongPricing.RetaliatedAsItLands(untouched, started, state, shields)
+                + SongPricing.Aided(coming, state.Songs, state, nextRound: false) - SongPricing.Aided(untouched, started, state, nextRound: false);
             healing += SongPricing.Healed(state.Songs, state) - SongPricing.Healed(started, state);
         }
 
         // The monsters it kills do nothing next round, and the songs it leaves up are the ones that act then (docs/phase-3-plan.md §3g, Step 2).
         int[] cards = [.. halves.Select(half => half.CardId)];
         var worth = state.Ahead.Worth(state, cards);
-        var later = worth + conditions.Later;
+        // The elements the turn leaves, against those it started with, to your other characters (§3o).
+        var elements = state.ElementWorth.Change(state.Start.Elements, state.Live.Elements);
+        // What the summons' turns after this one come to (§3q).
+        var summons = placement?.Notes ?? [];
+        // Bless, Curse and Strengthen on your own side count on each figure's next attack (§3q).
+        var allyNotes = AllyAttacks.Notes(state, values.SelectMany(value => value.Inflicted));
+        var onAllies = allyNotes.Sum(note => note.Worth);
+        // What the persistent bonuses the turn leaves up do on the rounds after it (docs/phase-4-plan.md §4g).
+        var bonusNotes = BonusWorth.Of(state, coming, values.SelectMany(value => value.Bonuses));
+        var later = worth + conditions.Later + elements.Later + summons.Sum(note => note.Worth) + onAllies + bonusNotes.Sum(note => note.Worth);
 
         // A command that was priced is not left out, and a summon that is not there has nothing to price; one that could pick a monster or another character is.
         var priced = commands is not null && !halves.Any(half => half.CommandsOthers);
         var unpriced = values.SelectMany(v => v.Unpriced).Distinct(StringComparer.Ordinal).Where(type => !priced || type != Command.Type);
-        return new TurnOption(halves, damage, kills, healing, net, damage + healing - net + later, [.. unpriced])
+        // A card the turn loses takes rounds from the character that the scenario would have used; a half the advisor cannot price is not charged.
+        // A card a character pays to keep its health from a trap on its way is lost the same, and from the same piles (§3y, O3).
+        var groundCards = values.Sum(value => value.GroundCards);
+        // Lost cards a play brings back give rounds back (§3q), so they come off what the lost cards cost.
+        var stamina = state.Stamina.Of(halves.Count(half => IsCharged(half, priced)) + groundCards) - state.Stamina.Recovered(values.Sum(value => value.Recovered));
+        // A retaliate that would take all the character's health costs it a card to negate (D1): the chance of that, at the price of one.
+        var exhaust = Exhausted(values, state);
+        // An item's extra counts what it is worth over keeping it, its healing besides, which is in the figure already; the items the halves
+        // used cost what keeping them was worth, and the discarded cards a potion brought back give rounds.
+        var itemsAfter = extras.Sum(extra => extra.Gain - extra.Value.Healing);
+        var kept = values.Sum(value => value.Kept);
+        // Where the character is heading (§3s): the hexes gained, a door opened, a token picked up, and a song of speed for the others.
+        var walked = state.Made.Worth + Walking.Picked(state) + Walking.Speed(state);
+        var score = damage + healing - net + elements.Now + later - stamina - exhaust * state.Stamina.OfOne + itemsAfter - kept
+            + state.Stamina.RecoveredFromDiscard(values.Sum(value => value.Discards)) + walked;
+        return new TurnOption(halves, damage, kills, healing, net, score, [.. unpriced])
         {
             NextRound = later,
+            ElementsNow = elements.Now,
+            ElementNotes = state.ElementWorth.Notes(state.Start.Elements, state.Live.Elements, halves),
+            SummonNotes = summons,
+            AllyNotes = allyNotes,
+            BonusNotes = bonusNotes,
+            StaminaCost = stamina,
+            Progress = state.Made.Hexes,
+            Opens = state.Made.Door >= 0 && state.Goals is { Kind: GoalKind.Door, OthersAtDoor: true } ? state.Board.TileOf(state.Made.Door) : null,
+            GroundCards = groundCards,
+            ExhaustChance = exhaust,
             Savings = stops ? SavingsOf(state, shields, exposure, NetExposure(coming, state, shields), worth, cards) : [],
             Opening = state.Openings,
+            AfterItems = [.. extras.SelectMany(extra => extra.Value.Used)],
+            End = (state, shields),
+            Ground = GroundShare.Sum(values.SelectMany(value => value.Hits).Select(hit => hit.Ground)),
+            Redirects = coming.Redirects.IsEmpty ? [] : [.. coming.Redirects.Where(redirect => StillActs(state, redirect.Monster))],
         };
     }
+
+    /// <summary>
+    /// Whether what was said of the monster's plan before the turn's plays still holds: they put no Stun, Disarm or Immobilize on it and it
+    /// is not more likely dead than not.
+    /// </summary>
+    private static bool StillActs(TurnState end, string monster) =>
+        !Disables.MayChangeWhomItAttacks(end.Applied, monster) && !(end.Casualties.TryGetValue(monster, out var casualty) && casualty.Chance > 0.5);
+
+    /// <summary>
+    /// Whether the turn pays for the card of a half that sends it to the lost pile: not when the half does something the advisor cannot price
+    /// (a summon, Bless), since every such card would then lose to doing nothing (docs/phase-3-plan.md §3i, decision 12). A command it prices does not count.
+    /// </summary>
+    private static bool IsCharged(TurnHalf half, bool commandsPriced) =>
+        half.Loses && half.Value.Unpriced.All(type => commandsPriced && type == Command.Type);
+
+    /// <summary>
+    /// The chance the retaliates the turn draws take all the health a character had when it started (docs/phase-3-plan.md §3i, D1). A summon
+    /// is not counted: it cannot pay a card to stay, so its retaliate death is in what it still does (§3j, A5).
+    /// </summary>
+    internal static double Exhausted(IReadOnlyList<PlayValue> values, TurnState end) =>
+        end.Stamina.OfOne <= 0
+            ? 0
+            : values
+                .Where(value => end.Live.Figures[value.Attacker].Role == FigureRole.Player)
+                .GroupBy(value => value.Attacker)
+                .Sum(attacker => PlayValues.ExhaustedBy(
+                    attacker.SelectMany(value => value.Hits),
+                    end.Start.Figures[attacker.Key].Health - (int)Math.Round(attacker.Sum(value => value.GroundTaken))));
 
     /// <summary>What the retaliates take off the party over the turn: each attacker's, capped at the most it had to lose (<see cref="MostToLose"/>).</summary>
     private static double Retaliated(IReadOnlyList<PlayValue> values, TurnState end) =>
         values
             .GroupBy(value => value.Attacker)
-            .Sum(attacker => PlayValues.AtMost(attacker.Sum(value => value.RetaliateTaken), MostToLose(end, attacker.Key)));
+            .Sum(attacker => PlayValues.AtMost(attacker.Sum(value => value.RetaliateTaken + value.GroundTaken), MostToLose(end, attacker.Key)));
 
     /// <summary>
     /// The health the attacker had when the turn started; for a summon, with what the turn healed it too, since the monsters are then
@@ -443,7 +689,7 @@ public static class GreedyTurn
     /// The live line lists the players, then their summons, then the monsters, and only a monster is ever taken off the board, so the
     /// character and the summons keep their places in it through every play.
     /// </remarks>
-    private static (ImmutableArray<CommandedPlay> Plays, TurnState State, ImmutableDictionary<string, double> Shields, bool CommandsOthers) Commanded(
+    private static CommandWay Commanded(
         TurnState state,
         ImmutableArray<CardEffect> effects,
         CommandRules? commands,
@@ -451,9 +697,9 @@ public static class GreedyTurn
         ExposureCache exposure,
         ImmutableDictionary<string, double> shields)
     {
-        var plays = ImmutableArray.CreateBuilder<CommandedPlay>();
+        var moves = ImmutableArray.CreateBuilder<CommandedMove>();
         if (commands is null)
-            return (plays.ToImmutable(), state, shields, false);
+            return new CommandWay([], state, shields, false);
 
         var character = state.ActorIndex;
         var others = false;
@@ -462,25 +708,28 @@ public static class GreedyTurn
             // Whom it can pick is settled before the first of them acts.
             var pick = commands.PickedBy(command, state.WithLive(state.Live, character));
             others |= pick.CanPickOthers;
-            var waiting = pick.Summons.ToList();
+            var waiting = pick.Figures.ToList();
             for (var taken = 0; taken < pick.Most && waiting.Count > 0; taken++)
             {
+                var commanding = state.WithLive(state.Live, character);
                 var chosen = waiting.Count <= pick.Most - taken
-                    ? CommandedPlayOf(state, waiting[0], command, commands, deck, exposure, shields)
+                    ? CommandedPlayOf(commanding, waiting[0], command, commands, deck, exposure, shields)
                     : waiting
-                        .Select(index => CommandedPlayOf(state, index, command, commands, deck, exposure, shields))
+                        .Select(index => CommandedPlayOf(commanding, index, command, commands, deck, exposure, shields))
                         .MaxBy(candidate => WorthNow(candidate.State, candidate.Value, exposure, shields));
                 var (summonState, play, value) = chosen;
                 waiting.Remove(summonState.ActorIndex);
-                plays.Add(new CommandedPlay(summonState.Actor.ClassId, TileText(summonState, summonState.ActorHex), play, value, Describe(summonState, play, value)));
+                moves.Add(new CommandedMove(summonState, play, value, shields));
                 shields = Shielded(shields, summonState, value);
                 state = HypotheticalBoard.Next(summonState, value);
             }
         }
-        return (plays.ToImmutable(), state.WithLive(state.Live, character), shields, others);
+        return new CommandWay(moves.ToImmutable(), state.WithLive(state.Live, character), shields, others);
     }
 
-    /// <summary>The best play of the summon at <paramref name="index"/> under the command, and the state it is made from.</summary>
+    /// <summary>The best play of the figure at <paramref name="index"/> under the command, and the state it is made from.</summary>
+    /// <param name="state">The board when the command is played, for the character who commands.</param>
+    /// <param name="deck">The commanding character's modifier deck; an ally draws from its own.</param>
     private static (TurnState State, Play Play, PlayValue Value) CommandedPlayOf(
         TurnState state,
         int index,
@@ -490,12 +739,12 @@ public static class GreedyTurn
         ExposureCache exposure,
         ImmutableDictionary<string, double> shields)
     {
-        var summonState = state.WithLive(state.Live, index);
-        var nested = Command.For(command, commands.Summons[summonState.Actor.ClassId]);
-        // A summon's own safety is not asked of the monsters: a character can have five, and a forecast for each tile of each would take
-        // the whole budget. What it does to the monsters is what the card is for, so ties between its plays are left to staying put.
-        var (play, value) = BestPlay(summonState, nested, deck, exposure, shields, hurry: () => true);
-        return (summonState, play, value);
+        var commanded = state.WithLive(state.Live, index);
+        var nested = commands.PlayedBy(command, commanded.Actor);
+        // A commanded figure's own safety is not asked of the monsters: a character can have five summons, and a forecast for each tile of
+        // each would take the whole budget. What it does to the monsters is what the card is for, so ties are left to staying put.
+        var (play, value) = BestPlay(commanded, nested, commands.DeckFor(state, index, deck), exposure, shields, hurry: () => true);
+        return (commanded, play, value);
     }
 
     /// <summary><see cref="Benefit"/>, asking the monsters only when the play's worth rests on what they do.</summary>
@@ -506,28 +755,89 @@ public static class GreedyTurn
     internal static ImmutableArray<string> Describe(TurnState state, Play play, PlayValue value)
     {
         var at = state.ActorHex;
-        var hits = 0; // the value's hits are in the order of the attacks, each in the order of its targets
+        // The value's hits of the attacks are in the order of the attacks, each in the order of its targets; a push alone has its own.
+        var attackHits = value.Hits.Where(hit => !hit.ByPushAlone && !hit.Direct).ToList();
+        var hits = 0;
+        var now = state; // as the pushes so far leave it, which names a monster where it stands by then
+        var walked = 0; // the health the ground of the moves so far took off a character
         var steps = ImmutableArray.CreateBuilder<string>();
+        steps.AddRange(value.Used.Where(use => !use.Effects.IsDefault).Select(use => $"use {use.Name}: {use.What}"));
         foreach (var step in play.Steps)
         {
             switch (step)
             {
                 case MoveStep move:
-                    steps.Add(move.To == at ? "stay put" : $"move to {TileText(state, move.To)}");
+                    steps.Add(move.To == at ? "stay put" : $"move to {TileText(state, move.To)}{WalkText(state, move.Way, ref walked)}");
                     at = move.To;
                     break;
-                case TargetStep { Targets.IsEmpty: true } none:
+                case SwapStep { First: < 0 }:
+                    steps.Add("skip the swap");
+                    break;
+                case SwapStep swap:
+                    steps.Add($"swap {Named(now, [swap.First, swap.Second], "with")}");
+                    break;
+                case TargetStep { Type: "RecoverLostCards", Targets.IsEmpty: false } recovery:
+                    steps.Add($"recover up to {recovery.Amount} lost cards");
+                    break;
+                case TargetStep { Type: "RemoveConditions", Targets.IsEmpty: false } cure:
+                    steps.Add($"remove the conditions from {Named(now, cure.Targets)}");
+                    break;
+                // An enemy's move with no enemy to take it has its own words, further down.
+                case TargetStep { Targets.IsEmpty: true } none when none.Type != Command.Type:
                     steps.Add($"skip the {none.Type.ToLowerInvariant()}");
                     break;
                 case TargetStep { Type: "Attack" } attack:
-                    var struck = value.Hits.Skip(hits).Take(attack.Targets.Length).ToList();
+                    var struck = attackHits.Skip(hits).Take(attack.Targets.Length).ToList();
                     hits += attack.Targets.Length;
                     // A summon's targets are listed in the order it attacks them in, which for the ones you pick is part of the advice.
                     var inOrder = attack with { Targets = [.. struck.Select(hit => hit.Figure)] };
-                    steps.Add(Aimed(state, inOrder) + RetaliateText(struck) + OtherKillText(state, inOrder.Targets));
+                    var (attackPushes, pushedOn) = PushText(now, attack.Pushes, value);
+                    var alsoPushed = attack.Pushes.Length switch
+                    {
+                        0 => "",
+                        _ when attack.Targets.Length == 1 => $" and {Verb(attack.Pushes[0])} it to {attackPushes[0].Way}",
+                        _ => $", and {Verb(attack.Pushes[0])} {string.Join(", then ", attackPushes.Select(push => $"the {push.Whom} to {push.Way}"))}",
+                    };
+                    steps.Add(Aimed(now, inOrder) + alsoPushed + RetaliateText(struck) + OtherKillText(now, inOrder.Targets));
+                    now = pushedOn;
+                    break;
+                case SummonStep { Figures.IsEmpty: true }:
+                    steps.Add("place no summon");
+                    break;
+                case SummonStep summon:
+                    steps.Add($"summon {string.Join(" and ", summon.Figures.Select(figure => $"{now.NameOf(figure)} at {TileText(now, now.Board.HexOf(figure.X, figure.Y))}"))}");
+                    break;
+                case TargetStep { Type: "Retaliate" } answer:
+                    steps.Add($"retaliate {answer.Amount} on {Named(now, answer.Targets)}");
+                    break;
+                case TargetStep { Type: "AttackersGainDisadvantage" } shy:
+                    steps.Add($"attacks on {Named(now, shy.Targets)} have disadvantage");
+                    break;
+                case TargetStep { Type: "PreventDamage" } prevent:
+                    steps.Add($"prevent the next {(prevent.Amount == 1 ? "damage" : $"{prevent.Amount} damages")} to {Named(now, prevent.Targets, "or")}");
+                    break;
+                case TargetStep { Type: "Damage" } harm:
+                    steps.Add($"deal {harm.Amount} damage to {Named(now, harm.Targets)}");
+                    break;
+                case TargetStep { Type: "Kill" } kill:
+                    steps.Add($"kill {Named(now, kill.Targets)}");
+                    break;
+                case TargetStep { Type: "Push" or "Pull" } shove:
+                    var (shoves, shovedOn) = PushText(now, shove.Pushes, value);
+                    steps.Add($"{shove.Type.ToLowerInvariant()} {string.Join(", then ", shoves.Select(push => $"{push.Whom} to {push.Way}"))}");
+                    now = shovedOn;
+                    break;
+                case TargetStep { Type: Command.Type } steer:
+                    var (walks, walkedOn) = PushText(now, steer.Pushes, value);
+                    steps.Add(walks.Count == 0 ? "move no enemy" : $"move {string.Join(", then ", walks.Select(walk => $"{walk.Whom} to {walk.Way}"))}");
+                    now = walkedOn;
                     break;
                 case TargetStep aimed:
-                    steps.Add(Aimed(state, aimed));
+                    var (aimedPushes, aimedOn) = PushText(now, aimed.Pushes, value);
+                    steps.Add(Aimed(now, aimed) + (aimedPushes.Count == 0
+                        ? ""
+                        : $", and {Verb(aimed.Pushes[0])} {string.Join(", then ", aimedPushes.Select(push => $"the {push.Whom} to {push.Way}"))}"));
+                    now = aimedOn;
                     break;
                 case UnchosenStep { Type: Command.Type }:
                     steps.Add(CommandStep);
@@ -535,12 +845,76 @@ public static class GreedyTurn
                 case SongStep sung:
                     steps.Add(SongText.Of(sung));
                     break;
+                case BonusStep bonus:
+                    steps.Add(PersistentBonuses.Words(bonus.Bonus));
+                    break;
                 default:
                     steps.Add($"{step.Type} as printed");
                     break;
             }
         }
         return steps.ToImmutable();
+    }
+
+    private static string Verb(FigurePush push) => push.Pulls ? "pull" : "push";
+
+    /// <summary>Each figure by name and tile, as an attack names its targets.</summary>
+    private static string Named(TurnState state, ImmutableArray<int> targets, string joined = "and") =>
+        string.Join($" {joined} ", targets.Select(target => $"{state.NameOf(target)} at {TileText(state, state.HexOf(target))}"));
+
+    /// <summary>
+    /// What a move of the acting figure's own goes through (docs/phase-3-completion-plan.md §3y, O4), as a push's way is said: " through a trap
+    /// (3)". A character that would lose all its health to it is told that it costs a card, and <paramref name="walked"/> is the health the
+    /// moves before it took, which it adds to when this one does not.
+    /// </summary>
+    private static string WalkText(TurnState state, GroundOnWay? way, ref int walked)
+    {
+        if (way is null)
+            return "";
+        var said = OnTheWay(way);
+        if (state.Actor.Role != FigureRole.Player || state.Actor.Health <= 0)
+            return said;
+        if (way.Damage < state.Actor.Health - walked)
+        {
+            walked += way.Damage;
+            return said;
+        }
+        return $"{said}, which costs a card: it would take all your health";
+    }
+
+    /// <summary>
+    /// Each push in words, in the order made: whom, by name and the tile it is on then, and where to, with what is on the way (§3j, C7), as
+    /// "(4,3) through a trap (8)". The board returned is as the pushes leave it, with the traps the play's likelier outcome sets off gone.
+    /// </summary>
+    private static (List<(string Whom, string Way)> Pushes, TurnState After) PushText(TurnState state, ImmutableArray<FigurePush> pushes, PlayValue value)
+    {
+        var said = new List<(string, string)>();
+        var now = state;
+        foreach (var push in pushes)
+        {
+            var whom = $"{now.NameOf(push.Figure)} at {TileText(now, now.HexOf(push.Figure))}";
+            said.Add((whom, $"{TileText(now, push.To)}{OnTheWay(GroundOnWay.Of(now, push))}"));
+            var sprung = value.Pushed.FirstOrDefault(done => done.Figure == push.Figure && done.To == push.To)?.Sprung ?? [];
+            now = now.Pushed(push.Figure, push.To, sprung);
+        }
+        return (said, now);
+    }
+
+    /// <summary>" through a trap (8)": the traps and hazardous terrain on a push's way, and what they do to a figure that goes all of it.</summary>
+    private static string OnTheWay(GroundOnWay ground)
+    {
+        var traps = ground.Entered.Count(one => one.Hit.IsTrap);
+        var hazard = ground.Entered.Any(one => !one.Hit.IsTrap);
+        if (traps == 0 && !hazard)
+            return "";
+        var trapped = traps == 1 ? "a trap" : $"{traps} traps";
+        var through = (traps, hazard) switch
+        {
+            (0, _) => "hazardous terrain",
+            (_, false) => trapped,
+            _ => $"{trapped} and hazardous terrain",
+        };
+        return ground.Damage > 0 ? $" through {through} ({ground.Damage})" : $" through {through}";
     }
 
     /// <summary>An ability aimed at figures, with what it does to them besides: what a heal cures, and the conditions it puts on them (§3h).</summary>
@@ -613,13 +987,20 @@ public static class GreedyTurn
         ImmutableArray<DeckGroup> deck,
         ExposureCache exposure,
         ImmutableDictionary<string, double> shields,
+        Func<bool> hurry) =>
+        BestPlay(state, [.. PlayValues.OfEach(state, effects, deck)], exposure, shields, hurry);
+
+    /// <summary>The same, of the plays already priced.</summary>
+    private static (Play Play, PlayValue Value) BestPlay(
+        TurnState state,
+        List<(Play Play, PlayValue Value)> priced,
+        ExposureCache exposure,
+        ImmutableDictionary<string, double> shields,
         Func<bool> hurry)
     {
-        var priced = LegalPlays.Of(state, effects).Select(play => (Play: play, Value: PlayValues.Of(state, effects, play, deck))).ToList();
-
         // Only some plays need to know what is coming to be weighed, so the monsters are not asked about a half that has none.
-        var expected = priced.Any(pair => AsksTheMonsters(state, pair.Value)) ? exposure.On(state.Live) : null;
-        var candidates = priced.Select(pair => (pair.Play, pair.Value, Benefit: Benefit(state, pair.Value, expected, shields))).ToList();
+        var weighing = new PlayWeighing(state, shields, new Lazy<Expected>(() => exposure.On(state.Live)));
+        var candidates = priced.Select(pair => (pair.Play, pair.Value, Benefit: weighing.Of(pair.Value))).ToList();
 
         var best = candidates.Max(candidate => candidate.Benefit);
         var tied = candidates
@@ -635,10 +1016,12 @@ public static class GreedyTurn
         if (hurry() || NetExposure(exposure.On(state.Live).With(state, state.Applied), state, shields) <= Tie)
             return (fallback.Play, fallback.Value);
 
-        // Each question costs a forecast, so only the few likeliest are asked: staying, then the tiles farthest from the enemies.
+        // Each question costs a forecast, so only the few likeliest are asked: staying, then the tiles farthest from the enemies. Plays that
+        // push come after those that don't, so that the many ways of a push don't take the places of the tiles.
         var farFromFoes = FarFromFoes(state);
         var asked = tied
-            .OrderBy(candidate => candidate.Play.EndHex == state.ActorHex ? 0 : 1)
+            .OrderBy(candidate => candidate.Value.Pushed.IsEmpty ? 0 : 1)
+            .ThenBy(candidate => candidate.Play.EndHex == state.ActorHex ? 0 : 1)
             .ThenByDescending(candidate => farFromFoes(candidate.Play.EndHex))
             .Take(MostTilesAsked);
 
@@ -686,40 +1069,10 @@ public static class GreedyTurn
     internal static bool AsksTheMonsters(TurnState state, PlayValue value) =>
         value.NeedsForecast || value.Heals.Any(heal => state.Live.Figures[heal.Figure].Role == FigureRole.HeroSummon);
 
-    /// <summary>
-    /// What a play does now: its damage and healing, the damage still to take that its shields, its song, its cures and the conditions it
-    /// puts on monsters take off (and the Poison it puts on the party and the health it gives a summon add), what the song it sings deals or
-    /// heals more than the one it replaces, what the song or the conditions do for next round, and what the Poison and curses it puts on
-    /// monsters are worth. <paramref name="expected"/> is needed only when <see cref="AsksTheMonsters"/>. A kill's next round is not here:
-    /// a half is chosen by what it does, and the turn is scored with it (<see cref="Finish"/>).
-    /// </summary>
-    /// <param name="expected">What the monsters are expected to do on the board the play is made from, or on the one before it.</param>
-    internal static double Benefit(TurnState state, PlayValue value, Expected? expected, ImmutableDictionary<string, double> shields)
-    {
-        var applied = value.HindersMonsters ? HypotheticalBoard.AppliedAfter(state, value) : state.Applied;
-        var coming = expected?.With(state, applied);
-        // What a target retaliates with is damage taken, so a play that is worth less than it costs is not taken for free.
-        var done = value.Damage + value.Healing + ConditionPricing.OfPlay(state, value, coming) - value.RetaliateTaken;
-        if (!AsksTheMonsters(state, value))
-            return done;
-
-        var before = expected!.With(state, state.Applied);
-        var covered = Shielded(shields, state, value);
-        var songs = state.Songs.After(value, state.Actor.ClassId);
-        var after = HypotheticalBoard.WithPartyConditions(HypotheticalBoard.Cured(state.Live, value.Cleansed), value.Inflicted);
-        // The forecast in hand was made before the play, so Poison's 1 comes off whoever it cures and goes on whoever it poisons.
-        IReadOnlyList<string> cured = [.. HypotheticalBoard.PoisonTakenOff(state.Live, after), .. SongPricing.CuredBySongs(songs, state, after)];
-        var absorbed = SongPricing.Taken(before, state.Songs, state, shields)
-            - SongPricing.Taken(
-                coming!, songs, state, covered,
-                cured: cured, poisoned: HypotheticalBoard.PoisonPutOn(state.Live, after), summonsOn: HypotheticalBoard.Healed(state.Live, value.Heals));
-        var sung = value.ChangesSongs || value.HindersMonsters
-            ? SongPricing.Retaliated(coming!, songs, state) - SongPricing.Retaliated(before, state.Songs, state)
-                + SongPricing.Healed(songs, state) - SongPricing.Healed(state.Songs, state)
-            : 0.0;
-        var changesNextRound = value.ChangesSongs || !value.Cleansed.IsEmpty || value.PoisonsParty || value.HindersMonsters;
-        return done + absorbed + sung + (changesNextRound ? state.Ahead.Change(state, songs, after, applied) : 0.0);
-    }
+    /// <summary>What one play does now, weighed on its own (<see cref="PlayWeighing"/>, which weighs the plays of a half together).</summary>
+    /// <param name="expected">What the monsters are expected to do on the board the play is made from, or on the one before it; needed only when <see cref="AsksTheMonsters"/>.</param>
+    internal static double Benefit(TurnState state, PlayValue value, Expected? expected, ImmutableDictionary<string, double> shields) =>
+        new PlayWeighing(state, shields, new Lazy<Expected>(() => expected!)).Of(value);
 
     internal static ImmutableDictionary<string, double> Shielded(ImmutableDictionary<string, double> shields, TurnState state, PlayValue value) =>
         value.Shields.Aggregate(shields, (total, gain) =>
@@ -743,10 +1096,16 @@ public static class GreedyTurn
 
         /// <summary>
         /// What tells one arrangement of figures, health and the party's conditions from another: the monsters' reply is the same for the
-        /// same key. The monsters' own conditions are not in it: no play changes them on the board.
+        /// same key. Of the monsters' own conditions only Sleep is in it, the one a play changes on the board, by waking them. Who each
+        /// monster is, is in it, since the reply names it, and a push can move one onto the tile another of its class stood on.
         /// </summary>
         public static string KeyOf(LiveBoard board) =>
-            string.Join('|', board.Figures.Select(figure => $"{(int)figure.Role}:{figure.ClassId}:{figure.X},{figure.Y}:{figure.Health}{PartyConditions(figure)}"));
+            string.Join('|', board.Figures.Select(figure => $"{(int)figure.Role}:{figure.ClassId}:{figure.X},{figure.Y}:{figure.Health}{(figure.Shield > 0 ? $"+{figure.Shield}" : "")}{Who(figure)}{PartyConditions(figure)}"))
+            + board.SprungKey()
+            + board.Elements.Key();
+
+        private static string Who(BoardFigure figure) =>
+            figure.Role == FigureRole.Monster ? $":{figure.Id}{(figure.Has("Sleep") ? ":Sleep" : "")}" : "";
 
         /// <summary>A party figure's conditions can change what the monsters do to it (Poison), and a heal takes them off.</summary>
         private static string PartyConditions(BoardFigure figure) =>
@@ -762,7 +1121,7 @@ public static class GreedyTurn
             _known.GetOrAdd(KeyOf(board), _ => new Lazy<MonsterReply>(() => forecast(board), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
 
         /// <summary>What the monsters are expected to do on the board as it stands, ready to be asked about with conditions on them.</summary>
-        public Expected On(LiveBoard board) => _expected.GetOrAdd(KeyOf(board), _ => new Expected(ReplyOf(board), board));
+        public Expected On(LiveBoard board) => _expected.GetOrAdd(KeyOf(board), _ => new Expected(ReplyOf(board), board, ReplyOf));
 
         /// <summary>
         /// What the monsters are still expected to do after the plays of <paramref name="state"/>, with the conditions they put on monsters
@@ -773,32 +1132,24 @@ public static class GreedyTurn
         public Coming ComingAfter(TurnState state)
         {
             if (state.Casualties.IsEmpty)
-                return CountingSummons(On(state.Live).With(state, state.Applied), state);
+                return On(state.Live).With(state, state.Applied);
 
             var board = state.LiveWithCasualties();
             var reply = ReplyOf(board);
             if (reply.ByMonster is null)
-                return CountingSummons(On(state.Live).With(state, state.Applied), state);
-            var dying = Wounds.DieBeforeActing(state.Live, state.Applied, state.Acted);
-            return CountingSummons(
-                Coming.WeighedBy(
-                    Disables.Applied(reply, state.Applied, monster => !state.Acted.Contains(monster)),
-                    board,
-                    monster => dying.Contains(monster) ? 0.0 : state.Casualties.TryGetValue(monster, out var casualty) ? casualty.CountedInReply : 1.0),
-                state);
-        }
+                return On(state.Live).With(state, state.Applied);
 
-        /// <summary>
-        /// The reply with a summon retaliate may have killed taking only its share of it (§3j, A5). The reply tells summons apart by class
-        /// alone, so two of one class each take the average of their shares.
-        /// </summary>
-        private static Coming CountingSummons(Coming coming, TurnState state) =>
-            state.Wear.IsEmpty
-                ? coming
-                : coming.Counting(state.Live.Figures
-                    .Select((figure, index) => (Figure: figure, Index: index))
-                    .Where(pair => pair.Figure.Role == FigureRole.HeroSummon)
-                    .GroupBy(pair => pair.Figure.ClassId)
-                    .ToImmutableDictionary(group => group.Key, group => group.Average(pair => state.ShareAlive(pair.Index))));
+            var dying = Wounds.DieBeforeActing(state.Live, state.Applied, state.Acted);
+            Coming Made(MonsterReply from, LiveBoard on) => Coming.WeighedBy(
+                Disables.Applied(from, state.Applied, monster => !state.Acted.Contains(monster)),
+                on,
+                monster => dying.Contains(monster) ? 0.0 : state.Casualties.TryGetValue(monster, out var casualty) ? casualty.CountedInReply : 1.0);
+
+            return Made(reply, board).RemadeBy(figures =>
+            {
+                var rest = Coming.BoardWithout(board, figures);
+                return Made(ReplyOf(rest), rest);
+            });
+        }
     }
 }

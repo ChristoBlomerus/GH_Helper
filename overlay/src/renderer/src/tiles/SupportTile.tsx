@@ -1,11 +1,14 @@
 import type { TileSet } from '../../../shared/protocol'
 import { percent } from './format'
 import { Note, ResumedNote, RowName, TileShell } from './parts'
+import { RecordMark } from './RecordMark'
 
 interface SupportTileProps {
   tile: TileSet['support']
   /** The round the journal began at when the game was resumed mid-scenario; the totals start there. */
   resumedAtRound?: number | null
+  /** The campaign's records (§4l): a star beside a shield or heal figure that beats its character's best. */
+  records?: TileSet['records']
 }
 
 /** An assist figure keeps its colour only when there is something to show; a zero is muted like the other empty counts. */
@@ -15,7 +18,11 @@ function assistClass(base: string, value: number): string {
 }
 
 /** What the party did to keep itself standing: damage shielded, healing landed, and who took the hits. */
-export function SupportTile({ tile, resumedAtRound }: SupportTileProps): React.JSX.Element {
+export function SupportTile({
+  tile,
+  resumedAtRound,
+  records
+}: SupportTileProps): React.JSX.Element {
   if (tile.rows.length === 0) {
     return (
       <TileShell id="support" title="Support">
@@ -62,8 +69,14 @@ export function SupportTile({ tile, resumedAtRound }: SupportTileProps): React.J
           {tile.rows.map((row) => (
             <tr key={row.id}>
               <RowName name={row.name} isSummon={row.isSummon} />
-              <td className="t-num t-big t-steel">{row.damageShielded}</td>
-              <td className="t-num t-big t-moss">{row.healingLanded}</td>
+              <td className="t-num t-big t-steel">
+                {row.damageShielded}
+                <RecordMark records={records} classId={row.id} stat="shielded" />
+              </td>
+              <td className="t-num t-big t-moss">
+                {row.healingLanded}
+                <RecordMark records={records} classId={row.id} stat="healing" />
+              </td>
               <td className="t-num t-big t-rose t-cleanses">{row.cleanses}</td>
               <td className="t-num">
                 <span className={assistClass('t-assist-shield t-steel', row.shieldAssist)}>

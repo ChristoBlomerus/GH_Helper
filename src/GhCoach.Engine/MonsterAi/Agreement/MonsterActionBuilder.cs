@@ -30,7 +30,8 @@ public static class MonsterActionBuilder
     };
 
     /// <param name="moveOverride">The move the game reported for this turn (the event's strength), preferred over the rules' arithmetic.</param>
-    public static ActionResult Build(RulesDatabase rules, BoardFigure monster, int cardId, int? moveOverride = null)
+    /// <param name="bonus">What the card gets from the elements on the board (§3o); nothing by default.</param>
+    public static ActionResult Build(RulesDatabase rules, BoardFigure monster, int cardId, int? moveOverride = null, MonsterBonus bonus = default)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(monster);
@@ -65,11 +66,11 @@ public static class MonsterActionBuilder
         if (order is ["Attack", "Move"])
             return ActionResult.Not("card attacks before it moves");
 
-        // A stunned monster draws its card but does nothing with it.
-        if (monster.Has("Stun"))
+        // A stunned or sleeping monster draws its card but does nothing with it.
+        if (monster.Has("Stun") || monster.Has("Sleep"))
             return ActionResult.Of(Plain(0, 0, 0, false, false, false));
 
-        var moveDistance = moveOverride ?? (move is null ? 0 : Math.Max(0, stats.Move + (move.Amount ?? 0)));
+        var moveDistance = moveOverride ?? (move is null ? 0 : Math.Max(0, stats.Move + (move.Amount ?? 0) + bonus.Move));
         if (monster.Has("Immobilize"))
             moveDistance = 0;
         var jumping = move is not null && move.Body.Bool("Jump");
@@ -84,11 +85,12 @@ public static class MonsterActionBuilder
             return ActionResult.Not($"attack filter {filter}");
 
         var range = attack.Body.Bool("RangeIsBase") ? attack.Body.Int("Range") ?? 0 : Math.Max(0, stats.Range + (attack.Body.Int("Range") ?? 0));
+        range = Math.Max(0, range + bonus.Range);
         var targets = attack.Body.Bool("TargetIsBase") ? attack.Body.Int("Target") ?? 1 : stats.Target + (attack.Body.Int("Target") ?? 0);
-        targets = Math.Max(1, targets);
+        targets = Math.Max(1, bonus.TargetsInstead ?? targets + bonus.Targets);
 
         var action = Plain(moveDistance, range, targets, flying, jumping, muddled);
-        if (attack.Body.Str("AreaEffect") is { Length: > 0 } area)
+        if ((bonus.Area ?? attack.Body.Str("AreaEffect")) is { Length: > 0 } area)
         {
             if (!AreaPattern.TryParse(area, out var offsets, out var selfIndex))
                 return ActionResult.Not($"area pattern '{area}' not understood");
@@ -104,7 +106,7 @@ public static class MonsterActionBuilder
     /// The attack value of the card's attack for this monster: its attack stat plus the card's delta, or the card's own value when it
     /// says <c>StrengthIsBase</c>. Null when the card has no attack or the rules lack the card or the monster. Before attack modifiers.
     /// </summary>
-    public static int? AttackStrength(RulesDatabase rules, BoardFigure monster, int cardId)
+    public static int? AttackStrength(RulesDatabase rules, BoardFigure monster, int cardId, MonsterBonus bonus = default)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(monster);
@@ -117,7 +119,7 @@ public static class MonsterActionBuilder
 
         var stats = monsterClass.StatsByLevel.TryGetValue(monster.Level, out var atLevel) ? atLevel : monsterClass.StatsByLevel.Values.Last();
         var delta = attack.Amount ?? 0;
-        return Math.Max(0, attack.Body.Bool("StrengthIsBase") ? delta : stats.Attack + delta);
+        return Math.Max(0, (attack.Body.Bool("StrengthIsBase") ? delta : stats.Attack + delta) + bonus.Attack);
     }
 
     private static MonsterAction Plain(int move, int range, int targets, bool flying, bool jumping, bool muddled) =>

@@ -13,6 +13,7 @@ namespace GhCoach.Engine.Tests.Advisor;
 /// is not accuracy (a player has reasons the score does not know, like the lost pile), so it is reported and not asserted. Skipped unless
 /// GHCOACH_JOURNAL_DIR and GHCOACH_EXPORT_DIR are set, like the other real tests.
 /// </summary>
+[Collection(LatencyCollection.Name)]
 public sealed class CardSelectionRealTests(RealExportFixture fixture, ITestOutputHelper output) : IClassFixture<RealExportFixture>
 {
     private const string JournalVariable = "GHCOACH_JOURNAL_DIR";
@@ -190,6 +191,13 @@ public sealed class CardSelectionRealTests(RealExportFixture fixture, ITestOutpu
         }
 
         var pairs = advice.Ranked.Pairs;
+        // A hand of one card or none has no pair to read the choice against: only its rests are advised (§3r).
+        if (pairs.IsEmpty)
+        {
+            unavailable["rests only"] = unavailable.GetValueOrDefault("rests only") + 1;
+            return;
+        }
+
         var index = pairs.ToList().FindIndex(pair => Same(pair, chosen));
         rows.Add(new Row(selection.Round, classId, clock.Elapsed.TotalMilliseconds, advice.Ranked.Possible, advice.Ranked.Cut, advice.Ranked.Complete, index < 0 ? null : index + 1, index < 0 ? null : pairs[index], pairs[0]));
     }

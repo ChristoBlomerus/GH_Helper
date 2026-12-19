@@ -42,6 +42,7 @@ public static class HypotheticalBoard
     private const double MoreLikelyThanNot = 0.5;
     private const double Certain = 1 - 1e-9;
     private const double Never = 1e-9;
+    private const string Sleep = "Sleep";
 
     /// <summary>The state after the acting figure has made <paramref name="value"/>'s play. The state it is made from is left as it was.</summary>
     public static TurnState Next(TurnState state, PlayValue value) => Made(state, value, Strike);
@@ -66,26 +67,115 @@ public static class HypotheticalBoard
 
         var gone = new HashSet<int>();
         var casualties = state.Casualties.ToBuilder();
+        // The pushes come first, so that what the hits leave, and what is kept of a monster that may be dead, stands where it was pushed to.
+        foreach (var push in value.Pushed)
+        {
+            var (toX, toY) = state.Board.TileOf(push.To);
+            figures[push.Figure] = figures[push.Figure] with { X = toX, Y = toY };
+            if (casualties.TryGetValue(MonsterReply.KeyOf(figures[push.Figure]), out var casualty))
+                casualties[MonsterReply.KeyOf(figures[push.Figure])] = casualty with { Standing = casualty.Standing with { X = toX, Y = toY } };
+        }
+        Wake(state, figures, value);
         foreach (var hit in value.Hits)
             strike(figures, gone, casualties, hit);
+        // What the actor's own moves did to it (docs/phase-3-completion-plan.md §3y, O2): the health the ground took, which a character that
+        // would lose all of it pays a card for instead (and so it keeps it), and what the traps put on it. A summon's wear says what it lost.
+        var walker = state.ActorIndex;
+        if (value.GroundTaken > 0 && figures[walker].Role == FigureRole.Player && figures[walker].Health > 0)
+            figures[walker] = figures[walker] with { Health = Math.Max(1, figures[walker].Health - (int)Math.Round(value.GroundTaken, MidpointRounding.AwayFromZero)) };
+        foreach (var condition in value.WalkConditions)
+            figures[walker] = With(figures[walker], condition);
         foreach (var cured in value.Cleansed)
             figures[cured] = figures[cured].WithoutPoisonOrWound();
         foreach (var heal in value.Heals)
             figures[heal.Figure] = Restored(figures[heal.Figure], heal);
+        // A shield on a summon can keep it alive, which changes whom the monsters after it go for (§3n).
+        foreach (var shield in value.Shields.Where(shield => figures[shield.Figure].Role == FigureRole.HeroSummon))
+            figures[shield.Figure] = figures[shield.Figure] with { Shield = figures[shield.Figure].Shield + (int)Math.Round(shield.Amount * shield.Share, MidpointRounding.AwayFromZero) };
 
         // What lands on the party goes on the board; what lands on a monster is kept apart, by where it stands, which no play changes.
         foreach (var put in value.Inflicted.Where(put => put.OnParty))
             figures[put.Figure] = With(figures[put.Figure], put.Condition);
 
         var kept = Enumerable.Range(0, figures.Count).Where(index => !gone.Contains(index)).ToList();
-        var live = state.Live with { Figures = [.. kept.Select(index => figures[index])] };
+        var live = (state.Live with { Figures = [.. kept.Select(index => figures[index])], Elements = ElementsAfter(state.Live.Elements, value) })
+            .WithSprung(value.Pushed.SelectMany(push => push.Sprung).Concat(value.WalkSprung).Select(state.Board.TileOf));
         var songs = state.Songs.After(value, state.Actor.ClassId);
         var wear = value.Wear is { } worn ? state.Wear.SetItem(state.ActorIndex, worn) : state.Wear;
-        return state.WithLive(live, kept.IndexOf(state.ActorIndex))
+        // The move towards where the character is heading is counted from where it stood (§3s).
+        var made = state.WithProgress(value.EndHex).WithoutItems(value.Used).WithLive(live, kept.IndexOf(state.ActorIndex))
             .WithCasualties(casualties.ToImmutable())
             .WithSongs(songs)
             .WithApplied(AppliedAfter(state, value))
             .WithWear(Moved(wear, kept));
+        // A summon placed is not put on the board (§3q): it does nothing this round, and what it draws and does is priced once for the turn
+        // (SummonWorth), so that every board after it need not be forecast with it.
+        return value.Guards.IsEmpty ? made : made.WithGuards(made.Guards.AddRange(value.Guards));
+    }
+
+    /// <summary>The elements after the play: those it uses are gone at once, those it infuses wait for the turn to end (§3o).</summary>
+    internal static ElementBoard ElementsAfter(ElementBoard elements, PlayValue value)
+    {
+        var used = value.Consumed is { } consumed ? consumed.Elements.Aggregate(elements, (board, element) => board.Consume(element)) : elements;
+        return value.Infused.Aggregate(used, (board, element) => board.Infuse(element));
+    }
+
+    /// <summary>
+    /// Takes Sleep off each monster the play wakes (docs/phase-3-completion-plan.md §3n), so the monsters' replies to the board after it
+    /// count it again: one it damages (<c>CActor.cs:1404-1411</c>) or puts a condition on (<c>CAbilityCondition.cs:43-50</c>), and each
+    /// enemy beside the actor after a move, push or pull of its own (<c>CAbility.cs:2494-2505</c>). Being pushed wakes no one by itself.
+    /// </summary>
+    /// <param name="figures">The figures with the play's moves and pushes made.</param>
+    private static void Wake(TurnState state, ImmutableArray<BoardFigure>.Builder figures, PlayValue value)
+    {
+        var woken = value.Hits.Where(hit => hit.Damage > 0).Select(hit => hit.Figure)
+            .Concat(value.Inflicted.Where(put => !put.OnParty).Select(put => put.Figure));
+        var actor = state.Live.Figures[state.ActorIndex];
+        if (state.Board.HexOf(actor.X, actor.Y) != value.EndHex || !value.Pushed.IsEmpty)
+        {
+            woken = woken.Concat(Enumerable.Range(0, figures.Count).Where(figure =>
+                state.SideOf(figure) == Side.Foe && state.Grid.IsAdjacent(value.EndHex, state.Board.HexOf(figures[figure].X, figures[figure].Y))));
+        }
+        foreach (var index in woken.ToList())
+        {
+            if (figures[index].Role == FigureRole.Monster && figures[index].Has(Sleep))
+                figures[index] = Awake(figures[index]);
+        }
+    }
+
+    /// <summary>The figure with Sleep taken off it.</summary>
+    internal static BoardFigure Awake(BoardFigure figure) =>
+        figure with { Conditions = figure.Conditions.RemoveAll(condition => string.Equals(condition, Sleep, StringComparison.OrdinalIgnoreCase)) };
+
+    /// <summary>
+    /// The state with the fate of a monster a play may have killed settled one way (docs/phase-3-completion-plan.md §3t, T1): dead and off
+    /// the board, or alive where it stood with the health the play left it. The chance it was in doubt by is gone with the doubt. The state
+    /// itself when it holds no such monster.
+    /// </summary>
+    internal static TurnState Settled(TurnState state, string monster, bool dead)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(monster);
+        if (!state.Casualties.TryGetValue(monster, out var casualty))
+            return state;
+
+        var casualties = state.Casualties.Remove(monster);
+        var figures = state.Live.Figures;
+        var index = figures.ToList().FindIndex(figure => figure.Role == FigureRole.Monster && MonsterReply.KeyOf(figure) == monster);
+        if (!dead)
+        {
+            return index >= 0
+                ? state.WithCasualties(casualties)
+                : state.WithLive(state.Live with { Figures = figures.Add(casualty.Standing) }, state.ActorIndex).WithCasualties(casualties);
+        }
+        if (index < 0)
+            return state.WithCasualties(casualties);
+
+        var kept = Enumerable.Range(0, figures.Length).Where(position => position != index).ToList();
+        return state
+            .WithLive(state.Live with { Figures = [.. kept.Select(position => figures[position])] }, kept.IndexOf(state.ActorIndex))
+            .WithCasualties(casualties)
+            .WithWear(Moved(state.Wear, kept));
     }
 
     /// <summary>The wear by where each summon is listed once the monsters that are gone are taken out; no summon is ever among them.</summary>

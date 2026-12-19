@@ -12,7 +12,11 @@ internal sealed class SummonWear
 {
     private readonly ImmutableSortedDictionary<int, double> _taken;
 
-    private SummonWear(ImmutableSortedDictionary<int, double> taken) => _taken = taken;
+    private SummonWear(ImmutableSortedDictionary<int, double> taken)
+    {
+        _taken = taken;
+        Alive = taken.Values.Sum();
+    }
 
     public static SummonWear Unhurt { get; } = new(ImmutableSortedDictionary<int, double>.Empty.Add(0, 1.0));
 
@@ -38,8 +42,8 @@ internal sealed class SummonWear
         return new SummonWear(mixed.ToImmutableSortedDictionary());
     }
 
-    /// <summary>The chance it is still there.</summary>
-    public double Alive => _taken.Values.Sum();
+    /// <summary>The chance it is still there. Added up once: a search asks it for every play it prices.</summary>
+    public double Alive { get; }
 
     /// <summary>
     /// What it is expected to take of <paramref name="coming"/>, the damage the monsters have for it: never more than the health it has left,
@@ -52,6 +56,35 @@ internal sealed class SummonWear
         foreach (var (total, share) in _taken)
             taken += share * (health > 0 ? Math.Min(coming, Math.Max(0, health - total)) : coming);
         return taken;
+    }
+
+    /// <summary>
+    /// The share of the attacks the monsters have for it that come while it lives (docs/phase-3-plan.md §3k): none when it is gone, and
+    /// otherwise, with <paramref name="damage"/> coming over <paramref name="attacks"/> attacks, as many as its health left lasts for at the
+    /// damage of one of them, and half of one more; at least one of them, and never more than there are. With one attack or less to come,
+    /// what is over is the killing attack's own, and nothing is passed on.
+    /// </summary>
+    /// <param name="damage">What the monsters have for it, after shields.</param>
+    /// <param name="attacks">The attacks that is made in.</param>
+    /// <param name="health">Its health on the board, heals included; 0 when the line does not say, and then it lives through them all.</param>
+    public double LivingShare(double damage, double attacks, int health)
+    {
+        var share = 0.0;
+        foreach (var (total, chance) in _taken)
+            share += chance * (health > 0 ? WhileItLasts(health - total, damage, attacks) : 1.0);
+        return share;
+    }
+
+    /// <summary>The share of the attacks made while a summon with <paramref name="left"/> health lives; see <see cref="LivingShare"/>.</summary>
+    private static double WhileItLasts(int left, double damage, double attacks)
+    {
+        // A summon with nothing left takes none of them, even a single one.
+        if (left <= 0)
+            return 0;
+        if (attacks <= 1 || damage <= 0)
+            return 1;
+        // Half of one more, since the health runs out partway through an attack on average; rounding up would move a whole attack at once.
+        return Math.Min(attacks, Math.Max(1, left * attacks / damage + 0.5)) / attacks;
     }
 
     /// <summary>The wear after a retaliate, and the health the summon is expected to lose to it.</summary>
@@ -84,6 +117,12 @@ internal sealed class SummonWear
                 after[total] = after.GetValueOrDefault(total) + share;
         }
     }
+
+    /// <summary>
+    /// What a heal of <paramref name="amount"/> is expected to give it: what it is missing on the board, <paramref name="missing"/>, and what
+    /// retaliate took besides, and nothing when it is gone.
+    /// </summary>
+    public double Restores(int amount, int missing) => _taken.Sum(pair => pair.Value * Math.Clamp(missing + pair.Key, 0, amount));
 
     /// <summary>The wear written out, to tell two states that differ in it apart.</summary>
     public string Key() => string.Join(',', _taken.Select(pair => string.Create(CultureInfo.InvariantCulture, $"{pair.Key}:{pair.Value:R}")));

@@ -37,15 +37,106 @@ public sealed class JournalPipelineTests : IDisposable
 
     private string[] Dumps() => Directory.Exists(_sessions) ? [.. Directory.EnumerateFiles(_sessions).Select(path => Path.GetFileName(path)!).Order(StringComparer.Ordinal)] : [];
 
-    private JournalPipeline Create(bool rulesReady = true)
+    private JournalPipeline Create(bool rulesReady = true, RecordsStore? records = null)
     {
         JournalPipeline? pipeline = null;
         var rules = new RulesHolder(() => pipeline?.RulesSettled());
         if (rulesReady)
             rules.LoadAsync(Path.Combine(_sessions, "no-export"), RulesHolder.DefaultLoad("campaign"), TextWriter.Null, CancellationToken.None).GetAwaiter().GetResult(); // missing folder: settled at once
-        pipeline = new JournalPipeline(rules, new SessionDumper(_sessions, TextWriter.Null), _time);
+        pipeline = new JournalPipeline(rules, new SessionDumper(_sessions, TextWriter.Null), _time, records);
         _rules = rules;
         return pipeline;
+    }
+
+    private RecordsStore Records() => new(Path.Combine(_sessions, "records"), TextWriter.Null);
+
+    private const string CampaignLine = "{\"v\":1,\"kind\":\"scenario\",\"campaign\":\"C1\",\"scenario\":\"S1\"}";
+    private const string WonLine = "{\"v\":1,\"kind\":\"result\",\"result\":\"win\",\"round\":2}";
+
+    private static string AxeHitsOoze(int taken, int round = 1) =>
+        $"{{\"v\":1,\"kind\":\"event\",\"data\":{{\"$type\":\"SEventActorDamaged\",\"ActorClassID\":\"OozeID\",\"ActorType\":\"Enemy\",\"ActorGuid\":\"o1\",\"ActedOnByClassID\":\"AxeID\",\"ActedOnType\":\"Player\",\"DamageTaken\":{taken},\"CauseOfDamage\":\"PlayerAttack\",\"Health\":3,\"Round\":{round}}}}}";
+
+    [Fact]
+    public void A_finished_scenario_is_put_into_the_records_of_its_campaign()
+    {
+        var records = Records();
+        var pipeline = Create(records: records);
+        pipeline.FileOpened("journal-1.ndjson");
+
+        pipeline.LinesRead([Phase(Select, 1), CampaignLine, AxeHitsOoze(5), WonLine]);
+
+        var attempt = Assert.Single(records.Load("C1").Attempts);
+        Assert.Equal(("journal-1.ndjson#1", "S1", "win", 5), (attempt.Id, attempt.ScenarioId, attempt.Result, attempt.Characters["AxeID"]["damage"]));
+    }
+
+    [Fact]
+    public void A_scenario_that_is_not_finished_is_put_into_the_records_when_the_host_ends()
+    {
+        var records = Records();
+        var pipeline = Create(records: records);
+        pipeline.FileOpened("journal-1.ndjson");
+        pipeline.LinesRead([Phase(Select, 1), CampaignLine, AxeHitsOoze(5)]);
+        Assert.Empty(records.Load("C1").Attempts);
+
+        pipeline.Complete();
+
+        Assert.Null(Assert.Single(records.Load("C1").Attempts).Result);
+    }
+
+    [Fact]
+    public void A_scenario_held_until_the_rules_settle_reaches_the_records_when_it_is_written()
+    {
+        var records = Records();
+        var pipeline = Create(rulesReady: false, records: records);
+        pipeline.FileOpened("journal-1.ndjson");
+
+        pipeline.LinesRead([Phase(Select, 1), CampaignLine, AxeHitsOoze(5), WonLine]);
+        Assert.Empty(records.Load("C1").Attempts);
+
+        pipeline.Complete();
+
+        Assert.Equal("win", Assert.Single(records.Load("C1").Attempts).Result);
+    }
+
+    [Fact]
+    public void The_state_shows_this_scenario_beside_the_campaigns_finished_ones()
+    {
+        var records = Records();
+        records.Save("C1", new RecordAttempt("old#1", "S0", "win", 1, new Dictionary<string, IReadOnlyDictionary<string, int>> { ["AxeID"] = new Dictionary<string, int> { ["damage"] = 3 } }));
+        var pipeline = Create(records: records);
+        pipeline.FileOpened("journal-1.ndjson");
+        pipeline.LinesRead([Phase(Select, 1), CampaignLine, AxeHitsOoze(5)]);
+
+        Assert.True(pipeline.TryBuildState(out var state, out _));
+
+        var tile = state!.Tiles.Records;
+        var damage = Assert.Single(Assert.Single(tile.Characters).Figures, figure => figure.Stat == "damage");
+        Assert.Equal(("ok", 1, 5, 3, true), (tile.Availability, tile.Played, damage.Now, damage.Best, damage.IsNew));
+    }
+
+    [Fact]
+    public void Without_a_records_store_the_state_says_records_are_off_and_nothing_is_written()
+    {
+        var pipeline = Create();
+        pipeline.FileOpened("journal-1.ndjson");
+        pipeline.LinesRead([Phase(Select, 1), CampaignLine, AxeHitsOoze(5), WonLine]);
+
+        Assert.True(pipeline.TryBuildState(out var state, out _));
+
+        Assert.Equal("off", state!.Tiles.Records.Availability);
+        Assert.False(Directory.Exists(Path.Combine(_sessions, "records")));
+    }
+
+    [Fact]
+    public void A_store_with_no_folder_is_the_same_as_none()
+    {
+        var pipeline = Create(records: new RecordsStore(null, TextWriter.Null));
+        pipeline.FileOpened("journal-1.ndjson");
+        pipeline.LinesRead([Phase(Select, 1), CampaignLine, AxeHitsOoze(5), WonLine]);
+
+        Assert.True(pipeline.TryBuildState(out var state, out _));
+
+        Assert.Equal("off", state!.Tiles.Records.Availability);
     }
 
     private RulesHolder _rules = null!;
@@ -97,6 +188,67 @@ public sealed class JournalPipelineTests : IDisposable
 
         Assert.Equal(before, input.Count);
         Assert.Equal("ActionSelection", input[^1].Phase);
+    }
+
+    [Fact]
+    public void The_input_of_a_review_is_every_line_of_the_scenario_in_order()
+    {
+        var pipeline = Create();
+        pipeline.FileOpened("journal-1.ndjson");
+        pipeline.LinesRead([Phase(Select, 1), MapLine, LiveLine("ActionSelection"), Event("SEventRound", 1)]);
+        pipeline.LinesRead([LiveLine("EndTurn"), Event("SEventRound", 1)]);
+
+        Assert.True(pipeline.TryGetReviewInput(out var input));
+
+        Assert.NotNull(input);
+        Assert.Equal(("journal-1.ndjson", 1), (input.File, input.Scenario));
+        Assert.Equal(
+            [JournalKind.Phase, JournalKind.Map, JournalKind.Live, JournalKind.Event, JournalKind.Live, JournalKind.Event],
+            input.Lines.Select(entry => entry.Kind));
+    }
+
+    [Fact]
+    public void The_input_of_a_review_starts_again_with_the_next_scenario_and_with_the_next_file()
+    {
+        var pipeline = Create();
+        pipeline.FileOpened("journal-1.ndjson");
+        pipeline.LinesRead([Phase(Select, 5), Event("SEventRound", 5), Phase(Select, 6)]);
+
+        pipeline.LinesRead([Event("SEventRound", 1)]); // the round dropped: a new scenario, whose first line this is
+
+        Assert.True(pipeline.TryGetReviewInput(out var next));
+        Assert.Equal((2, 1), (next!.Scenario, next.Lines.Count));
+
+        pipeline.FileOpened("journal-2.ndjson");
+        Assert.False(pipeline.TryGetReviewInput(out _));
+    }
+
+    [Fact]
+    public void The_input_of_a_review_is_a_copy_that_later_lines_do_not_change()
+    {
+        var pipeline = Create();
+        pipeline.FileOpened("journal-1.ndjson");
+        pipeline.LinesRead([Phase(Select, 1)]);
+        Assert.True(pipeline.TryGetReviewInput(out var input));
+
+        pipeline.LinesRead([Event("SEventRound", 1)]);
+
+        Assert.Single(input!.Lines);
+    }
+
+    [Fact]
+    public void The_state_carries_the_review_the_pipeline_holds_for_the_scenario()
+    {
+        var pipeline = Create();
+        pipeline.FileOpened("journal-1.ndjson");
+        pipeline.LinesRead([LiveLine("ActionSelection")]);
+        pipeline.Review.SetPending("journal-1.ndjson", 1, 4);
+
+        pipeline.MarkDirty();
+        Assert.True(pipeline.TryBuildState(out var state, out _));
+
+        // The test rules folder is missing, so the tile says why it has nothing; the pending count only shows once the rules are there.
+        Assert.Equal(RulesState.Missing.ToUnavailableWire(), state!.Tiles.Review.Availability);
     }
 
     [Fact]

@@ -17,6 +17,11 @@ public sealed record RecordedVictim(string Guid, string ClassId, int HealthBefor
 /// <summary>A figure a half healed, and who healed it.</summary>
 public sealed record RecordedHeal(string ClassId, string Healer);
 
+/// <summary>A shield a half gave a figure for the round.</summary>
+/// <param name="ClassId">Class id of the figure that got it; several figures of one class (a summon's) are not told apart.</param>
+/// <param name="Amount">The game's own amount, with any bonus.</param>
+public sealed record RecordedShield(string ClassId, int Amount);
+
 /// <summary>One card half a character played, as the journal recorded it, with the board before and after (docs/phase-3-plan.md, P3-M3).</summary>
 /// <param name="CardId">The ability card the half is on.</param>
 /// <param name="DefaultAbility">The game's marker when the default move or attack was played instead of the card's text (<c>GUI_DEFAULT_MOVE</c>, <c>GUI_DEFAULT_ATTACK</c>); null otherwise.</param>
@@ -45,6 +50,15 @@ public sealed record RecordedHalf(
 
     /// <summary>How many lines of the journal came before <see cref="BeforeLine"/>: the history the monsters' decks are rebuilt from.</summary>
     public int EntriesBefore { get; init; }
+
+    /// <summary>
+    /// The shields the half's card gave, one for each figure it was applied to, in order. The live line shows no shields, so this is what
+    /// says what a half gave before the half after it (docs/phase-3-completion-plan.md §3t, T2).
+    /// </summary>
+    public ImmutableArray<RecordedShield> Shielded { get; init; } = [];
+
+    /// <summary>The elements the character used up in the half (docs/phase-3-completion-plan.md §3o), as the game reported each.</summary>
+    public ImmutableArray<string> ElementsUsed { get; init; } = [];
 
     /// <summary>The character whose card it is: the figure that started the first ability.</summary>
     public string Actor => Abilities[0].Actor;
@@ -129,6 +143,8 @@ public static class RecordedHalfExtractor
         private readonly List<RecordedAbility> _abilities = [];
         private readonly List<RecordedVictim> _victims = [];
         private readonly List<RecordedHeal> _healed = [];
+        private readonly List<RecordedShield> _shielded = [];
+        private readonly List<string> _used = [];
         private int? _card;
         private string? _default;
         private int _items;
@@ -159,8 +175,19 @@ public static class RecordedHalfExtractor
                         _healed.Add(heal);
                     break;
 
+                case "SEventAbilityTargeting" when _card is { } card && entry.Int("CardID") == card
+                    && entry.Str("CardType") == CharacterAbility && entry.Str("AbilityType") == "Shield" && entry.Str("AbilitySubType") == "ApplyToActor"
+                    && entry.Str("ActedOnByClassID") is { Length: > 0 } target:
+                    _shielded.Add(new RecordedShield(target, entry.Int("Strength")));
+                    break;
+
                 case "SEventActorUsedItem":
                     _items++;
+                    break;
+
+                case "SEventElement" when entry.Str("ElementSubType") == "Consumed" && entry.Str("ActorType") == "Player"
+                    && entry.Str("Element") is { Length: > 0 } element:
+                    _used.Add(element);
                     break;
 
                 default:
@@ -209,6 +236,8 @@ public static class RecordedHalfExtractor
             {
                 BeforeLine = before,
                 EntriesBefore = entriesBefore,
+                Shielded = [.. _shielded],
+                ElementsUsed = [.. _used],
             };
         }
     }

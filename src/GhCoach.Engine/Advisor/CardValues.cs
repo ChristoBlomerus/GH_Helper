@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using GhCoach.Engine.Advisor.Bonuses;
 using GhCoach.Engine.Metrics;
 using GhCoach.Engine.Odds;
 using GhCoach.Engine.RulesData.Model;
@@ -44,13 +45,65 @@ public static class CardValues
             Half(card.Bottom, card.BottomPile, deck, lostCost));
     }
 
-    private static HalfValue Half(CardHalf half, CardPile pile, ImmutableArray<DeckGroup> deck, int lostCost)
+    /// <summary>What a hex of movement counts for where cards are compared as wholes (<see cref="Rough"/>).</summary>
+    internal const double MoveWorth = 0.5;
+
+    /// <summary>
+    /// A half as one rough figure, for comparing cards where no board is weighed (§3r): its health, half a point for each hex of movement, and
+    /// a nominal figure for each effect that has no price here. Without that last part a song or a summon would be the card worth least.
+    /// </summary>
+    internal static double Rough(HalfValue half) =>
+        half.Damage + half.Heal + half.Shield + half.Retaliate + (MoveWorth * half.Move) + half.Unpriced.Sum(NominalWorth);
+
+    private static double NominalWorth(string type) => type switch
+    {
+        "Summon" => 6,
+        "PlaySong" => 5,
+        "AddSong" or "Kill" or "RecoverLostCards" => 4,
+        "Stun" or "PreventDamage" => 3,
+        "Disarm" => 2.5,
+        "Immobilize" => 1.5,
+        _ => 1,
+    };
+
+    /// <summary>
+    /// How much a card is worth keeping: its better half (<see cref="Rough"/>), then its other. Of the cards to choose from, the least is the
+    /// one a rest or a negated attack loses (§3r, §3x).
+    /// </summary>
+    internal static (double Better, double Other) Worth(AbilityCard card, ImmutableArray<DeckGroup> deck, int hand, int discard)
+    {
+        var value = Of(card, deck, hand, discard);
+        var (top, bottom) = (Rough(value.Top), Rough(value.Bottom));
+        return (Math.Max(top, bottom), Math.Min(top, bottom));
+    }
+
+    /// <summary>What the effects are worth in health on their own: expected damage, healing, shields and retaliate (§3o, decision 4).</summary>
+    internal static double HealthOf(ImmutableArray<CardEffect> effects, ImmutableArray<DeckGroup> deck)
+    {
+        var value = Priced(effects, deck);
+        return value.Damage + value.Heal + value.Shield + value.Retaliate;
+    }
+
+    private static HalfValue Half(CardHalf half, CardPile pile, ImmutableArray<DeckGroup> deck, int lostCost) =>
+        Priced(CardEffects.Of(half), deck) with { LostTurns = pile == CardPile.Discard ? 0 : lostCost };
+
+    /// <summary>The effects in the plain terms of <see cref="HalfValue"/>, with no card lost.</summary>
+    private static HalfValue Priced(ImmutableArray<CardEffect> effects, ImmutableArray<DeckGroup> deck)
     {
         double damage = 0, heal = 0, shield = 0, retaliate = 0;
         var move = 0;
         var unpriced = new List<string>();
-        foreach (var effect in CardEffects.Leaves(CardEffects.Of(half)))
+        foreach (var effect in CardEffects.Leaves(effects))
         {
+            // A bonus left on the board is not the attack or the move it is printed as (docs/phase-4-plan.md §4g): the turn prices it.
+            if (PersistentBonuses.Of(effect) is { } bonus)
+            {
+                var named = PersistentBonuses.UnpricedName(bonus, effect.Type);
+                if (!unpriced.Contains(named))
+                    unpriced.Add(named);
+                continue;
+            }
+
             switch (effect.Type)
             {
                 case "Attack":
@@ -77,7 +130,7 @@ public static class CardValues
                     break;
             }
         }
-        return new HalfValue(damage, heal, shield, retaliate, move, pile == CardPile.Discard ? 0 : lostCost, [.. unpriced]);
+        return new HalfValue(damage, heal, shield, retaliate, move, 0, [.. unpriced]);
     }
 
     private static double ExpectedAttack(int amount, ImmutableArray<DeckGroup> deck) =>

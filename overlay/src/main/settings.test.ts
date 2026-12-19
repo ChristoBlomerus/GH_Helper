@@ -49,6 +49,25 @@ describe('parseSettings', () => {
     expect(parseSettings('{"v":1}')).toEqual({ settings: DEFAULT_SETTINGS, corrupt: false })
   })
 
+  it('shares only your own cards until the user chooses otherwise', () => {
+    expect(DEFAULT_SETTINGS.cardSharing).toBe('yours')
+    expect(parseSettings('{"v":1}').settings.cardSharing).toBe('yours')
+  })
+
+  it.each(['yours', 'all', 'none'])('keeps the card sharing choice %s', (mode) => {
+    expect(parseSettings(JSON.stringify({ v: 1, cardSharing: mode })).settings.cardSharing).toBe(
+      mode
+    )
+  })
+
+  it('falls back to yours for a card sharing choice that is none of the three, and keeps the rest', () => {
+    const { settings, corrupt } = parseSettings('{"v":1,"cardSharing":"everyone","opacity":0.7}')
+
+    expect(corrupt).toBe(false)
+    expect(settings.cardSharing).toBe('yours')
+    expect(settings.opacity).toBe(0.7)
+  })
+
   it('keeps what is valid and falls back field by field for what is not', () => {
     const { settings, corrupt } = parseSettings(
       JSON.stringify({

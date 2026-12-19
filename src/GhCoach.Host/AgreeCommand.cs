@@ -25,7 +25,7 @@ public static class AgreeCommand
         var options = Parse(args);
         if (options is null)
         {
-            error.WriteLine("Usage: GhCoach.Host agree --journal <file> --rules <ModdingExport folder> [--ruleset campaign|guildmaster] [--list <n>] [--boards]");
+            error.WriteLine("Usage: GhCoach.Host agree --journal <file> --rules <ModdingExport folder> [--ruleset campaign|guildmaster] [--list <n>] [--boards] [--ordered]");
             return 2;
         }
 
@@ -40,8 +40,13 @@ public static class AgreeCommand
             }
 
             var journal = JournalReader.Read(lines);
-            var turns = MonsterTurnExtractor.Extract(journal.Events);
             var rules = HostRules(options);
+            if (options.Ordered)
+            {
+                PrintOrdered(output, options.Journal, OrderedAgreement.Run(journal.Events, rules));
+                return 0;
+            }
+            var turns = MonsterTurnExtractor.Extract(journal.Events);
 
             output.WriteLine($"{options.Journal}: {journal.Events.Length} lines ({journal.BadLines.Length} damaged), {turns.Count} enemy turns");
             var first = true;
@@ -95,17 +100,31 @@ public static class AgreeCommand
         }
     }
 
-    private sealed record Options(string Journal, string Rules, string Ruleset, int Listed, bool Boards);
+    private static void PrintOrdered(TextWriter output, string journal, OrderedTally tally)
+    {
+        output.WriteLine($"{journal}: end tiles of the monsters still to act at {tally.Moments} character turns, {tally.Compared} followed to the end of their own");
+        output.WriteLine($"   cards not known, each on its own  {tally.Today,5}");
+        output.WriteLine($"   cards known, each on its own      {tally.Alone,5}");
+        output.WriteLine($"   cards known, in turn order        {tally.Ordered,5}");
+    }
+
+    private sealed record Options(string Journal, string Rules, string Ruleset, int Listed, bool Boards, bool Ordered);
 
     private static Options? Parse(IReadOnlyList<string> args)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         var boards = false;
+        var ordered = false;
         for (var i = 0; i < args.Count; i++)
         {
             if (args[i] == "--boards")
             {
                 boards = true;
+                continue;
+            }
+            if (args[i] == "--ordered")
+            {
+                ordered = true;
                 continue;
             }
             if (!args[i].StartsWith("--", StringComparison.Ordinal) || i + 1 >= args.Count)
@@ -122,6 +141,6 @@ public static class AgreeCommand
         var listed = DefaultListed;
         if (values.TryGetValue("--list", out var count) && (!int.TryParse(count, out listed) || listed < 0))
             return null;
-        return new Options(journal, rules, ruleset, listed, boards);
+        return new Options(journal, rules, ruleset, listed, boards, ordered);
     }
 }

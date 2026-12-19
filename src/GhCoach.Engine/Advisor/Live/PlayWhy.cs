@@ -24,8 +24,12 @@ public static class PlayWhy
         ArgumentNullException.ThrowIfNull(best);
 
         var when = play.Timing is { } timing && WhenItActs(timing) is { Length: > 0 } sentence ? $" {sentence}" : "";
-        return Compared(rank, play, best, next) + when + Saved(play);
+        return Compared(rank, play, best, next) + when + Saved(play) + Averaged(play);
     }
+
+    /// <summary>What a play weighed on more than one board says about its figures and steps (docs/phase-3-plan.md §3l, L6).</summary>
+    private static string Averaged(LivePlay play) =>
+        play.Boards > 1 ? $" The figures average {play.Boards} boards; the steps are for the likeliest." : "";
 
     /// <summary>
     /// "Acts after the Hounds 6 times in 8; 4.1 of the damage comes before your turn.": when a card choice's lead acts against each monster
@@ -54,7 +58,7 @@ public static class PlayWhy
     }
 
     /// <summary>The plural of a monster's name, which the language files give only in the singular: "Living Bones", "Rat Monstrosities".</summary>
-    private static string Plural(string name)
+    internal static string Plural(string name)
     {
         if (name.EndsWith('s'))
             return name;
@@ -65,7 +69,9 @@ public static class PlayWhy
     {
         if (rank <= 1)
         {
-            var headline = $"Trades the most health: {Headline(play)}.";
+            // A turn that only walks trades no health: in a room with no enemy it is the way there that is best (§3s).
+            var walks = play.Damage < DamageStep && play.Kills < KillStep && (play.OpensDoor || play.Progress > 0);
+            var headline = $"{(walks ? "Best on the way" : "Trades the most health")}: {Headline(play, walks)}.";
             if (next is null)
                 return headline;
             var over = Differences(play, next);
@@ -91,15 +97,33 @@ public static class PlayWhy
         return $" {char.ToUpperInvariant(doing[0])}{doing[1..]} the {saving.Monster} saves {Shown.Text(saving.Damage)} damage{when}.";
     }
 
-    private static string Headline(LivePlay play)
+    private static string Headline(LivePlay play, bool walks)
     {
-        var parts = new List<string> { $"{Shown.Text(play.Damage)} damage", Counted(play.Kills, "kill", "kills") };
+        List<string> parts = walks ? [] : [$"{Shown.Text(play.Damage)} damage{FromGround(play.Ground)}", Counted(play.Kills, "kill", "kills")];
         if (play.Healing >= HealingStep / 2)
             parts.Add($"{Shown.Text(play.Healing)} healed");
+        if (play.OpensDoor)
+            parts.Add("opens the door");
+        if (play.Progress > 0)
+            parts.Add($"{play.Progress} {Hexes(play.Progress)} closer");
         parts.Add($"{Shown.Text(play.DamageTaken)} still to take");
         if (Math.Abs(play.NextRound) >= NextRoundStep / 2)
             parts.Add(play.NextRound > 0 ? $"worth {Shown.Text(play.NextRound)} next round" : $"costs {Shown.Text(-play.NextRound)} next round");
         return string.Join(", ", parts);
+    }
+
+    /// <summary>"(8 of it from traps)": what the traps and hazardous terrain on pushes' ways do of the damage (§3j, C7); nothing when too small to matter.</summary>
+    private static string FromGround(GroundShare? ground)
+    {
+        if (ground is null || ground.Damage < DamageStep / 2)
+            return "";
+        var from = (ground.Traps, ground.Hazard) switch
+        {
+            (true, true) => "traps and hazardous terrain",
+            (false, true) => "hazardous terrain",
+            _ => "traps",
+        };
+        return $" ({Shown.Text(ground.Damage)} of it from {from})";
     }
 
     /// <summary>The difference between two figures as the tiles show them: the one rounded from the other, so that the sentence adds up.</summary>
@@ -114,14 +138,25 @@ public static class PlayWhy
         Add(phrases, Between(play.Healing, other.Healing), HealingStep, more => $"heals {Shown.Text(more)} more", less => $"heals {Shown.Text(less)} less");
         Add(phrases, Between(play.DamageTaken, other.DamageTaken), TakenStep, more => $"takes {Shown.Text(more)} more damage", less => $"takes {Shown.Text(less)} less damage");
         Add(phrases, Between(play.NextRound, other.NextRound), NextRoundStep, more => $"is worth {Shown.Text(more)} more next round", less => $"is worth {Shown.Text(less)} less next round");
+        Add(phrases, Between(play.ElementsNow, other.ElementsNow), NextRoundStep, more => $"leaves your allies {Shown.Text(more)} more in elements", less => $"leaves your allies {Shown.Text(less)} less in elements");
+        if (play.OpensDoor != other.OpensDoor)
+            phrases.Add(play.OpensDoor ? "opens the door" : "leaves the door shut");
+        var nearer = play.Progress - other.Progress;
+        if (nearer != 0)
+            phrases.Add($"ends {Math.Abs(nearer)} {Hexes(Math.Abs(nearer))} {(nearer > 0 ? "closer" : "farther off")}");
 
         var turns = play.StaminaTurns - other.StaminaTurns;
+        var worth = Worth(Between(play.StaminaWorth, other.StaminaWorth));
         if (turns > 0)
-            phrases.Add($"costs {turns} more {(turns == 1 ? "turn" : "turns")} of stamina");
+            phrases.Add($"costs {turns} more {(turns == 1 ? "turn" : "turns")} of stamina{worth}");
         else if (turns < 0)
-            phrases.Add($"saves {-turns} {(turns == -1 ? "turn" : "turns")} of stamina");
+            phrases.Add($"saves {-turns} {(turns == -1 ? "turn" : "turns")} of stamina{worth}");
         return phrases;
     }
+
+    /// <summary>", worth 2.4": what the turns cost in the score (§3i, item 17); nothing when the play was not charged or it rounds to nothing.</summary>
+    private static string Worth(double difference) =>
+        Shown.Of(Math.Abs(difference)) > 0 ? $", worth {Shown.Text(Math.Abs(difference))}" : "";
 
     private static void Add(List<string> phrases, double difference, double step, Func<double, string> more, Func<double, string> less)
     {
@@ -129,6 +164,8 @@ public static class PlayWhy
             return;
         phrases.Add(difference > 0 ? more(difference) : less(-difference));
     }
+
+    private static string Hexes(int count) => count == 1 ? "hex" : "hexes";
 
     private static string Counted(double value, string one, string many) =>
         $"{Shown.Text(value)} {(Shown.Of(value) == 1 ? one : many)}";

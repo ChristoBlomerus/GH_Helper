@@ -10,7 +10,11 @@ export const TILE_IDS = [
   'threat',
   'win',
   'cards',
-  'ask'
+  'ask',
+  'review',
+  'goal',
+  'moments',
+  'records'
 ] as const
 export type TileId = (typeof TILE_IDS)[number]
 
@@ -23,12 +27,26 @@ const tileId = z.enum(TILE_IDS)
 const coordinate = z.number().int().min(-LIMIT).max(LIMIT)
 const length = z.number().int().min(1).max(LIMIT)
 
+/** Whether a tile's height follows what it shows (`content`) or is the one the user gave it (`fixed`). */
+export const FIT_MODES = ['content', 'fixed'] as const
+export type FitMode = (typeof FIT_MODES)[number]
+
+/** Whether a tile flows in the default columns (`auto`) or stays where the user put it (`user`). */
+export const PLACEMENTS = ['auto', 'user'] as const
+export type Placement = (typeof PLACEMENTS)[number]
+
+/**
+ * A tile's place. `fit` and `placed` are what the user has changed (docs/phase-4-plan.md §4b); a tile saved before they existed has
+ * neither, and the page works them out from how it differs from the old defaults.
+ */
 export const tileRectSchema = z.object({
   id: tileId,
   x: coordinate,
   y: coordinate,
   w: length,
-  h: length
+  h: length,
+  fit: z.enum(FIT_MODES).optional(),
+  placed: z.enum(PLACEMENTS).optional()
 })
 export type TileRect = z.infer<typeof tileRectSchema>
 

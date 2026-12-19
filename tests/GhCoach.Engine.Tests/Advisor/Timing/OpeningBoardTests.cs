@@ -22,8 +22,8 @@ public sealed class OpeningBoardTests
         var opening = Opened(50, reply, ooze, Hero(7));
 
         Assert.Equal(2, opening.Board.Figures[0].X); // two of its three cards below 50 end on 2; the 80 does not count
-        Assert.Equal("OozeID@0,0", opening.KeyBefore("OozeID@2,0"));
-        Assert.Contains("OozeID@2,0", opening.Acted);
+        Assert.Equal("OozeID@0,0", MonsterReply.KeyOf(opening.Board.Figures[0])); // it keeps its key where it moved
+        Assert.Contains("OozeID@0,0", opening.Acted);
         Assert.Equal(7, opening.Board.Figures[1].X);
     }
 
@@ -37,7 +37,6 @@ public sealed class OpeningBoardTests
 
         Assert.Equal(0, opening.Board.Figures[0].X);
         Assert.Empty(opening.Acted);
-        Assert.Equal("OozeID@0,0", opening.KeyBefore("OozeID@0,0"));
     }
 
     [Theory]
@@ -117,7 +116,22 @@ public sealed class OpeningBoardTests
         var hurt = opening.Hurt(new Dictionary<string, double> { ["AxeID"] = 2.5, ["SphereID"] = 3.0, ["BowID"] = 9 });
 
         Assert.Equal([6, 2, 2, 1, 6], hurt.Board.Figures.Select(figure => figure.Health)); // 9 − 3 (2.5 rounds up); 3 split in two, 1.5 each
-        Assert.Same(opening.From, hurt.From);
+        Assert.Same(opening.Acted, hurt.Acted);
+    }
+
+    [Theory]
+    [InlineData(25, true, 2, true)] // at even chance it is told to come first, and moves
+    [InlineData(50, false, 0, false)] // likelier than not, it is told to come later, and stays
+    [InlineData(5, true, 0, false)] // with no card below the lead it cannot come first, whatever it is told
+    public void A_kind_can_be_told_to_come_first_or_later(int lead, bool first, int endsOn, bool acted)
+    {
+        var ooze = Monster("OozeID", 0);
+        var reply = Reply((ooze, "OozeID", [Part(10, (2, 1)), Part(20, (2, 1)), Part(30, (3, 1)), Part(80, (5, 1))]));
+
+        var opening = OpeningBoard.For(new LiveBoard(1, "SelectAbilityCardsOrLongRest", [ooze, Hero(7)]), reply, Lead.At(lead, reply), comesFirst: _ => first);
+
+        Assert.Equal(endsOn, opening.Board.Figures[0].X);
+        Assert.Equal(acted, !opening.Acted.IsEmpty);
     }
 
     private static OpeningBoard Opened(int lead, MonsterReply reply, params BoardFigure[] figures) =>

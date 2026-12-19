@@ -96,7 +96,7 @@ test('a hidden tile stays hidden after a restart, and the edit bar brings it bac
   await expect(first.page.getByTestId('frame-deck')).toHaveCount(0)
   await expect
     .poll(async () => (await savedDisplayLayout(userData)).hidden, { timeout: SAVE_TIMEOUT_MS })
-    .toEqual(['deck'])
+    .toEqual(['review', 'goal', 'moments', 'records', 'deck']) // the review, the goal, the key moments and the records start hidden (docs/phase-4-plan.md §4f)
   await first.app.close()
 
   const second = await launch()
@@ -148,7 +148,12 @@ test('a tile still drags, and a toolbar entry still clicks, when Windows drops t
 }) => {
   const { page } = await startEditing(launch)
   const cdp = await page.context().newCDPSession(page)
-  const send = (type: 'mouseMoved' | 'mouseReleased', x: number, y: number, held: boolean) =>
+  const send = (
+    type: 'mouseMoved' | 'mouseReleased',
+    x: number,
+    y: number,
+    held: boolean
+  ): Promise<unknown> =>
     cdp.send('Input.dispatchMouseEvent', {
       type,
       x,

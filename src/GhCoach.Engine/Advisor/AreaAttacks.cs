@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using GhCoach.Engine.MonsterAi;
 using GhCoach.Engine.MonsterAi.Agreement;
 
@@ -14,6 +16,11 @@ namespace GhCoach.Engine.Advisor;
 internal static class AreaAttacks
 {
     private const int Rotations = 6;
+
+    // The hexes a pattern can cover rest on the board's shape, where it is placed from, how far and the sight rule, not on who stands where,
+    // so they are worked out once for each: a search places it from every hex a move can end on, again and again. The pairs of a hand are
+    // weighed on several threads that share a board's. An entry goes with its board.
+    private static readonly ConditionalWeakTable<HexGrid, ConcurrentDictionary<(string Pattern, int From, int? Range, bool VertexSight), int[][]>> Covers = [];
 
     /// <summary>What one placement of a pattern covers: the enemies in it, and the attacker's allies when they were asked for.</summary>
     internal sealed record Caught(ImmutableArray<int> Foes, ImmutableArray<int> Friends);
@@ -31,17 +38,47 @@ internal static class AreaAttacks
             return null;
 
         var figures = Enumerable.Range(0, state.Live.Figures.Length).ToList();
-        var foes = figures.Where(figure => state.SideOf(figure) == Side.Foe && !state.Live.Figures[figure].Has("Invisible")).ToList();
-        var friends = catchesFriends ? figures.Where(figure => state.SideOf(figure) == Side.Friend).ToList() : [];
-        var placements = selfIndex >= 0 ? Around(state, offsets, selfIndex) : Onto(state, offsets, effect.Range);
+        var foes = figures.Where(figure => state.SideOf(figure) == Side.Foe && !state.Live.Figures[figure].Has("Invisible")).ToArray();
+        var friends = catchesFriends ? figures.Where(figure => state.SideOf(figure) == Side.Friend).ToArray() : [];
 
-        ImmutableArray<int> In(List<int> among, HashSet<int> covered) => [.. among.Where(figure => covered.Contains(state.HexOf(figure)))];
-        return placements
-            .Select(covered => new Caught(In(foes, covered), In(friends, covered)))
-            .Where(caught => !caught.Foes.IsEmpty)
-            .DistinctBy(caught => $"{string.Join(',', caught.Foes)}/{string.Join(',', caught.Friends)}")
-            .ToList();
+        // A pattern drawn around the attacker is not placed by range.
+        var asked = (pattern, state.ActorHex, selfIndex >= 0 ? null : effect.Range, state.VertexSight);
+        var onBoard = Covers.GetValue(state.Grid, static _ => new());
+        if (!onBoard.TryGetValue(asked, out var covers))
+            onBoard[asked] = covers = CoversOf(state, offsets, selfIndex, effect.Range);
+
+        ImmutableArray<int> In(int[] among, int[] covered)
+        {
+            ImmutableArray<int>.Builder? found = null;
+            foreach (var figure in among)
+            {
+                if (Array.IndexOf(covered, state.HexOf(figure)) >= 0)
+                    (found ??= ImmutableArray.CreateBuilder<int>()).Add(figure);
+            }
+            return found?.ToImmutable() ?? [];
+        }
+
+        var caught = new List<Caught>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var covered in covers)
+        {
+            var hit = In(foes, covered);
+            if (hit.IsEmpty)
+                continue;
+            var one = new Caught(hit, In(friends, covered));
+            if (seen.Add($"{string.Join(',', one.Foes)}/{string.Join(',', one.Friends)}"))
+                caught.Add(one);
+        }
+        return caught;
     }
+
+    /// <summary>The hexes each placement covers, each set once, in the order the placements are first made.</summary>
+    private static int[][] CoversOf(TurnState state, IReadOnlyList<HexOffset> offsets, int selfIndex, int? range) =>
+    [
+        .. (selfIndex >= 0 ? Around(state, offsets, selfIndex) : Onto(state, offsets, range))
+            .Select(covered => covered.Order().ToArray())
+            .DistinctBy(covered => string.Join(',', covered)),
+    ];
 
     /// <summary>The pattern with its <c>G</c> hex on the attacker, turned every way.</summary>
     private static IEnumerable<HashSet<int>> Around(TurnState state, IReadOnlyList<HexOffset> offsets, int selfIndex) =>

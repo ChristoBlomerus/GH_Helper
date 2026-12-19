@@ -6,8 +6,9 @@ namespace GhCoach.Engine.Advisor.Conditions;
 
 /// <summary>
 /// What the Poison, the Wounds and the curses a turn puts on monsters are worth beyond what they do at once (docs/phase-3-plan.md §3h,
-/// Steps 1 and 3): Poison for the hits that are still to come on the monster, a Wound for the turns of the monster it ticks at, the two never
-/// more than the health it has left, and a curse for its share of the attacks its modifier deck makes over this round and the next. All count
+/// Steps 1 and 3): Poison for the hits that are still to come on the monster, a Wound for the turns of the monster it ticks at, up to
+/// <see cref="Horizon.Cap"/> rounds from the next one (§3i, item 15), the two never more than the health it has left, and a curse for its
+/// share of the attacks its modifier deck makes over this round and the next. All count
 /// for the chance the monster survives the turn. Poison on the player's own side is not here: it goes on the board, so the forecast and
 /// <see cref="SongPricing.Taken"/> weigh it. What a Wound does to a monster it kills before it acts is in <see cref="Wounds"/>.
 /// </summary>
@@ -20,7 +21,10 @@ internal static class ConditionPricing
     private const double PoisonNextRound = 1.0;
 
     /// <summary>The one attack modifier deck every monster draws from but a boss, which has its own.</summary>
-    private const string SharedDeck = "";
+    internal const string SharedDeck = "";
+
+    /// <summary>The curse cards the game has for the monsters' deck.</summary>
+    private const int MostCurses = 10;
 
     /// <param name="ThisRound">The damage the curses keep off the party before the round ends.</param>
     /// <param name="Later">What the Poison and the curses do that next round's forecast does not show; nothing but 0 when next round is not priced.</param>
@@ -81,6 +85,28 @@ internal static class ConditionPricing
         return worth + (nowAfter - nowBefore) + (nextAfter - nextBefore);
     }
 
+    /// <summary>
+    /// What one Poison on the monster at this place is worth beyond what it does at once (§3h, Step 1): the hits still to come on it, for the
+    /// chance it is still there, no more than the health it has. 0 when it is immune or poisoned already, or when next round is not priced.
+    /// What a persistent bonus that poisons the figures around its caster is worth is made of these (docs/phase-4-plan.md §4g).
+    /// </summary>
+    internal static double PoisonWorth(TurnState state, int figure)
+    {
+        if (!state.Ahead.IsPriced)
+            return 0;
+
+        var monster = state.Live.Figures[figure];
+        if (state.ConditionRules.IsImmune(monster, CardConditions.Poison) || state.HasCondition(figure, CardConditions.Poison))
+            return 0;
+
+        var key = MonsterReply.KeyOf(monster);
+        var marked = new Marked(monster.ClassId, 1 - (state.Casualties.GetValueOrDefault(key)?.Chance ?? 0), monster.Health);
+        return TakenLater(marked, [CardConditions.Poison], HitsToCome(state), state.Acted.Contains(key));
+    }
+
+    /// <summary>The damage a curse in the monsters' shared deck keeps off the party in the round <paramref name="coming"/> is of.</summary>
+    internal static double CurseValue(Coming coming, ConditionRules rules) => CurseWorth([(SharedDeck, 1)], rules, coming, null).ThisRound;
+
     /// <summary>What Poison put on a monster now is expected to add to the damage it takes later.</summary>
     private static double HitsToCome(TurnState state) => PoisonNextRound + (SomeoneElseToAct(state) ? PoisonThisRound : 0);
 
@@ -89,7 +115,7 @@ internal static class ConditionPricing
     private static double TakenLater(Marked monster, IReadOnlyCollection<string> conditions, double poisonHits, bool acted)
     {
         var later = (conditions.Contains(CardConditions.Poison) ? poisonHits : 0.0)
-            + (conditions.Contains(CardConditions.Wound) ? Wounds.TicksToCome(acted) : 0);
+            + (conditions.Contains(CardConditions.Wound) ? Wounds.TicksPriced(acted) : 0);
         return monster.Alive * (monster.Health > 0 ? Math.Min(monster.Health, later) : later);
     }
 
@@ -148,14 +174,15 @@ internal static class ConditionPricing
 
     /// <summary>
     /// The damage the curses keep off the party this round and next. A curse is a miss among the cards of its deck, so each attack drawn from
-    /// it turns one up as often as the curses are among the cards; with more attacks to come than cards, each curse meets one of them.
+    /// it turns one up as often as the curses are among the cards; with more attacks to come than cards, each curse meets one of them. A deck
+    /// takes no more curses than the game has cards for (<c>CMonsterClass.cs:889</c>).
     /// </summary>
-    private static (double ThisRound, double NextRound) CurseWorth(List<(string Deck, double Curses)> cursed, ConditionRules rules, Coming coming, Coming? next)
+    internal static (double ThisRound, double NextRound) CurseWorth(List<(string Deck, double Curses)> cursed, ConditionRules rules, Coming coming, Coming? next)
     {
         double thisRound = 0, nextRound = 0;
         foreach (var deck in cursed.GroupBy(pair => pair.Deck, pair => pair.Curses))
         {
-            var curses = deck.Sum();
+            var curses = Math.Min(deck.Sum(), MostCurses);
             var now = DrawnFrom(deck.Key, coming, rules);
             var then = next is null ? (Damage: 0.0, Attacks: 0.0) : DrawnFrom(deck.Key, next, rules);
             var share = curses / Math.Max(rules.MonsterDeckSize + curses, now.Attacks + then.Attacks);

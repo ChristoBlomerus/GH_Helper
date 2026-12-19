@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { INITIAL_APP_STATUS, type AppStatus } from '../shared/appStatus'
-import { STATE_CHANNEL, STATUS_CHANNEL } from '../shared/channels'
+import { CATALOGUE_CHANNEL, STATE_CHANNEL, STATUS_CHANNEL } from '../shared/channels'
 import { parseHostLine, type HostMessage } from '../shared/protocol'
 import { createHostRelay } from './hostRelay'
 
@@ -42,6 +42,53 @@ describe('createHostRelay', () => {
     relay.onMessage(state)
 
     expect(sent).toEqual([{ channel: STATE_CHANNEL, payload: state }])
+  })
+
+  it('pushes a catalogue to the page unchanged and keeps it for a page that loads later, ahead of the state', () => {
+    const { sent, relay } = rig()
+    const catalogue = fixture('catalogue')
+
+    relay.onMessage(catalogue)
+    relay.onMessage(fixture('state'))
+    expect(sent[0]).toEqual({ channel: CATALOGUE_CHANNEL, payload: catalogue })
+
+    sent.length = 0
+    relay.sendCurrent()
+    expect(sent.map((item) => item.channel)).toEqual([
+      STATUS_CHANNEL,
+      CATALOGUE_CHANNEL,
+      STATE_CHANNEL
+    ])
+    expect(sent[1].payload).toBe(catalogue)
+  })
+
+  it('holds the latest catalogue for the page to ask for, and none before the host has sent one', () => {
+    const { relay } = rig()
+    expect(relay.catalogue).toBeNull()
+
+    const catalogue = fixture('catalogue')
+    relay.onMessage(catalogue)
+    expect(relay.catalogue).toBe(catalogue)
+
+    relay.onRunState({ state: 'restarting', inMs: 1000, attempt: 1, lastExit: 'exit code 1' })
+    expect(relay.catalogue).toBe(catalogue)
+  })
+
+  it('keeps only the latest catalogue, and keeps it when the host restarts', () => {
+    const { sent, relay } = rig()
+    const first = fixture('catalogue')
+    if (first.type !== 'catalogue') throw new Error('not a catalogue')
+    const second = { ...first, classes: first.classes.slice(0, 1) }
+    relay.onMessage(first)
+    relay.onMessage(second)
+
+    relay.onRunState({ state: 'restarting', inMs: 1000, attempt: 1, lastExit: 'exit code 1' })
+    sent.length = 0
+    relay.sendCurrent()
+
+    expect(sent.filter((item) => item.channel === CATALOGUE_CHANNEL)).toEqual([
+      { channel: CATALOGUE_CHANNEL, payload: second }
+    ])
   })
 
   it('records the host mode from hello and the journal from status, and pushes the combined status', () => {

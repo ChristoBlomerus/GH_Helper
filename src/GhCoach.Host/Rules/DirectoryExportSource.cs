@@ -20,6 +20,14 @@ public sealed class DirectoryExportSource : IExportSource
             : [];
     }
 
+    public IReadOnlyList<string> ListDirectories(string relativeDirectory)
+    {
+        var directory = Resolve(relativeDirectory);
+        return Directory.Exists(directory)
+            ? [.. Directory.EnumerateDirectories(directory).Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal)]
+            : [];
+    }
+
     public string ReadAllText(string relativePath) => File.ReadAllText(Resolve(relativePath));
 
     private string Resolve(string relativePath)

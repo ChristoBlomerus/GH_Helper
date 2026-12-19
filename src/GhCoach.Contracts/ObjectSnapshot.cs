@@ -10,7 +10,8 @@ namespace GhCoach.Contracts;
 /// event objects, whose types it deliberately doesn't reference, so a game patch can't break compilation.
 /// </summary>
 /// <remarks>
-/// Only plain values are written: strings, numbers, booleans, enums (by name) and lists of those. Nulls and nested objects are
+/// Only plain values are written: strings, numbers, booleans, enums (by name) and lists of those, and three of the game's value types in a
+/// fixed shape (a hex, a condition, a push; see <see cref="TryFormatShape"/>). Other nulls and nested objects are
 /// skipped, as are lists that fail while being read. <c>$type</c> carries the object's type name.
 /// Read-only by construction: fields are read, but a property is read only when it is an auto-property (<c>{ get; set; }</c>),
 /// whose getter just returns a field. Computed properties and lazy sequences can run game code, so they are never invoked.
@@ -79,6 +80,11 @@ public static class ObjectSnapshot
             text = scalar;
             return true;
         }
+        if (TryFormatShape(value, out var shaped))
+        {
+            text = shaped;
+            return true;
+        }
         // Only real collections: a lazy sequence would run game code while being read.
         if (value is ICollection items && value is not string)
         {
@@ -103,17 +109,74 @@ public static class ObjectSnapshot
         {
             if (count == MaxListItems)
                 break;
-            if (item is null || !TryFormatScalar(item, out var scalar))
+            if (item is null || !(TryFormatScalar(item, out var element) || TryFormatShape(item, out element)))
             {
                 text = string.Empty;
                 return false; // a list of objects is not a plain list
             }
             if (count++ > 0)
                 builder.Append(',');
-            builder.Append(scalar);
+            builder.Append(element);
         }
         text = builder.Append(']').ToString();
         return true;
+    }
+
+    /// <summary>
+    /// The game's few value types that are written in a fixed shape (docs/phase-4-plan.md §4c, decision 6): a hex as <c>[x,y]</c>, a condition
+    /// by its name, and a push as <c>[distance,[fromX,fromY],[toX,toY]]</c>. Positions and conditions are on the table for everyone. A pushed
+    /// figure's name could be a player's, so it is never written. Matched by type name, because the plugin doesn't reference the game's types.
+    /// </summary>
+    private static bool TryFormatShape(object value, out string text)
+    {
+        text = string.Empty;
+        switch (value.GetType().Name)
+        {
+            case "TileIndex":
+                return TryFormatTile(value, out text);
+            case "NegativeConditionPair":
+                return ReadMember(value, "NegativeCondition") is Enum condition && TryFormatScalar(condition, out text);
+            case "PushedActorStats":
+                return TryFormatPush(value, out text);
+            default:
+                return false;
+        }
+    }
+
+    private static bool TryFormatTile(object tile, out string text)
+    {
+        text = string.Empty;
+        if (!(ReadMember(tile, "X") is int x) || !(ReadMember(tile, "Y") is int y))
+            return false;
+        text = "[" + x.ToString(CultureInfo.InvariantCulture) + "," + y.ToString(CultureInfo.InvariantCulture) + "]";
+        return true;
+    }
+
+    /// <summary>A push without its target's name; a hex that can't be read is <c>null</c>, so the distance still counts.</summary>
+    private static bool TryFormatPush(object push, out string text)
+    {
+        text = string.Empty;
+        if (!(ReadMember(push, "DistanceMoved") is int distance))
+            return false;
+        text = "[" + distance.ToString(CultureInfo.InvariantCulture) + "," + TileOrNull(ReadMember(push, "MovedFromPoint")) + "," + TileOrNull(ReadMember(push, "MovedToPoint")) + "]";
+        return true;
+    }
+
+    private static string TileOrNull(object? tile) => tile != null && TryFormatTile(tile, out var text) ? text : "null";
+
+    /// <summary>A public field or auto-property by name, read by the same rules as <see cref="ToJson"/>; null when it isn't there or can't be read.</summary>
+    private static object? ReadMember(object source, string name)
+    {
+        try
+        {
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
+            var member = (MemberInfo?)source.GetType().GetField(name, flags) ?? source.GetType().GetProperty(name, flags);
+            return member != null && TryRead(member, source, out var value) ? value : null;
+        }
+        catch (AmbiguousMatchException)
+        {
+            return null;
+        }
     }
 
     private static bool TryFormatScalar(object value, out string text)

@@ -127,6 +127,40 @@ public sealed class ObjectiveModelTests
     }
 
     [Fact]
+    public void Reaching_the_goal_says_how_many_are_there_and_how_far_the_furthest_has_to_walk()
+    {
+        var assessment = Assess(Ctx(round: 3) with { ReachRounds = 3 }, Obj("ActorReachPosition", current: 2, target: 4));
+
+        var status = assessment.Statuses.Single();
+        Assert.Equal((0.5, "2 of 4 at the goal, about 3 rounds' walk"), (status.Progress, status.Detail));
+        Assert.Equal((NeedKind.Survive, 3.0), (assessment.Wins.Single().Kind, assessment.Wins.Single().Amount));
+    }
+
+    [Fact]
+    public void A_walk_of_one_round_is_said_in_the_singular()
+    {
+        var status = Assess(Ctx() with { ReachRounds = 1 }, Obj("AnyActorReachPosition", current: 1, target: 2)).Statuses.Single();
+
+        Assert.Equal("1 of 2 at the goal, about 1 round's walk", status.Detail);
+    }
+
+    [Fact]
+    public void A_goal_without_a_count_still_says_the_walk()
+    {
+        var status = Assess(Ctx() with { ReachRounds = 2 }, Obj("AnyActorReachPosition")).Statuses.Single();
+
+        Assert.Equal((null, "about 2 rounds' walk"), (status.Progress, status.Detail));
+    }
+
+    [Fact]
+    public void Everyone_at_the_goal_leaves_out_the_walk()
+    {
+        var status = Assess(Ctx() with { ReachRounds = 0 }, Obj("ActorReachPosition", current: 4, target: 4)).Statuses.Single();
+
+        Assert.Equal((1.0, "4 of 4 at the goal"), (status.Progress, status.Detail));
+    }
+
+    [Fact]
     public void Reaching_a_round_counted_from_activation_ends_later()
     {
         var assessment = Assess(Ctx(round: 6), Obj("ReachRound", reach: 10, fromActivation: true, activated: 4));

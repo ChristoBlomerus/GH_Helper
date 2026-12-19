@@ -12,19 +12,16 @@ public sealed record RulesSnapshot(RulesState State, RulesDatabase? Database, in
 /// </summary>
 public sealed class RulesHolder(Action? changed = null)
 {
-    /// <summary>The DLC folders loaded with the base game, as in the real-export tests.</summary>
-    private static readonly string[] Dlcs = ["DLC_JoTL", "DLC_Solo"];
-
     private RulesSnapshot _current = new(RulesState.Loading, null, 0);
 
     /// <summary>The latest state; safe to read from any thread.</summary>
     public RulesSnapshot Current => Volatile.Read(ref _current);
 
-    /// <summary>The usual load: the whole export of the chosen mode plus both DLCs.</summary>
+    /// <summary>The usual load: the whole export of the chosen mode plus every DLC folder it has (docs/phase-4-plan.md §4d D8).</summary>
     public static Func<IExportSource, RulesDatabase> DefaultLoad(string ruleset)
     {
         var mode = ruleset == "guildmaster" ? GameMode.Guildmaster : GameMode.Campaign;
-        return source => ExportLoader.Load(source, RulesetSelection.For(mode, Dlcs));
+        return source => ExportLoader.Load(source, RulesetSelection.ForAllDlcs(mode, source));
     }
 
     /// <param name="directory">The export folder.</param>

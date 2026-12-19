@@ -23,8 +23,8 @@ public sealed class CardsTileTests
 
     private const string EmptyDeck = "{\"available\":{},\"discarded\":{}}";
 
-    private static string Player(string hand, string round = "", string discard = "", string deck = KnownDeck) =>
-        $"{{\"class\":\"AxeID\",\"health\":8,\"maxHealth\":10,\"longResting\":false,\"hand\":[{hand}],\"round\":[{round}],\"modifierDeck\":{deck},\"discard\":[{discard}],\"lost\":[]}}";
+    private static string Player(string hand, string round = "", string discard = "", string deck = KnownDeck, string lost = "", string active = "") =>
+        $"{{\"class\":\"AxeID\",\"health\":8,\"maxHealth\":10,\"longResting\":false,\"hand\":[{hand}],\"round\":[{round}],\"modifierDeck\":{deck},\"discard\":[{discard}],\"active\":[{active}],\"lost\":[{lost}]}}";
 
     private const string HiddenPlayer =
         "{\"class\":\"AxeID\",\"health\":8,\"maxHealth\":10,\"longResting\":false,\"handCount\":8,\"roundCount\":0,\"modifierDeckCount\":20,\"discard\":[],\"lost\":[]}";
@@ -84,7 +84,8 @@ public sealed class CardsTileTests
     {
         var character = Assert.Single(Cards(Segment(Live(Player("1,2", discard: "7,8,9")))).Characters);
 
-        Assert.Equal(("AxeID", "Axe Thrower", false, true, 0), (character.Id, character.Name, character.Hidden, character.DeckKnown, character.UnknownCards));
+        // The discarded ids 7, 8 and 9 are not in this rules data, so they are counted and not shown (they still count for what a lost card costs).
+        Assert.Equal(("AxeID", "Axe Thrower", false, true, 3), (character.Id, character.Name, character.Hidden, character.DeckKnown, character.UnknownCards));
         Assert.Equal([1, 2], character.Cards.Select(card => card.Id));
         var strike = character.Cards[0];
         Assert.Equal(("Strike", 20, false), (strike.Name, strike.Initiative, strike.InRound));
@@ -109,6 +110,26 @@ public sealed class CardsTileTests
         var character = Cards(Segment(Live(Player(hand: "1", round: "2")))).Characters.Single();
 
         Assert.Equal([(2, true), (1, false)], character.Cards.Select(card => (card.Id, card.InRound)));
+    }
+
+    [Fact]
+    public void Every_pile_is_listed_with_its_name_this_round_first_then_the_hand_the_discard_the_board_and_the_lost()
+    {
+        var character = Cards(Segment(Live(Player(hand: "2", round: "1", discard: "1,2", active: "2", lost: "1")))).Characters.Single();
+
+        // The same two cards can be told apart by the pile they are in; each pile is in card ID order.
+        Assert.Equal(
+            [(1, "round", true), (2, "hand", false), (1, "discard", false), (2, "discard", false), (2, "board", false), (1, "lost", false)],
+            character.Cards.Select(card => (card.Id, card.Pile, card.InRound)));
+    }
+
+    [Fact]
+    public void A_discarded_card_is_priced_like_one_in_hand_and_says_where_it_is()
+    {
+        var character = Cards(Segment(Live(Player(hand: "2", discard: "1")))).Characters.Single();
+
+        var strike = character.Cards.Single(card => card.Id == 1);
+        Assert.Equal(("discard", 3.0), (strike.Pile, strike.Top.Damage));
     }
 
     [Fact]

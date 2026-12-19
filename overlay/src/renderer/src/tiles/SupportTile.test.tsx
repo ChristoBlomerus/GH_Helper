@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { fixtureState } from '../../../shared/protocolFixtures'
+import type { RecordFigure } from './recordsText'
 import { SupportTile } from './SupportTile'
 
 const tile = fixtureState().tiles.support
@@ -105,6 +106,43 @@ describe('SupportTile', () => {
 
     expect(screen.getByText('No shielding, healing or hits yet')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('puts a star beside the shield and the healing of a character who has beaten their best (§4l)', () => {
+    const records = fixtureState().tiles.records
+    const figure = (stat: string, isNew: boolean): RecordFigure => ({
+      stat,
+      now: 9,
+      best: 7,
+      bestScenario: 'S1',
+      bestHere: null,
+      isNew
+    })
+    const some = {
+      ...records,
+      characters: [
+        {
+          ...records.characters[0],
+          figures: [figure('shielded', true), figure('healing', true), figure('damage', true)]
+        }
+      ]
+    }
+
+    render(<SupportTile tile={tile} records={some} />)
+
+    const row = within(screen.getByRole('row', { name: /Berserker/ }))
+    expect(row.getByTestId('record-BerserkerID-shielded')).toHaveAttribute(
+      'title',
+      'New record: 9 (was 7)'
+    )
+    expect(row.getByTestId('record-BerserkerID-healing')).toBeInTheDocument()
+    expect(row.queryByTestId('record-BerserkerID-damage')).not.toBeInTheDocument()
+  })
+
+  it('has no stars without records', () => {
+    render(<SupportTile tile={tile} />)
+
+    expect(screen.queryByTestId(/^record-/)).not.toBeInTheDocument()
   })
 
   it('has the test id and title of its tile', () => {

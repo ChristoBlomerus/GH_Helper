@@ -10,6 +10,7 @@ namespace GhCoach.Host;
 /// <param name="RulesDirectory">The game's <c>ModdingExport</c> folder.</param>
 /// <param name="Ruleset"><c>campaign</c> or <c>guildmaster</c>.</param>
 /// <param name="SessionsDirectory">Where finished scenarios are written.</param>
+/// <param name="RecordsDirectory">Where each campaign's records are kept (docs/phase-4-review-plan.md §4l); null leaves records off, so a replay or a test never writes any.</param>
 public sealed record HostOptions(
     HostMode Mode,
     string? JournalDirectory,
@@ -18,17 +19,18 @@ public sealed record HostOptions(
     int PhaseDelayMs,
     string RulesDirectory,
     string Ruleset,
-    string SessionsDirectory)
+    string SessionsDirectory,
+    string? RecordsDirectory = null)
 {
     public const string Usage =
         "Usage: GhCoach.Host live --journal-dir <dir> [options]\n"
         + "       GhCoach.Host replay --journal <file> [--instant | --phase-delay-ms <n>] [options]\n"
-        + "Options: --rules <ModdingExport folder>  --ruleset campaign|guildmaster  --sessions-dir <folder>";
+        + "Options: --rules <ModdingExport folder>  --ruleset campaign|guildmaster  --sessions-dir <folder>  --records-dir <folder>";
 
     private const int DefaultPhaseDelayMs = 300;
     private const int MaxPhaseDelayMs = 60_000;
 
-    private static readonly HashSet<string> ValueOptions = ["--journal-dir", "--journal", "--phase-delay-ms", "--rules", "--ruleset", "--sessions-dir"];
+    private static readonly HashSet<string> ValueOptions = ["--journal-dir", "--journal", "--phase-delay-ms", "--rules", "--ruleset", "--sessions-dir", "--records-dir"];
 
     /// <param name="args">The command line without the program name.</param>
     /// <param name="userProfile">The user's profile folder, where the game's export goes by default.</param>
@@ -61,7 +63,8 @@ public sealed record HostOptions(
             delayMs,
             values.GetValueOrDefault("--rules") ?? Path.Combine(userProfile, "AppData", "LocalLow", "FlamingFowlStudios", "Gloomhaven", "ModdingExport"),
             values.GetValueOrDefault("--ruleset") ?? "campaign",
-            values.GetValueOrDefault("--sessions-dir") ?? Path.Combine(localAppData, "GhCoach", "sessions"));
+            values.GetValueOrDefault("--sessions-dir") ?? Path.Combine(localAppData, "GhCoach", "sessions"),
+            values.GetValueOrDefault("--records-dir"));
         return true;
     }
 

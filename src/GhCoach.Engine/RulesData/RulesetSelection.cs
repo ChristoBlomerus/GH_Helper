@@ -35,6 +35,20 @@ public sealed record RulesetSelection
         return new RulesetSelection(mode, [.. dlcs]);
     }
 
+    /// <summary>The prefix of a DLC folder in the export root: <c>DLC_JoTL</c>, <c>DLC_Solo</c>.</summary>
+    public const string DlcPrefix = "DLC_";
+
+    /// <summary>
+    /// Every DLC folder the export has, in ordinal order, so a DLC added to the game is read without a change here. The export holds only
+    /// the DLCs the game installed; an unowned one has no folder.
+    /// </summary>
+    /// <exception cref="ArgumentException">A DLC folder's name is not a plain folder name.</exception>
+    public static RulesetSelection ForAllDlcs(GameMode mode, IExportSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return For(mode, [.. source.ListDirectories(string.Empty).Where(name => name.StartsWith(DlcPrefix, StringComparison.Ordinal)).Order(StringComparer.Ordinal)]);
+    }
+
     /// <summary>
     /// Layer folders in the game's load order (<c>YMLLoading</c>): every <c>Global</c>, then every <c>Shared</c>, then every mode folder,
     /// base first and DLCs in order within each. The order decides which file wins when two define the same ID.

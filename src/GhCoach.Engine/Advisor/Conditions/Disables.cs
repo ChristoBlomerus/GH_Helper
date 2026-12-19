@@ -15,6 +15,10 @@ internal static class Disables
 
     public static bool Is(string condition) => condition is Stun or Disarm or "Immobilize" or "Muddle";
 
+    /// <summary>Whether what is on the monster may change whom it attacks: any of them but Muddle, which only weakens the attack.</summary>
+    public static bool MayChangeWhomItAttacks(ImmutableDictionary<string, ImmutableArray<string>> applied, string monster) =>
+        applied.TryGetValue(monster, out var held) && held.Any(condition => condition != "Muddle" && Is(condition));
+
     /// <summary>The monsters picked that <paramref name="applied"/> puts any of the four on, each with them in one order, once each.</summary>
     public static IEnumerable<(string Monster, ImmutableArray<string> Conditions)> On(
         ImmutableDictionary<string, ImmutableArray<string>> applied,

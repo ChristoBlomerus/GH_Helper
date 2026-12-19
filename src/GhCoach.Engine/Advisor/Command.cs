@@ -16,6 +16,20 @@ public static class Command
 
     private const int SummonTargets = 1;
 
+    /// <summary>
+    /// How far an enemy the ability puts under your control moves (card 237); 0 when it controls no enemy, or has it do anything but a move
+    /// of a stated length.
+    /// </summary>
+    public static int FoeMove(CardEffect command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (command.Type != Type || !CardConditions.FilterOf(command.Raw).Contains("Enemy"))
+            return 0;
+
+        var parts = CardEffects.Leaves(command.Parts).ToList();
+        return parts is [{ Type: "Move" } move] && IsBase(move, "StrengthIsBase") ? move.Amount : 0;
+    }
+
     /// <summary>The abilities the commanded summon plays, in order, with its stats put in.</summary>
     /// <exception cref="ArgumentException"><paramref name="command"/> is not a command.</exception>
     public static ImmutableArray<CardEffect> For(CardEffect command, HeroSummon summon)
@@ -26,6 +40,28 @@ public static class Command
             throw new ArgumentException($"Not a {Type} ability.", nameof(command));
         var onAttack = CardConditions.OnAttackOf(summon);
         return [.. CardEffects.Leaves(command.Parts).Select(part => Resolve(part, summon)).Select(part => part.Type == "Attack" ? part with { SummonConditions = onAttack } : part)];
+    }
+
+    /// <summary>
+    /// Whether every move and attack of the command states its whole amount (<c>StrengthIsBase</c>), so that a character, who has no move or
+    /// attack of its own to add to, can play it as it stands (docs/phase-3-completion-plan.md §3q).
+    /// </summary>
+    public static bool IsWhole(CardEffect command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return CardEffects.Leaves(command.Parts).Where(part => part.Type is "Move" or "Attack").All(part => IsBase(part, "StrengthIsBase"));
+    }
+
+    /// <summary>The abilities a character given the action plays: the card's own numbers. For a command <see cref="IsWhole"/> says is whole.</summary>
+    public static ImmutableArray<CardEffect> ForCharacter(CardEffect command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return
+        [
+            .. CardEffects.Leaves(command.Parts).Select(part => part.Type == "Attack"
+                ? part with { Range = Ranged(part.Range ?? 0), Targets = part.Targets ?? SummonTargets }
+                : part),
+        ];
     }
 
     private static CardEffect Resolve(CardEffect part, HeroSummon summon) => part.Type switch

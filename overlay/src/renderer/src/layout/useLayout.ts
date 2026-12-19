@@ -8,13 +8,15 @@ import {
 } from '../../../shared/layout'
 import {
   defaultLayout,
+  fitTile as fitInLayout,
   hideTile as hideInLayout,
   normalizeLayout,
   setTileRect,
   showTile as showInLayout,
   withDisplay,
   type Rect,
-  type Size
+  type Size,
+  type TilePatch
 } from './layout'
 
 /** After a reset, the layout from before it can be brought back for this long. */
@@ -27,7 +29,10 @@ export interface LayoutController {
   display: Size | null
   layout: DisplayLayout | null
   canUndoReset: boolean
-  moveTile(id: TileId, rect: Rect): void
+  /** `patch` says what the user changed: a tile they moved stays where it is, one they gave a height keeps it. */
+  moveTile(id: TileId, rect: Rect, patch?: TilePatch): void
+  /** Gives a tile back its default width and a height that follows its content, and has it flow with the others again. */
+  fitTile(id: TileId): void
   hideTile(id: TileId): void
   showTile(id: TileId): void
   reset(): void
@@ -97,7 +102,12 @@ export function useLayout(onTrayReset?: () => void): LayoutController {
   )
 
   const moveTile = useCallback(
-    (id: TileId, rect: Rect) => change((layout, size) => setTileRect(layout, id, rect, size)),
+    (id: TileId, rect: Rect, patch?: TilePatch) =>
+      change((layout, size) => setTileRect(layout, id, rect, size, patch)),
+    [change]
+  )
+  const fitTile = useCallback(
+    (id: TileId) => change((layout, size) => fitInLayout(layout, id, size)),
     [change]
   )
   const hideTile = useCallback(
@@ -185,6 +195,7 @@ export function useLayout(onTrayReset?: () => void): LayoutController {
     layout,
     canUndoReset,
     moveTile,
+    fitTile,
     hideTile,
     showTile,
     reset,

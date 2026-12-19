@@ -67,7 +67,8 @@ public static class Companions
         return $"Round {FirstRound}: {string.Join(" and ", where)} for this advice. You place {them} after choosing cards, and the starting hexes can still change.";
     }
 
-    private static int? FreeHexBeside(BoardGrid grid, HexGrid hexes, LiveBoard board, BoardFigure owner)
+    /// <summary>The free hex beside <paramref name="owner"/> with the fewest steps to an enemy; null when every hex beside it is taken.</summary>
+    internal static int? FreeHexBeside(BoardGrid grid, HexGrid hexes, LiveBoard board, BoardFigure owner)
     {
         var from = grid.HexOf(owner.X, owner.Y);
         var taken = board.Figures.Select(figure => grid.HexOf(figure.X, figure.Y)).ToHashSet();

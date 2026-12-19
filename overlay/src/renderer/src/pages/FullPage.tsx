@@ -5,6 +5,10 @@ import type { StateMessage } from '../../../shared/protocol'
 import { TILE_SPECS } from '../layout/layout'
 import { AskTile } from '../tiles/AskTile'
 import { CardsFull } from '../tiles/CardsFull'
+import { DamageTile } from '../tiles/DamageTile'
+import { MomentsTile } from '../tiles/MomentsTile'
+import { RecordsTile } from '../tiles/RecordsTile'
+import { ReviewTile } from '../tiles/ReviewTile'
 import { TileContent } from '../tiles/TileContent'
 import './pages.css'
 
@@ -30,9 +34,22 @@ export function FullPage({ id, state, status, quiet, ask }: FullPageProps): Reac
     >
       <div className="full-page__content">
         {id === 'cards' && state !== null ? (
-          <CardsFull tile={state.tiles.cards} />
+          <CardsFull tile={state.tiles.cards} sharing={state.scenario.sharing} />
         ) : id === 'ask' ? (
           <AskTile view={ask} scenario={state?.scenario ?? null} full />
+        ) : id === 'review' && state !== null ? (
+          <ReviewTile tile={state.tiles.review} full />
+        ) : id === 'moments' && state !== null ? (
+          <MomentsTile tile={state.tiles.moments} records={state.tiles.records} full />
+        ) : id === 'records' && state !== null ? (
+          <RecordsTile tile={state.tiles.records} full />
+        ) : id === 'damage' && state !== null ? (
+          <DamageTile
+            tile={state.tiles.damage}
+            resumedAtRound={state.scenario.resumedAtRound}
+            records={state.tiles.records}
+            full
+          />
         ) : (
           <TileContent id={id} state={state} status={status} quiet={quiet} ask={ask} />
         )}

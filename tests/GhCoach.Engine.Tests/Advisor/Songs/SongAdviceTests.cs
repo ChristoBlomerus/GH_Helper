@@ -26,7 +26,7 @@ public sealed class SongAdviceTests
 
     /// <summary>The Soothsinger, with the cards the line lists and the ones it shows on the board (<paramref name="active"/>).</summary>
     private static string SingerLine(string hand = "[]", string round = "[]", string active = "[]", int x = 3) =>
-        $"{{'class':'{Singer}','health':8,'maxHealth':8,'tile':[{x},0],'conditions':[],'longResting':false,'hand':{hand},'round':{round},'discard':[],'active':{active}}}";
+        $"{{'class':'{Singer}','health':8,'maxHealth':8,'tile':[{x},0],'conditions':[],'longResting':false,'hand':{hand},'round':{round},'modifierDeck':{{'available':{{}},'discarded':{{}}}},'discard':[],'active':{active}}}";
 
     /// <summary>Another player, whose cards the line only counts, as the plugin writes it in co-op.</summary>
     private static string Counted(string classId, int x) =>

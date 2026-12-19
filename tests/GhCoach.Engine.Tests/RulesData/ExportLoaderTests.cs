@@ -80,6 +80,42 @@ public sealed class ExportLoaderTests
         Assert.Equal(11, withoutDlc.Classes["KnightID"].HandSize);
     }
 
+    [Fact]
+    public void Every_dlc_folder_the_export_has_is_loaded_in_name_order_and_other_folders_are_not()
+    {
+        var files = BaseExport();
+        files["DLC_Zeta/Global/Character/Knight.yml"] =
+            Samples.Character.Replace("NumberAbilityCardsInBattle: 11", "NumberAbilityCardsInBattle: 7", StringComparison.Ordinal);
+        files["DLC_Alpha/Global/Character/Knight.yml"] =
+            Samples.Character.Replace("NumberAbilityCardsInBattle: 11", "NumberAbilityCardsInBattle: 5", StringComparison.Ordinal);
+        files["Notes/Global/Character/Knight.yml"] =
+            Samples.Character.Replace("NumberAbilityCardsInBattle: 11", "NumberAbilityCardsInBattle: 3", StringComparison.Ordinal);
+        var source = new InMemoryExportSource(files);
+
+        var selection = RulesetSelection.ForAllDlcs(GameMode.Campaign, source);
+        var db = ExportLoader.Load(source, selection);
+
+        Assert.Equal(["DLC_Alpha", "DLC_Zeta"], selection.Dlcs);
+        Assert.Equal(7, db.Classes["KnightID"].HandSize); // the last DLC wins, as with the fixed list
+    }
+
+    [Fact]
+    public void An_export_with_no_dlc_folder_loads_the_base_game_and_a_source_that_cannot_list_folders_reads_no_dlc()
+    {
+        var files = BaseExport();
+
+        Assert.Empty(RulesetSelection.ForAllDlcs(GameMode.Campaign, new InMemoryExportSource(files)).Dlcs);
+        Assert.Empty(RulesetSelection.ForAllDlcs(GameMode.Campaign, new FileOnlySource(new InMemoryExportSource(files))).Dlcs);
+    }
+
+    /// <summary>A source written before folders could be listed: it doesn't implement <c>ListDirectories</c>.</summary>
+    private sealed class FileOnlySource(IExportSource inner) : IExportSource
+    {
+        public IReadOnlyList<string> ListFiles(string relativeDirectory) => inner.ListFiles(relativeDirectory);
+
+        public string ReadAllText(string relativePath) => inner.ReadAllText(relativePath);
+    }
+
     [Theory]
     [InlineData("Shared/Enemy/Sentry.yml")]
     [InlineData("DLC_JoTL/Shared/Enemy/Sentry.yml")]
@@ -106,6 +142,55 @@ public sealed class ExportLoaderTests
                 "Guildmaster", "DLC_JoTL/Guildmaster", "DLC_Solo/Guildmaster",
             },
             RulesetSelection.For(GameMode.Guildmaster, "DLC_JoTL", "DLC_Solo").LayerRoots());
+
+    [Fact]
+    public void Reads_trap_and_hazard_damage_by_level_from_the_played_modes_headquarters()
+    {
+        var files = BaseExport();
+        files["Campaign/Headquarters/Headquarters.yml"] = Samples.Headquarters;
+        files["Guildmaster/Headquarters/Headquarters.yml"] =
+            Samples.Headquarters.Replace("[ 2,  3,  4,  5,  6,  7,  8,  9]", "[ 1,  1,  1,  1,  1,  1,  1,  1]", StringComparison.Ordinal);
+
+        var campaign = Load(files);
+        var guildmaster = Load(files, GameMode.Guildmaster);
+
+        Assert.Equal((2, 8, 9), (campaign.GroundDamage.TrapAt(0), campaign.GroundDamage.TrapAt(6), campaign.GroundDamage.TrapAt(7)));
+        Assert.Equal((1, 4), (campaign.GroundDamage.HazardAt(0), campaign.GroundDamage.HazardAt(6)));
+        Assert.Equal(1, guildmaster.GroundDamage.TrapAt(6));
+        Assert.Empty(campaign.Diagnostics.Issues);
+    }
+
+    [Fact]
+    public void A_dlcs_headquarters_without_the_level_table_keeps_the_one_already_read()
+    {
+        var files = BaseExport();
+        files["Campaign/Headquarters/Headquarters.yml"] = Samples.Headquarters;
+        files["DLC_JoTL/Campaign/Headquarters/Headquarters_JOTL.yml"] = "Parser: Headquarters\nJobLocations: []\n";
+
+        var db = Load(files, GameMode.Campaign, "DLC_JoTL");
+
+        Assert.Equal(8, db.GroundDamage.TrapAt(6));
+        Assert.Empty(db.Diagnostics.Issues);
+    }
+
+    [Fact]
+    public void Without_a_headquarters_file_the_ground_does_no_damage()
+    {
+        var db = Load(BaseExport());
+
+        Assert.Equal((0, 0), (db.GroundDamage.TrapAt(6), db.GroundDamage.HazardAt(6)));
+    }
+
+    [Theory]
+    [InlineData(-1, 2)]
+    [InlineData(9, 9)]
+    public void A_level_outside_the_table_takes_its_nearest_entry(int level, int expected)
+    {
+        var files = BaseExport();
+        files["Campaign/Headquarters/Headquarters.yml"] = Samples.Headquarters;
+
+        Assert.Equal(expected, Load(files).GroundDamage.TrapAt(level));
+    }
 
     [Fact]
     public void Reports_parse_errors_with_the_file_path_and_keeps_going()

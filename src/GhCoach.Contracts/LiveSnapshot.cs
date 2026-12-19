@@ -20,13 +20,45 @@ public static class LiveSnapshot
         ("Enemies", "enemy"), ("AllyMonsters", "ally"), ("Enemy2Monsters", "enemy2"), ("NeutralMonsters", "neutral"),
     };
 
+    /// <summary>
+    /// The phases after this round's draw, in which a class's card is this round's and everyone has seen every initiative. The game's own check
+    /// is "at or after the draw" on its phase enum, which also takes in the start of the next round (<c>StartRoundEffects</c>), so the phases are
+    /// listed here (docs/phase-3-completion-plan.md §3m).
+    /// </summary>
+    private static readonly HashSet<string> AfterTheDraw = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "CheckForInitiativeAdjustments", "CheckForForgoActionActiveBonuses", "StartTurn", "ActionSelection", "Action", "EndTurnLoot", "EndTurn", "EndRound",
+    };
+
+    /// <summary>
+    /// The slots of the game's <c>CInventory</c> in the order its <c>AllItems</c> lists them (<c>CInventory.cs:35-55</c>), read one by one because
+    /// <c>AllItems</c> builds its list with game code.
+    /// </summary>
+    private static readonly string[] SingleSlots = { "HeadSlot", "BodySlot", "LegSlot", "TwoHandSlot" };
+
+    private static readonly string[] SlotLists = { "OneHandSlots", "SmallItemSlots", "QuestItemSlots" };
+
+    /// <summary>What the long rest card makes a character's initiative.</summary>
+    private const int LongRestInitiative = 99;
+
     /// <param name="scenario">The game's <c>CScenario</c> (<c>ScenarioManager.Scenario</c>). Null gives null.</param>
     /// <param name="round">The current round, read by the caller.</param>
-    /// <param name="showCardsOf">Whose hand, this round's cards and modifier deck are written, by class ID; null shows everyone's. Others get counts only.</param>
+    /// <param name="showCardsOf">
+    /// Whose hand, this round's cards and modifier deck are written, by class ID; null shows everyone's (<see cref="CardPrivacy"/> decides).
+    /// Others get counts only, and once the monsters have drawn, their initiative, which the table sees.
+    /// </param>
     /// <param name="isTileRevealed">Whether the map tile at (x, y) is revealed: true, false, or null if unknown. No function (null) hides every monster.</param>
     /// <param name="elements">The element board as (element name, column) pairs.</param>
     /// <param name="onHiddenMonsters">Told how many monsters were withheld, so the caller can log it (not the journal).</param>
     /// <param name="scenarioState">The game's <c>ScenarioState</c>, for the objectives (<see cref="ObjectivesSnapshot"/>); null leaves the <c>objectives</c> field out.</param>
+    /// <param name="sharing">
+    /// The mode in force, written as <c>sharing</c> (<c>yours</c>, <c>all</c> or <c>none</c>) so a reader knows what was listed (docs/phase-4-plan.md §4c).
+    /// Null leaves the field out, as in journals before 0.4.0.
+    /// </param>
+    /// <param name="isYours">
+    /// Whose characters are yours, by class ID (<see cref="CardPrivacy"/>), written as each player's <c>yours</c>: once allies' cards are listed,
+    /// "listed" no longer means "yours". Null, because it can't be told, leaves the field out.
+    /// </param>
     public static string? ToJson(
         object scenario,
         string phase,
@@ -35,21 +67,26 @@ public static class LiveSnapshot
         Func<int, int, bool?>? isTileRevealed,
         IEnumerable<KeyValuePair<string, string>>? elements,
         Action<int>? onHiddenMonsters = null,
-        object? scenarioState = null)
+        object? scenarioState = null,
+        CardSharing? sharing = null,
+        Func<string, bool>? isYours = null)
     {
         if (scenario == null)
             return null;
         var json = new StringBuilder(2048);
         json.Append("{\"v\":1,\"kind\":\"live\",\"phase\":").Append(ObjectSnapshot.Quote(phase ?? ""));
         json.Append(",\"round\":").Append(round.ToString(CultureInfo.InvariantCulture));
+        if (sharing is { } mode)
+            json.Append(",\"sharing\":").Append(ObjectSnapshot.Quote(CardSharingNames.Of(mode)));
 
         var players = StateSnapshot.Items(StateSnapshot.Member(scenario, "PlayerActors")).ToList();
         var boards = BoardCardsByOwner(players);
+        var afterTheDraw = AfterTheDraw.Contains(phase ?? "");
         json.Append(",\"players\":");
         StateSnapshot.WriteArray(json, players, player =>
         {
             boards.TryGetValue(player, out var board);
-            WritePlayer(json, player, showCardsOf, board ?? new List<object>());
+            WritePlayer(json, player, showCardsOf, isYours, board ?? new List<object>(), afterTheDraw);
         });
 
         var hidden = 0;
@@ -65,7 +102,7 @@ public static class LiveSnapshot
             }
         }
         json.Append(",\"monsters\":");
-        StateSnapshot.WriteArray(json, visible, pair => WriteMonster(json, pair.Faction, pair.Monster));
+        StateSnapshot.WriteArray(json, visible, pair => WriteMonster(json, pair.Faction, pair.Monster, afterTheDraw));
         onHiddenMonsters?.Invoke(hidden);
 
         json.Append(",\"heroSummons\":");
@@ -73,6 +110,7 @@ public static class LiveSnapshot
         {
             json.Append('{');
             WriteActorFields(json, summon);
+            WriteStandee(json, summon);
             json.Append('}');
         });
 
@@ -128,12 +166,17 @@ public static class LiveSnapshot
         return result;
     }
 
-    private static void WritePlayer(StringBuilder json, object player, Func<string, bool>? showCardsOf, List<object> active)
+    private static void WritePlayer(StringBuilder json, object player, Func<string, bool>? showCardsOf, Func<string, bool>? isYours, List<object> active, bool afterTheDraw)
     {
         json.Append('{');
         WriteActorFields(json, player);
+        if (isYours != null)
+            json.Append(",\"yours\":").Append(StateSnapshot.Flag(isYours(ClassId(player))));
         var cards = StateSnapshot.Member(player, "CharacterClass");
         json.Append(",\"longResting\":").Append(StateSnapshot.Flag(StateSnapshot.Member(cards, "LongRest")));
+        if (StateSnapshot.Member(cards, "HasShortRested") is bool shortRested)
+            json.Append(",\"shortRested\":").Append(StateSnapshot.Flag(shortRested));
+        WriteItems(json, player);
 
         var hand = StateSnapshot.Items(StateSnapshot.Member(cards, "HandAbilityCards")).ToList();
         var round = StateSnapshot.Items(StateSnapshot.Member(cards, "RoundAbilityCards")).ToList();
@@ -156,6 +199,8 @@ public static class LiveSnapshot
             json.Append(",\"handCount\":").Append(hand.Count.ToString(CultureInfo.InvariantCulture));
             json.Append(",\"roundCount\":").Append(round.Count.ToString(CultureInfo.InvariantCulture));
             json.Append(",\"modifierDeckCount\":").Append(available.Count.ToString(CultureInfo.InvariantCulture));
+            if (afterTheDraw && PublicInitiative(cards) is { } initiative)
+                json.Append(",\"initiative\":").Append(initiative.ToString(CultureInfo.InvariantCulture));
         }
 
         // Discarded and lost cards are face up on the table, so every player sees them.
@@ -184,10 +229,56 @@ public static class LiveSnapshot
         return pile == "Lost" || pile == "PermanentlyLost";
     }
 
-    private static void WriteMonster(StringBuilder json, string faction, object monster)
+    /// <summary>
+    /// A hidden player's initiative, which the table sees once the cards are revealed. Read from the members the game's
+    /// <c>CPlayerActor.Initiative()</c> uses (<c>CPlayerActor.cs:156-196</c>): 99 for a long rest, else the initiative card's, plus any bonus,
+    /// never below 1 with one. Its extra-turn cases aren't covered; null when the card can't be read.
+    /// </summary>
+    private static int? PublicInitiative(object? cards)
+    {
+        var card = StateSnapshot.ToInt(StateSnapshot.Member(StateSnapshot.Member(cards, "InitiativeAbilityCard"), "Initiative"), -1);
+        var initiative = StateSnapshot.Member(cards, "LongRest") is true ? LongRestInitiative : card;
+        if (initiative < 0)
+            return null;
+        var bonus = StateSnapshot.ToInt(StateSnapshot.Member(cards, "InitiativeBonus"), 0);
+        return bonus != 0 ? Math.Max(1, initiative + bonus) : initiative;
+    }
+
+    /// <summary>
+    /// Each filled item slot as <c>[card id, slot state]</c>; items lie face up, so they are written for every player. A character whose
+    /// inventory can't be read gets no field, which the reader keeps apart from carrying nothing.
+    /// </summary>
+    private static void WriteItems(StringBuilder json, object player)
+    {
+        var inventory = StateSnapshot.Member(player, "Inventory");
+        if (inventory == null)
+            return;
+        var items = SingleSlots.Select(slot => StateSnapshot.Member(inventory, slot))
+            .Concat(SlotLists.SelectMany(slot => StateSnapshot.Items(StateSnapshot.Member(inventory, slot))))
+            .Where(item => item != null)
+            .Select(item => (Id: CardId(item!), State: StateSnapshot.Member(item, "SlotState")))
+            .Where(item => item.Id >= 0 && item.State != null && item.State.GetType().IsEnum);
+        json.Append(",\"items\":");
+        StateSnapshot.WriteArray(json, items, item =>
+            json.Append('[').Append(item.Id.ToString(CultureInfo.InvariantCulture)).Append(',').Append(ObjectSnapshot.Quote(item.State!.ToString())).Append(']'));
+    }
+
+    /// <summary>The number on a monster's or summon's standee, which breaks ties in the turn order (<c>CActor.cs:662-676</c>).</summary>
+    private static void WriteStandee(StringBuilder json, object actor)
+    {
+        var standee = StateSnapshot.ToInt(StateSnapshot.Member(actor, "StandeeID"), -1);
+        if (standee >= 0)
+            json.Append(",\"standee\":").Append(standee.ToString(CultureInfo.InvariantCulture));
+    }
+
+    private static void WriteMonster(StringBuilder json, string faction, object monster, bool afterTheDraw)
     {
         json.Append("{\"faction\":").Append(ObjectSnapshot.Quote(faction)).Append(',');
         WriteActorFields(json, monster);
+        WriteStandee(json, monster);
+        // The card its class drew this round lies face up. The game's getter gives an elite class its normal variant's card.
+        if (afterTheDraw && StateSnapshot.Member(StateSnapshot.Member(monster, "Class"), "RoundAbilityCard") is { } drawn && CardId(drawn) is var card && card >= 0)
+            json.Append(",\"card\":").Append(card.ToString(CultureInfo.InvariantCulture));
         json.Append(",\"summon\":").Append(StateSnapshot.Flag(StateSnapshot.Member(monster, "IsSummon")));
 
         // A monster's GUID is the only id the turn events use for the acting monster (CurrentPhaseActorGuid), so it is what lets a recorded
@@ -215,7 +306,7 @@ public static class LiveSnapshot
             StateSnapshot.Items(StateSnapshot.Member(tokens, "CheckNegativeTokens")));
     }
 
-    private static string ClassId(object actor) => StateSnapshot.Text(StateSnapshot.Member(StateSnapshot.Member(actor, "Class"), "ID"));
+    internal static string ClassId(object actor) => StateSnapshot.Text(StateSnapshot.Member(StateSnapshot.Member(actor, "Class"), "ID"));
 
     private static int CardId(object card) => StateSnapshot.ToInt(StateSnapshot.Member(card, "ID"), -1);
 

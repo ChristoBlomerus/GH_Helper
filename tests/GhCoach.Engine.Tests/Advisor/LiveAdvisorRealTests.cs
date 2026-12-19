@@ -11,6 +11,7 @@ namespace GhCoach.Engine.Tests.Advisor;
 /// answer must be well formed, and the time each takes is read against the plan's 3 s. A sample is asked by default, to keep the run to a
 /// few minutes; set GHCOACH_LIVE_ALL to ask at every moment. Skipped unless GHCOACH_JOURNAL_DIR and GHCOACH_EXPORT_DIR are set.
 /// </summary>
+[Collection(LatencyCollection.Name)]
 public sealed class LiveAdvisorRealTests(RealExportFixture fixture, ITestOutputHelper output) : IClassFixture<RealExportFixture>
 {
     private const string JournalVariable = "GHCOACH_JOURNAL_DIR";
@@ -95,7 +96,9 @@ public sealed class LiveAdvisorRealTests(RealExportFixture fixture, ITestOutputH
             Assert.True(play.StaminaTurns >= 0);
             Assert.True(double.IsFinite(play.Score) && double.IsFinite(play.Damage) && double.IsFinite(play.DamageTaken));
         });
-        Assert.Equal(character.Plays.OrderByDescending(play => play.Score), character.Plays);
+        // Best first. Plays whose scores match to rounding are ties, ordered by what they keep (GreedyTurn.BestFirst), so the figures
+        // themselves may rise by that much from one play to the next.
+        Assert.All(character.Plays.Zip(character.Plays.Skip(1)), next => Assert.True(next.Second.Score <= next.First.Score + 1e-6));
     }
 
     /// <summary>The moments a player would press the key: the first action selection of each turn, and each card selection.</summary>

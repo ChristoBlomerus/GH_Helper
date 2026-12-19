@@ -21,10 +21,40 @@ public sealed class MonsterDeckTracker
 
     private readonly ImmutableDictionary<string, MonsterDeckState> _byClass;
 
-    private MonsterDeckTracker(ImmutableDictionary<string, MonsterDeckState> byClass) => _byClass = byClass;
+    private MonsterDeckTracker(ImmutableDictionary<string, MonsterDeckState> byClass, int round)
+    {
+        _byClass = byClass;
+        Round = round;
+    }
+
+    /// <summary>The round the decks are as of.</summary>
+    public int Round { get; }
 
     /// <summary>The deck a monster class draws from, or null when the rules have no such monster or it has no deck.</summary>
     public MonsterDeckState? StateOf(string classId) => _byClass.GetValueOrDefault(classId);
+
+    /// <summary>
+    /// The card a monster's class plays this round: the one drawn, once one of them has acted, else the one the live line shows face up
+    /// (docs/phase-3-completion-plan.md §3n); null when neither says. A card face up on a board of another round says nothing of this one,
+    /// and does not make the class one that has acted: <see cref="MonsterDeckState.DrawnThisRound"/> still says that.
+    /// </summary>
+    public int? CardOf(BoardFigure monster, int boardRound)
+    {
+        ArgumentNullException.ThrowIfNull(monster);
+        return StateOf(monster.ClassId)?.DrawnThisRound ?? (boardRound == Round ? monster.Card : null);
+    }
+
+    /// <summary>
+    /// These decks as a round played forward finds them (docs/phase-3-party-plan.md §3u): <paramref name="drawn"/> names, by class, the card
+    /// of each class that has had its turn; every other class has yet to act, whatever the journal says of it.
+    /// </summary>
+    internal MonsterDeckTracker WithDrawn(IReadOnlyDictionary<string, int> drawn) =>
+        new(
+            _byClass.ToImmutableDictionary(
+                pair => pair.Key,
+                pair => pair.Value with { DrawnThisRound = drawn.TryGetValue(pair.Key, out var card) ? card : null },
+                StringComparer.Ordinal),
+            Round);
 
     /// <param name="round">The round now under way; its draw, if any, is "this round's".</param>
     public static MonsterDeckTracker From(RulesDatabase rules, IReadOnlyList<JournalEvent> events, int round)
@@ -40,7 +70,7 @@ public sealed class MonsterDeckTracker
             drawsByDeck.TryGetValue(deckKey, out var draws);
             states[monster.Id] = StateOf(rules, monster.AbilityCardIds, draws ?? [], round);
         }
-        return new MonsterDeckTracker(states.ToImmutable());
+        return new MonsterDeckTracker(states.ToImmutable(), round);
     }
 
     /// <summary>The first card each deck showed in each round, in round order.</summary>

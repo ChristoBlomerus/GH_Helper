@@ -97,6 +97,41 @@ public sealed class OverlayStateBuilderTests
     // ---- scenario ----
 
     [Fact]
+    public void Says_whose_cards_the_plugin_listed_and_which_characters_are_not_yours()
+    {
+        var ally = LivePlayer("SawID").Replace("\"class\":\"SawID\",", "\"class\":\"SawID\",\"yours\":false,", StringComparison.Ordinal);
+        var live = Live(1, "Action", [LivePlayer("AxeID"), ally]).Replace("\"kind\":\"live\",", "\"kind\":\"live\",\"sharing\":\"all\",", StringComparison.Ordinal);
+
+        var state = Build(Segment(PhaseLine(Select, 1), live));
+
+        Assert.Equal("all", state.Scenario.Sharing);
+        Assert.Equal([("AxeID", true), ("SawID", false)], state.Tiles.Deck.Rows.Select(row => (row.Id, row.Yours)));
+        Assert.Equal([("AxeID", true), ("SawID", false)], state.Tiles.Cards.Characters.Select(character => (character.Id, character.Yours)));
+    }
+
+    [Fact]
+    public void A_character_whose_cards_are_hidden_is_still_yours_or_not_as_the_plugin_says()
+    {
+        var hidden = HiddenPlayer("SawID", hand: 4, deckCount: 9).Replace("\"class\":\"SawID\",", "\"class\":\"SawID\",\"yours\":false,", StringComparison.Ordinal);
+
+        var state = Build(Segment(PhaseLine(Select, 1), Live(1, "Action", [hidden])));
+
+        Assert.Null(state.Scenario.Sharing);
+        var (deck, cards) = (Assert.Single(state.Tiles.Deck.Rows), Assert.Single(state.Tiles.Cards.Characters));
+        Assert.Equal((true, false, true, false), (deck.Hidden, deck.Yours, cards.Hidden, cards.Yours));
+    }
+
+    [Fact]
+    public void A_live_line_from_before_the_sharing_fields_says_nothing_of_either_and_every_listed_character_is_yours()
+    {
+        var state = Build(Segment(PhaseLine(Select, 1), Live(1, "Action", [LivePlayer("AxeID")])));
+
+        Assert.Null(state.Scenario.Sharing);
+        Assert.True(Assert.Single(state.Tiles.Deck.Rows).Yours);
+        Assert.True(Assert.Single(state.Tiles.Cards.Characters).Yours);
+    }
+
+    [Fact]
     public void Reports_the_segment_round_phase_and_whether_it_finished()
     {
         var segment = Segment(PhaseLine(Select, 1), Event("SEventActorFinishedScenario", "\"Round\":4"), PhaseLine("Action", 4));
@@ -160,6 +195,86 @@ public sealed class OverlayStateBuilderTests
 
         Assert.DoesNotContain(Build(onlyLive).Tiles.Damage.Rows, row => row is { Id: "WolfID", IsSummon: false });
         Assert.DoesNotContain(Build(onlyRules).Tiles.Damage.Rows, row => row is { Id: "PupID", IsSummon: false });
+    }
+
+    [Fact]
+    public void Gives_no_row_to_a_monster_a_command_made_act_as_a_player()
+    {
+        // A command (Throw Voice, Commanding Presence, Unwavering Hand) retypes the enemy it controls as a Player for the length of its action;
+        // seen as the Bandits in the Support tile (docs/phase-4-plan.md §4a). The live line names the party and lists the monsters.
+        string Typed(string type, string eventType, string fields) => Event(eventType, $"\"ActorClassID\":\"BanditGuardID\",\"ActorType\":\"{type}\",{fields},\"Round\":1");
+        var segment = Segment(
+            Spawn("AxeID", "Player"),
+            Live(1, Select, [LivePlayer("AxeID")], monsters: [Monster("enemy", "BanditGuardID", 5), Monster("enemy", "BanditArcherID", 4)]),
+            Typed("Player", "SEventAbilityMove", "\"AbilitySubType\":\"AbilityStart\""),
+            Event("SEventAbilityControlActor", "\"ActorClassID\":\"AxeID\",\"ActorType\":\"Player\",\"ActedOnByClassID\":\"BanditArcherID\",\"ActedOnType\":\"Player\",\"Round\":1"),
+            Wound("BanditGuardID", "Player", "GuardID", taken: 2));
+
+        var state = Build(segment);
+
+        Assert.Equal(["AxeID"], state.Tiles.Damage.Rows.Select(row => row.Id));
+        Assert.Equal(["AxeID"], state.Tiles.Support.Rows.Select(row => row.Id));
+    }
+
+    [Fact]
+    public void Gives_no_row_to_a_monster_class_the_rules_know_before_the_first_live_line()
+    {
+        var segment = Segment(Spawn("AxeID", "Player"), Event("SEventAbilityMove", "\"ActorClassID\":\"OozeID\",\"ActorType\":\"Player\",\"Round\":1"));
+
+        var rows = OverlayStateBuilder.Build(segment, RulesWithOoze(), RulesState.Loaded).Tiles.Support.Rows;
+
+        Assert.Equal(["AxeID"], rows.Select(row => row.Id));
+    }
+
+    [Fact]
+    public void Gives_no_row_to_a_class_the_journal_shows_as_an_enemy_even_without_rules_or_a_live_line()
+    {
+        // The command's retyping is for the length of an action; every other event of the Bandit says what it is.
+        var segment = Segment(
+            Spawn("AxeID", "Player"),
+            Spawn("BanditGuardID", "Enemy"),
+            Event("SEventAbilityMove", "\"ActorClassID\":\"BanditGuardID\",\"ActorType\":\"Player\",\"Round\":1"));
+
+        Assert.Equal(["AxeID"], Build(segment, withRules: false).Tiles.Damage.Rows.Select(row => row.Id));
+    }
+
+    [Fact]
+    public void Keeps_the_row_of_a_character_the_live_line_no_longer_lists_because_it_is_down()
+    {
+        var segment = Segment(
+            Spawn("AxeID", "Player"),
+            Spawn("ZetaID", "Player"),
+            Hit("GuardID", "g1", 5, 2, round: 1, attacker: "ZetaID"),
+            Live(2, Select, [LivePlayer("AxeID")], monsters: [Monster("enemy", "GuardID", 2)]));
+
+        var row = Build(segment).Tiles.Damage.Rows.Single(candidate => candidate.Id == "ZetaID");
+
+        Assert.Equal(5, row.EffectiveDamage);
+    }
+
+    [Fact]
+    public void Leaves_an_escorts_hits_out_of_the_partys_damage_and_its_chart()
+    {
+        // An escort (type Ally) fights for the party's side but is not the party: its 15 is not the party's damage.
+        var segment = Segment(
+            Spawn("AxeID", "Player"),
+            Hit("GuardID", "g1", 3, 7, round: 1),
+            Hit("GuardID", "g1", 15, 0, round: 1, attacker: "CaptiveID", attackerType: "Ally"));
+
+        var damage = Build(segment).Tiles.Damage;
+
+        Assert.Equal([3], damage.ByRound);
+        Assert.Equal(["AxeID"], damage.Rows.Select(row => row.Id));
+    }
+
+    [Fact]
+    public void Counts_a_shield_that_came_from_an_item_once()
+    {
+        var segment = Segment(
+            Spawn("AxeID", "Player"),
+            Event("SEventActorDamaged", "\"ActorClassID\":\"AxeID\",\"ActorType\":\"Player\",\"ActedOnByClassID\":\"WolfID\",\"ActedOnType\":\"Enemy\",\"DamageTaken\":1,\"Shielded\":3,\"ItemShielded\":1,\"CauseOfDamage\":\"EnemyAttack\",\"Round\":1"));
+
+        Assert.Equal(3, Build(segment).Tiles.Support.Rows.Single().DamageShielded);
     }
 
     [Fact]
@@ -626,6 +741,47 @@ public sealed class OverlayStateBuilderTests
         Assert.DoesNotContain(threat.Rows, row => row.Id == "OozeID");
     }
 
+    // ---- poison and wound ----
+
+    private static string Condition(string condition, string applier, string applierType, string targetClass, string targetType, int round = 1) =>
+        Event("SEventAbilityCondition", $"\"AbilitySubType\":\"ApplyToActor\",\"AbilityType\":\"{condition}\",\"ActorClassID\":\"{applier}\",\"ActorType\":\"{applierType}\",\"ActedOnByClassID\":\"{targetClass}\",\"ActedOnType\":\"{targetType}\",\"Round\":{round}");
+
+    private static string Applied(string targetClass, string guid, string targetType, int round = 1) =>
+        Event("SEventActor", $"\"ActorSubType\":\"ActorApplyNegativeCondition\",\"ActorType\":\"{targetType}\",\"ActorGuid\":\"{guid}\",\"ActorClassID\":\"{targetClass}\",\"Round\":{round}");
+
+    private static string PoisonedHit(string victim, string guid, string victimType, int taken, int health, int round = 1) =>
+        Event("SEventActorDamaged", $"\"ActorClassID\":\"{victim}\",\"ActorType\":\"{victimType}\",\"ActorGuid\":\"{guid}\",\"DamageTaken\":{taken},\"CauseOfDamage\":\"Attack\",\"Health\":{health},\"PoisonDamage\":1,\"Round\":{round}");
+
+    [Fact]
+    public void The_damage_tile_breaks_the_partys_poison_down_by_who_put_it_on()
+    {
+        var damage = Build(Segment(LiveAt(1, 10), Condition("Poison", "AxeID", "Player", "OozeID", "Enemy"), Applied("OozeID", "g1", "Enemy"), PoisonedHit("OozeID", "g1", "Enemy", 4, 6))).Tiles.Damage;
+
+        var row = Assert.Single(damage.Conditions);
+        Assert.Equal(("AxeID", "Axe Thrower", "Poison", 1, 1, 1), (row.Id, row.Name, row.Condition, row.PutOn, row.RoundsActive, row.Damage));
+        Assert.Empty(damage.Taken);
+    }
+
+    [Fact]
+    public void The_damage_tile_keeps_a_monsters_poison_on_your_side_apart_as_damage_taken()
+    {
+        var damage = Build(Segment(LiveAt(1, 10), Condition("Poison", "OozeID", "Enemy", "AxeID", "Player"), Applied("AxeID", "p1", "Player"), PoisonedHit("AxeID", "p1", "Player", 3, 5))).Tiles.Damage;
+
+        var row = Assert.Single(damage.Taken);
+        Assert.Equal(("OozeID", "Poison", 1, 1), (row.Id, row.Condition, row.PutOn, row.Damage));
+        Assert.False(string.IsNullOrWhiteSpace(row.Name));
+        Assert.Empty(damage.Conditions);
+    }
+
+    [Fact]
+    public void The_damage_tile_names_an_applier_the_journal_does_not_say_as_unknown()
+    {
+        var damage = Build(Segment(LiveAt(1, 10), PoisonedHit("OozeID", "g1", "Enemy", 4, 6))).Tiles.Damage;
+
+        var row = Assert.Single(damage.Conditions);
+        Assert.Equal(("", "Unknown", 1), (row.Id, row.Name, row.Damage));
+    }
+
     // ---- win chance ----
 
     private const string ResultWin = "{\"v\":1,\"kind\":\"result\",\"result\":\"win\",\"round\":1}";
@@ -681,6 +837,50 @@ public sealed class OverlayStateBuilderTests
         Assert.Equal(("health", "AxeID", "Axe Thrower"), (drivers.LimitKind, drivers.LimitedById, drivers.LimitedByName)); // 8 health at the prior 2.7 a round
         Assert.Equal(8 / OutlookSettings.Default.PriorDamageTaken, drivers.RoundsLeft, 3);
         Assert.True(drivers.PartyDamagePerRound > 0);
+    }
+
+    [Fact]
+    public void The_win_tile_says_why_the_chance_is_what_it_is()
+    {
+        var win = Win(LiveAt(1, 6));
+
+        var why = win.Why!;
+        Assert.StartsWith("Needs 6 enemy health; the party deals ", why.Need);
+        Assert.StartsWith("Health runs out first for the Axe Thrower (", why.Ends);
+        Assert.Null(why.Change); // no earlier round start to compare with
+    }
+
+    [Fact]
+    public void The_win_tile_says_which_way_the_chance_moved_since_the_last_round_start_and_why()
+    {
+        var win = Win(LiveAt(1, 20), Hit("OozeID", "g1", 12, 8, round: 1), LiveAt(2, 8));
+
+        var change = win.Why!.Change!;
+        Assert.StartsWith("+", change);
+        Assert.Contains("% since round 1: ", change);
+    }
+
+    [Fact]
+    public void The_win_tile_lists_what_would_raise_the_chance_best_first()
+    {
+        var win = Win(LiveAt(1, 30));
+
+        Assert.InRange(win.Levers.Length, 1, WinLevers.Most);
+        Assert.Equal(win.Levers.Select(lever => lever.Gain).OrderByDescending(gain => gain), win.Levers.Select(lever => lever.Gain));
+        Assert.All(win.Levers, lever => Assert.True(lever.Gain >= WinLevers.LeastGain));
+    }
+
+    [Fact]
+    public void The_win_tile_says_nothing_of_why_once_the_game_has_said_how_it_ended_or_when_there_is_no_chance()
+    {
+        var over = Win(LiveAt(1, 6), ResultWin);
+        var unmodelled = Win(LiveAt(2, 6, LootObjective(2, 6)));
+
+        Assert.All(new[] { over, unmodelled }, win =>
+        {
+            Assert.Null(win.Why);
+            Assert.Empty(win.Levers);
+        });
     }
 
     [Fact]

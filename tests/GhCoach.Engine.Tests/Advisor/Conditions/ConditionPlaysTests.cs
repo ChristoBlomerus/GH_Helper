@@ -144,6 +144,17 @@ public sealed class ConditionPlaysTests
     }
 
     [Fact]
+    public void No_more_curses_are_counted_than_the_ten_cards_the_game_has()
+    {
+        var board = BoardSketch.State(Row, Medic()).Live;
+        var coming = Coming.WeighedBy(MonsterReply.Total(ImmutableDictionary<string, double>.Empty.Add("MedicID", 30)), board, null);
+        double Kept(double curses) => ConditionPricing.CurseWorth([(ConditionPricing.SharedDeck, curses)], ConditionRules.None, coming, null).ThisRound;
+
+        Assert.Equal(30.0 * 10 / 30, Kept(10), precision: 9); // 10 curses among 30 cards
+        Assert.Equal(Kept(10), Kept(14), precision: 9);
+    }
+
+    [Fact]
     public void An_immune_monster_gets_nothing()
     {
         var state = BoardSketch.State(Row, Medic(), Ooze(3))

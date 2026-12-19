@@ -13,8 +13,11 @@ public sealed record ConditionRules(Func<BoardFigure, string, bool> IsImmune, Fu
 {
     private const int StandardDeckSize = 20;
 
-    /// <summary>No rules at hand: nothing is immune, no one is a boss, and the monster deck is the game's usual one.</summary>
+    /// <summary>No rules at hand: nothing is immune, no one is a boss or an elite, and the monster deck is the game's usual one.</summary>
     public static ConditionRules None { get; } = new((_, _) => false, _ => false, StandardDeckSize);
+
+    /// <summary>Whether the class is an elite, which a kill of normal enemies alone passes over (docs/phase-3-completion-plan.md §3q).</summary>
+    public Func<string, bool> IsElite { get; init; } = _ => false;
 
     public static ConditionRules From(RulesDatabase rules)
     {
@@ -25,6 +28,9 @@ public sealed record ConditionRules(Func<BoardFigure, string, bool> IsImmune, Fu
                 && monster.StatsByLevel.TryGetValue(figure.Level, out var stats)
                 && stats.Immunities.Contains(condition, StringComparer.OrdinalIgnoreCase),
             classId => rules.Monsters.TryGetValue(classId, out var monster) && monster.Kind == MonsterKind.Boss,
-            size > 0 ? size : StandardDeckSize);
+            size > 0 ? size : StandardDeckSize)
+        {
+            IsElite = classId => rules.Monsters.TryGetValue(classId, out var monster) && monster.IsElite,
+        };
     }
 }

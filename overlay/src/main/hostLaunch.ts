@@ -35,7 +35,7 @@ export function resolveHostCommand(environment: LaunchEnvironment): string {
 /**
  * Decides what to run. In order: `GHCOACH_HOST_ARGS` (a developer pointing the host at a real journal or at the share), the journal
  * folder from the settings (live), the synthetic journal when running from the repository (replay), otherwise nothing yet.
- * Settings the arguments don't already carry (`--rules`, `--ruleset`, `--sessions-dir`) are added.
+ * Settings the arguments don't already carry (`--rules`, `--ruleset`, `--sessions-dir`, and for a live game `--records-dir`) are added.
  */
 export function resolveHostLaunch(settings: Settings, environment: LaunchEnvironment): HostLaunch {
   // The developer overrides exist only in an unpackaged app: in an installed one, an environment variable (which can be set
@@ -49,6 +49,8 @@ export function resolveHostLaunch(settings: Settings, environment: LaunchEnviron
 
   const args = [...mode]
   addIfMissing(args, '--sessions-dir', join(environment.dataDir, 'sessions'))
+  // Records are kept for the game being played, never for a replay of a saved journal (docs/phase-4-review-plan.md §4l).
+  if (args[0] === 'live') addIfMissing(args, '--records-dir', join(environment.dataDir, 'records'))
   addIfMissing(args, '--ruleset', settings.ruleset)
   if (settings.rulesDir !== null) addIfMissing(args, '--rules', settings.rulesDir)
   return { kind: 'launch', command, args }

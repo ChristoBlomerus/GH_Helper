@@ -31,7 +31,8 @@ internal static class WinTileBuilder
         if (ScenarioOutlook.Now(segment, rules) is not { } point)
             return Without("no-live");
 
-        var (first, byRound) = Series(ScenarioOutlook.RoundChances(segment, rules));
+        var points = ScenarioOutlook.RoundPoints(segment, rules);
+        var (first, byRound) = Series([.. points.Select(start => new RoundChance(start.Round, start.Point.Outlook.Chance))]);
         double? chance = segment.Result switch
         {
             "win" => 1.0,
@@ -48,7 +49,19 @@ internal static class WinTileBuilder
             Round(status.Progress, RatioDigits),
             status.Detail,
             status.Modelled));
-        return new WinTile(availability, round, chance, segment.Result, point.ObjectivesKnown, first, byRound, [.. objectives], point.Outlook.Chance is null ? null : DriversOf(point.Outlook, nameOf));
+        var tile = new WinTile(availability, round, chance, segment.Result, point.ObjectivesKnown, first, byRound, [.. objectives], point.Outlook.Chance is null ? null : DriversOf(point.Outlook, nameOf));
+        if (segment.Result is not null || point.Outlook.Chance is null)
+            return tile;
+
+        // The latest round start before this round, so that "since round 3" compares the board now with how it stood then.
+        var earlier = points.LastOrDefault(start => start.Round < round);
+        var why = WinReasons.Of(point, earlier, OutlookSettings.Default, nameOf);
+        var levers = WinLevers.Of(point, OutlookSettings.Default, nameOf, classId => GhCoach.Engine.Advisor.ActorNames.OfMonster(rules, classId));
+        return tile with
+        {
+            Why = why is null ? null : new WinWhyRow(why.Need, why.Ends, why.Change),
+            Levers = [.. levers.Select(lever => new WinLeverRow(lever.Text, lever.Gain))],
+        };
     }
 
     /// <summary>The game has said how it ended but there are no rules to say anything more. A surrender has no chance to show.</summary>

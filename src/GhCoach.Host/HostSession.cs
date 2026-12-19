@@ -21,6 +21,7 @@ internal sealed class HostSession
     private readonly JournalPipeline _pipeline;
     private readonly StatePublisher _publisher;
     private readonly AdviceService _advice;
+    private readonly ReviewService _review;
     private readonly JournalFollower? _follower;
     private volatile StatusError? _fault;
 
@@ -31,10 +32,11 @@ internal sealed class HostSession
         _log = log;
         _time = time;
         _rules = new RulesHolder(() => _pipeline!.RulesSettled());
-        _pipeline = new JournalPipeline(_rules, new SessionDumper(options.SessionsDirectory, log), time);
+        _pipeline = new JournalPipeline(_rules, new SessionDumper(options.SessionsDirectory, log), time, new RecordsStore(options.RecordsDirectory, log));
         _follower = options.Mode == HostMode.Live ? new JournalFollower(options.JournalDirectory!, time, _pipeline) : null;
         _publisher = new StatePublisher(_pipeline, _rules, () => _fault ?? _follower?.Status.Error, writer, time, log, ex => _fault = new StatusError("host-internal", ex.Message));
         _advice = new AdviceService(_pipeline, _rules, writer, log);
+        _review = new ReviewService(_pipeline, _rules, log, () => _advice.IsWorking);
     }
 
     /// <summary>
@@ -81,7 +83,12 @@ internal sealed class HostSession
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _ = GuardAsync(() => LoadRulesAsync(stop.Token)); // not awaited at the end: reading the export can't be interrupted, and the host must exit within a second
-        var background = new[] { GuardAsync(() => RunSourceAsync(stop.Token)), GuardAsync(() => _publisher.RunAsync(stop.Token)) };
+        var background = new[]
+        {
+            GuardAsync(() => RunSourceAsync(stop.Token)),
+            GuardAsync(() => _publisher.RunAsync(stop.Token)),
+            GuardAsync(() => _review.RunAsync(stop.Token)),
+        };
         try
         {
             await CommandReader.ReadAsync(stdin, _writer, stop.Token, id => _ = _advice.AskAsync(id)); // answered in its own time: the key must not wait for the advisor

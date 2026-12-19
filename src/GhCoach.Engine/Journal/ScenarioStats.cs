@@ -96,6 +96,8 @@ public sealed record ScenarioReport(
 public static class ScenarioStats
 {
     private const string Enemy = "Enemy";
+    private const string Enemy2 = "Enemy2";
+    private const string HeroSummon = "HeroSummon";
     private const string Player = "Player";
     private const string SelfCause = "Self";
     private const string AbilityEventPrefix = "SEventAbility";
@@ -108,7 +110,11 @@ public static class ScenarioStats
     /// Which cards were on the board when (from the live lines), so a persistent card's heals can be credited to its owner. Without it only a
     /// song that was played is known, from the events.
     /// </param>
-    public static ScenarioReport From(IEnumerable<JournalEvent> events, int? currentRound = null, bool finished = false, CardOwnership? cards = null, IReadOnlyList<ActiveCardsStamp>? activeCards = null)
+    /// <param name="partyClasses">
+    /// The classes that are the party: characters, and hero summons. Only their hits count as the party's damage (docs/phase-4-plan.md §4a). Null counts every
+    /// <c>Player</c> or <c>HeroSummon</c> attacker, which is the same thing unless a command made a monster act as a player.
+    /// </param>
+    public static ScenarioReport From(IEnumerable<JournalEvent> events, int? currentRound = null, bool finished = false, CardOwnership? cards = null, IReadOnlyList<ActiveCardsStamp>? activeCards = null, IImmutableSet<string>? partyClasses = null)
     {
         ArgumentNullException.ThrowIfNull(events);
         var assists = new Assists(cards, boardKnown: activeCards is not null);
@@ -132,7 +138,7 @@ public static class ScenarioStats
             switch (entry.Type)
             {
                 case "SEventRound": assists.NewRound(entry.Round); break;
-                case "SEventActorDamaged": Damage(entry, actors, byRound, effectiveByRound, hits, deaths, assists); break;
+                case "SEventActorDamaged": Damage(entry, actors, byRound, effectiveByRound, hits, deaths, assists, partyClasses); break;
                 case "SEventActorHealed": Heal(entry, actors, assists); break;
                 case "SEventAttackModifier": Modifier(entry, actors); break;
                 case "SEventActorEarnedAbilityXP": Experience(entry, actors); break;
@@ -149,13 +155,15 @@ public static class ScenarioStats
     private readonly record struct Hit(ActorKey Attacker, string Victim, int Round, int Effective);
 
     /// <summary>In a damage event the actor is the victim and "acted on by" is the attacker.</summary>
-    private static void Damage(JournalEvent entry, Dictionary<ActorKey, Totals> actors, SortedDictionary<int, int> byRound, SortedDictionary<int, int> effectiveByRound, List<Hit> hits, Dictionary<string, int> deaths, Assists assists)
+    private static void Damage(JournalEvent entry, Dictionary<ActorKey, Totals> actors, SortedDictionary<int, int> byRound, SortedDictionary<int, int> effectiveByRound, List<Hit> hits, Dictionary<string, int> deaths, Assists assists, IImmutableSet<string>? partyClasses)
     {
         if (Key(entry.Str("ActorClassID"), entry.Str("ActorType")) is not { } victimKey)
             return;
         var victim = Get(actors, victimKey);
         var taken = Count(entry, "DamageTaken");
-        victim.DamageShielded += Count(entry, "Shielded") + Count(entry, "ItemShielded");
+
+        // The game's Shielded already includes the items' part (GameState.cs adds ItemShielded into it), so adding both counted an item's shield twice.
+        victim.DamageShielded += Count(entry, "Shielded");
         if (victimKey.Type != Enemy)
         {
             foreach (var (owner, share) in assists.ShieldShares(victimKey.ClassId, Count(entry, "Shielded")))
@@ -175,13 +183,23 @@ public static class ScenarioStats
             victim.EnemyHitsTaken++;
             victim.EnemyDamageTaken += taken;
         }
-        if (victimKey.Type == Enemy && attackerKey is { } attackerId && attackerId.Type != Enemy)
+        if (IsHostile(victimKey.Type) && attackerKey is { } attackerId && IsParty(attackerId, partyClasses))
         {
             var effective = HitOnMonster(entry, Get(actors, attackerId), attackerId, taken, byRound, effectiveByRound, hits, deaths);
             if (assists.DamageOwner(entry, attackerId.ClassId) is { } owner)
                 Get(actors, new ActorKey(owner, Player)).DamageAssist += effective;
         }
     }
+
+    /// <summary>A monster the party is against: <c>Enemy</c>, or <c>Enemy2</c> (a second hostile faction).</summary>
+    private static bool IsHostile(string type) => type is Enemy or Enemy2;
+
+    /// <summary>
+    /// A hit by a character or a hero summon is the party's. An escort's (<c>Ally</c>) or an <c>Enemy2</c> monster's is not, and neither is the hit of
+    /// a monster a command made act as a player, once the caller says which classes the party is.
+    /// </summary>
+    private static bool IsParty(ActorKey attacker, IImmutableSet<string>? partyClasses) =>
+        attacker.Type is Player or HeroSummon && (partyClasses is null || partyClasses.Contains(attacker.ClassId));
 
     /// <returns>The effective part of the hit: what it dealt minus the overkill.</returns>
     private static int HitOnMonster(JournalEvent entry, Totals attacker, ActorKey attackerKey, int taken, SortedDictionary<int, int> byRound, SortedDictionary<int, int> effectiveByRound, List<Hit> hits, Dictionary<string, int> deaths)
@@ -286,9 +304,9 @@ public static class ScenarioStats
             Get(actors, key).Xp += Count(entry, "XPEarned");
     }
 
-    /// <summary>An actor needs a class ID; a missing type means a player, as in the game's own events.</summary>
+    /// <summary>An actor needs a class ID and a type. Every event in the 12 recorded journals has both, so one without a type is bad data and adds to no one.</summary>
     private static ActorKey? Key(string? classId, string? type) =>
-        string.IsNullOrEmpty(classId) ? null : new ActorKey(classId, string.IsNullOrEmpty(type) ? Player : type);
+        string.IsNullOrEmpty(classId) || string.IsNullOrEmpty(type) ? null : new ActorKey(classId, type);
 
     private static Totals Get(Dictionary<ActorKey, Totals> actors, ActorKey key)
     {

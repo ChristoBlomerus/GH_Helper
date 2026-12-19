@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using GhCoach.Engine.Advisor.Progress;
 using GhCoach.Engine.Journal;
 using GhCoach.Engine.Metrics;
 using GhCoach.Engine.MonsterAi;
@@ -10,7 +11,19 @@ namespace GhCoach.Engine.Evaluators;
 
 /// <summary>The win chance at one moment, with the objectives it was judged against.</summary>
 /// <param name="ObjectivesKnown">False when the journal doesn't list objectives (written before the plugin did) and the kill-everything win was assumed.</param>
-public sealed record OutlookPoint(WinOutlook Outlook, ObjectiveAssessment Assessment, bool ObjectivesKnown);
+public sealed record OutlookPoint(WinOutlook Outlook, ObjectiveAssessment Assessment, bool ObjectivesKnown)
+{
+    /// <summary>The party the chance was worked out for, so that a what-if can change one thing in it and work the chance out again (docs/phase-4-review-plan.md §4h).</summary>
+    public PartyOutlook? Party { get; init; }
+
+    /// <summary>The enemies in view, each with the damage the Threat forecast expects of one like it, for the what-if that kills one.</summary>
+    public ImmutableArray<LeverMonster> Enemies { get; init; } = [];
+}
+
+/// <summary>An enemy in view and what it does to the party (docs/phase-4-review-plan.md §4h, H3).</summary>
+/// <param name="Health">The health it has.</param>
+/// <param name="Share">The damage a round the forecast expects of a monster of its class on each party class, by class id; empty when the forecast says nothing.</param>
+public sealed record LeverMonster(string ClassId, int Health, ImmutableDictionary<string, double> Share);
 
 /// <param name="Chance">Null when the round's objectives have no model.</param>
 public sealed record RoundChance(int Round, double? Chance);
@@ -36,7 +49,8 @@ public static class ScenarioOutlook
         ImmutableDictionary<string, double> DamageByClass,
         ImmutableDictionary<string, double> TakenByClass,
         ImmutableDictionary<string, double> HealedByClass,
-        ImmutableDictionary<string, double> ForecastByClass);
+        ImmutableDictionary<string, double> ForecastByClass,
+        ImmutableDictionary<string, ImmutableDictionary<string, double>> ShareByMonsterClass);
 
     private sealed class Memo(RoundBasis basis)
     {
@@ -52,7 +66,7 @@ public static class ScenarioOutlook
         ArgumentNullException.ThrowIfNull(rules);
         if (segment.Live is not { } live || segment.RoundStarts.Count == 0)
             return null;
-        return Evaluate(live, BasisOf(segment, segment.RoundStarts[^1], rules), rules, settings ?? OutlookSettings.Default);
+        return Evaluate(live, BasisOf(segment, segment.RoundStarts[^1], rules), segment.Map, rules, settings ?? OutlookSettings.Default);
     }
 
     /// <returns>The chance at the start of each round the journal saw, in round order.</returns>
@@ -65,7 +79,7 @@ public static class ScenarioOutlook
         ArgumentNullException.ThrowIfNull(segment);
         ArgumentNullException.ThrowIfNull(rules);
         var used = settings ?? OutlookSettings.Default;
-        return [.. segment.RoundStarts.Select(start => new RoundPoint(start.Round, Evaluate(start.Live, BasisOf(segment, start, rules), rules, used)))];
+        return [.. segment.RoundStarts.Select(start => new RoundPoint(start.Round, Evaluate(start.Live, BasisOf(segment, start, rules), start.Map, rules, used)))];
     }
 
     // ---- what the rounds before this one showed ----
@@ -108,6 +122,7 @@ public static class ScenarioOutlook
             }
         }
 
+        var (forecast, shares) = Forecast(rules, start, history);
         return new RoundBasis(
             rules,
             completed,
@@ -116,7 +131,8 @@ public static class ScenarioOutlook
             damage.ToImmutableDictionary(),
             taken.ToImmutableDictionary(),
             healed.ToImmutableDictionary(),
-            Forecast(rules, start, history));
+            forecast,
+            shares);
     }
 
     private static void Add(Dictionary<string, double> totals, string classId, double amount) =>
@@ -133,30 +149,70 @@ public static class ScenarioOutlook
     }
 
     /// <summary>The Threat forecast's expected damage per character for the round that starts here; empty without a map.</summary>
-    private static ImmutableDictionary<string, double> Forecast(RulesDatabase rules, RoundStart start, IReadOnlyList<JournalEvent> history)
+    private static (ImmutableDictionary<string, double> ByClass, ImmutableDictionary<string, ImmutableDictionary<string, double>> ShareByMonsterClass) Forecast(
+        RulesDatabase rules,
+        RoundStart start,
+        IReadOnlyList<JournalEvent> history)
     {
         if (start.Map is not { } map)
-            return ImmutableDictionary<string, double>.Empty;
+            return (ImmutableDictionary<string, double>.Empty, ImmutableDictionary<string, ImmutableDictionary<string, double>>.Empty);
         var decks = MonsterDeckTracker.From(rules, history, start.Round);
         var forecast = ThreatForecaster.Forecast(rules, BoardMap.From(map), LiveBoard.From(start.Live), decks, MonsterRules.Observed);
-        return forecast.Targets
+        var byClass = forecast.Targets
             .Where(target => target.Role == FigureRole.Player)
             .GroupBy(target => target.ClassId)
             .ToImmutableDictionary(group => group.Key, group => group.First().Expected);
+        return (byClass, SharesOf(forecast, LiveState.From(start.Live)));
     }
+
+    /// <summary>
+    /// What one monster of each class is expected to do to each party class a round: the forecast's shares of the monsters of the class,
+    /// spread over all the monsters of the class in view at the round's start, since the one that is killed is picked by class and health.
+    /// </summary>
+    private static ImmutableDictionary<string, ImmutableDictionary<string, double>> SharesOf(ThreatForecast forecast, LiveState live) =>
+        forecast.Monsters
+            .GroupBy(share => share.ClassId, StringComparer.Ordinal)
+            .ToImmutableDictionary(
+                group => group.Key,
+                group =>
+                {
+                    var inView = Math.Max(1, live.Monsters.Count(monster => monster.Faction == EnemyFaction && !monster.Summon && monster.Health > 0 && monster.ClassId == group.Key));
+                    return group
+                        .SelectMany(share => share.Expected)
+                        .GroupBy(pair => pair.Key, StringComparer.Ordinal)
+                        .ToImmutableDictionary(damage => damage.Key, damage => damage.Sum(pair => pair.Value) / inView);
+                },
+                StringComparer.Ordinal);
 
     // ---- the board as one live line shows it ----
 
-    private static OutlookPoint Evaluate(JournalEvent line, RoundBasis basis, RulesDatabase rules, OutlookSettings settings)
+    private static OutlookPoint Evaluate(JournalEvent line, RoundBasis basis, JournalEvent? map, RulesDatabase rules, OutlookSettings settings)
     {
         var live = LiveState.From(line);
         var forms = live.Players.Where(player => player.Health > 0).Select(player => Form(player, basis)).ToList();
         var party = PartyOutlook.From(forms, basis.SampleVariance, basis.Completed, settings);
 
         var objectives = LiveObjectives.From(line);
-        var assessment = ObjectiveModel.Assess(objectives, ContextOf(live, basis, rules));
-        return new OutlookPoint(WinChance.Of(party, assessment, settings), assessment, objectives is not null);
+        // A reach objective asks for the rounds the walk takes, once its goals are on a revealed tile (§3s).
+        var reach = map is not null && ProgressSetup.ReachObjective(objectives) is { } goal
+            ? ProgressSetup.RoundsToReach(BoardMap.From(map), LiveBoard.From(line), rules, live.Players, goal)
+            : null;
+        var assessment = ObjectiveModel.Assess(objectives, ContextOf(live, basis, rules) with { ReachRounds = reach });
+        return new OutlookPoint(WinChance.Of(party, assessment, settings), assessment, objectives is not null)
+        {
+            Party = party,
+            Enemies = EnemiesOf(live, basis, rules),
+        };
     }
+
+    /// <summary>The enemies a kill could be picked from: those that count toward a win (no summons, no objects), with their class's share of the forecast.</summary>
+    private static ImmutableArray<LeverMonster> EnemiesOf(LiveState live, RoundBasis basis, RulesDatabase rules) =>
+    [
+        .. live.Monsters
+            .Where(monster => monster.Faction == EnemyFaction && !monster.Summon && monster.Health > 0)
+            .Where(monster => !(rules.Monsters.TryGetValue(monster.ClassId, out var known) && known.Kind == MonsterKind.Object))
+            .Select(monster => new LeverMonster(monster.ClassId, monster.Health, basis.ShareByMonsterClass.GetValueOrDefault(monster.ClassId) ?? ImmutableDictionary<string, double>.Empty)),
+    ];
 
     private static CharacterForm Form(LivePlayer player, RoundBasis basis)
     {

@@ -60,6 +60,13 @@ public sealed record CardPart(int Card, int Initiative, ImmutableDictionary<stri
 /// <param name="Deck">The kind whose deck it draws from, by its normal variant: elites and normals share one.</param>
 public sealed record MonsterByCard(int Figure, string Deck, ImmutableArray<CardPart> Parts);
 
+/// <summary>
+/// A monster that goes for someone else once a figure of yours it was after is dead (<see cref="OrderedForecast"/>), by their places among
+/// the board's figures.
+/// </summary>
+/// <param name="Chance">The chance the one it was after is dead by the time the monster acts.</param>
+public sealed record Redirect(int Monster, int Dead, int Target, double Chance);
+
 /// <summary>The threat to everyone on the board for the rest of the round (see <see cref="ThreatForecaster"/>).</summary>
 /// <param name="Acting">How many monsters have yet to act this round.</param>
 /// <param name="ModelledShare">The share (0 to 1) of the (monster, card) cases the forecast could model; cards with summons, a second attack and the like add nothing and lower it. 1 when no monster is left to act.</param>
@@ -70,4 +77,7 @@ public sealed record ThreatForecast(ImmutableArray<TargetThreat> Targets, int Ac
 
     /// <summary>Every monster still to act, card by card, including the ones that reach no one: they may on another board.</summary>
     public ImmutableArray<MonsterByCard> ByCard { get; init; } = [];
+
+    /// <summary>The monsters that change whom they go for as figures of yours die; only the ordered forecast says.</summary>
+    public ImmutableArray<Redirect> Redirects { get; init; } = [];
 }

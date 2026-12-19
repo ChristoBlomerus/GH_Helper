@@ -77,6 +77,7 @@ type E2EHook = {
   resetLayout(): void
   gamePluginLines(): string[]
   setDisplayKey(key: string | null): void
+  setDisplaySize(width: number, height: number): void
 }
 
 /** Switches the overlay mode, as the edit hotkey would (the tests cannot press a global hotkey). */
@@ -98,6 +99,23 @@ export function setDisplayKey(app: ElectronApplication, key: string | null): Pro
   return app.evaluate((_electron, wanted) => {
     ;(globalThis as unknown as { __ghcoachE2E: E2EHook }).__ghcoachE2E.setDisplayKey(wanted)
   }, key)
+}
+
+/** Lays the tiles out as on a display of this size (its layout is kept under its own key), whatever the real display is. */
+export function setDisplaySize(
+  app: ElectronApplication,
+  width: number,
+  height: number
+): Promise<void> {
+  return app.evaluate(
+    (_electron, size) => {
+      ;(globalThis as unknown as { __ghcoachE2E: E2EHook }).__ghcoachE2E.setDisplaySize(
+        size.width,
+        size.height
+      )
+    },
+    { width, height }
+  )
 }
 
 /** Does what the tray's "Reset layout" item does (the tests cannot click a native tray menu). */

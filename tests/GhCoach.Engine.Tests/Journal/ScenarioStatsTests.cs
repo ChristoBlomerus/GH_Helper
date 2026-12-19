@@ -16,10 +16,10 @@ public sealed class ScenarioStatsTests
             $"\"ActorClassID\":\"{victim}\",\"ActorType\":\"{victimType}\",\"ActedOnByClassID\":\"{attacker}\",\"ActedOnType\":\"{attackerType}\",\"DamageTaken\":{taken},\"CauseOfDamage\":\"{cause}\",\"Avoided\":{avoided},\"Shielded\":{shielded},\"ItemShielded\":{itemShielded},\"Round\":{round}" + (health is { } left ? $",\"Health\":{left}" : ""));
 
     private static string Heal(string target, string healer, int amount, int round = 1) =>
-        Event("SEventActorHealed", $"\"ActorClassID\":\"{target}\",\"ActorType\":\"Player\",\"ActedOnByClassID\":\"{healer}\",\"HealAmount\":{amount},\"Round\":{round}");
+        Event("SEventActorHealed", $"\"ActorClassID\":\"{target}\",\"ActorType\":\"Player\",\"ActedOnByClassID\":\"{healer}\",\"ActedOnType\":\"Player\",\"HealAmount\":{amount},\"Round\":{round}");
 
     private static string Modifier(string actor, int pre, int final, int round = 1) =>
-        Event("SEventAttackModifier", $"\"ActorClass\":\"{actor}\",\"PreModifierAttackStrength\":{pre},\"FinalAttackStrength\":{final},\"Round\":{round}");
+        Event("SEventAttackModifier", $"\"ActorClass\":\"{actor}\",\"ActorType\":\"Player\",\"PreModifierAttackStrength\":{pre},\"FinalAttackStrength\":{final},\"Round\":{round}");
 
     private static ScenarioReport Replay(params string[] lines) => ScenarioStats.From(JournalReader.Read(lines).Events);
 
@@ -79,12 +79,59 @@ public sealed class ScenarioStatsTests
     [Fact]
     public void Counts_damage_prevented_by_shields_items_and_card_negation()
     {
+        // Shielded 3 is the card's 1 and the item's 2: the game adds the item's part into it, and ItemShielded repeats it.
         var report = Replay(
-            Damage("Axe", "Player", "Boss", "Enemy", 5, shielded: 1, itemShielded: 2),
+            Damage("Axe", "Player", "Boss", "Enemy", 5, shielded: 3, itemShielded: 2),
             Damage("Axe", "Player", "Boss", "Enemy", 0, avoided: 17, round: 2));
 
         Assert.Equal(20, Of(report, "Axe").DamagePrevented);
         Assert.Equal(5, Of(report, "Axe").DamageTaken);
+    }
+
+    [Fact]
+    public void Counts_a_hit_by_a_character_or_a_hero_summon_as_the_partys_but_not_an_escorts_or_a_second_factions()
+    {
+        var report = Replay(
+            Damage("Boss", "Enemy", "Axe", "Player", 3),
+            Damage("Boss", "Enemy", "Captive", "Ally", 15),
+            Damage("Boss", "Enemy", "Raider", "Enemy2", 6),
+            Damage("Raider", "Enemy2", "Axe", "Player", 4, round: 2),
+            Damage("Raider", "Enemy2", "Pup", "HeroSummon", 2, round: 2));
+
+        Assert.Equal(9, report.TotalDamageDealt); // 3 on the boss, then 4 and 2 on the second faction's raider
+        Assert.Equal(new[] { (1, 3), (2, 6) }, report.DamageDealtByRound.Select(pair => (pair.Key, pair.Value)));
+        Assert.Equal(new[] { (1, 3), (2, 6) }, report.EffectiveDamageByRound.Select(pair => (pair.Key, pair.Value)));
+        Assert.False(report.Actors.ContainsKey(new ActorKey("Captive", "Ally")) && report.Actors[new ActorKey("Captive", "Ally")].DamageDealt > 0);
+        Assert.Equal(7, Of(report, "Axe").DamageDealt);
+    }
+
+    [Fact]
+    public void Counts_only_the_hits_of_the_classes_it_is_told_are_the_party()
+    {
+        // A command makes a monster act as a player; whatever type its event carries, its class is not the party's.
+        var events = JournalReader.Read(
+        [
+            Damage("Boss", "Enemy", "Axe", "Player", 3),
+            Damage("Boss", "Enemy", "BanditGuard", "Player", 5),
+        ]).Events;
+
+        var report = ScenarioStats.From(events, partyClasses: System.Collections.Immutable.ImmutableHashSet.Create("Axe"));
+
+        Assert.Equal(3, report.TotalDamageDealt);
+        Assert.False(report.Actors.ContainsKey(new ActorKey("BanditGuard", "Player")) && report.Actors[new ActorKey("BanditGuard", "Player")].DamageDealt > 0);
+    }
+
+    [Fact]
+    public void Adds_an_event_with_no_actor_type_to_no_one()
+    {
+        var report = Replay(
+            Event("SEventActorDamaged", "\"ActorClassID\":\"Boss\",\"ActorType\":\"Enemy\",\"ActedOnByClassID\":\"Axe\",\"DamageTaken\":3,\"Round\":1"),
+            Event("SEventActorHealed", "\"ActorClassID\":\"Axe\",\"HealAmount\":4,\"Round\":1"),
+            Event("SEventActorEarnedAbilityXP", "\"ActorClassID\":\"Axe\",\"XPEarned\":2,\"Round\":1"),
+            Event("SEventAttackModifier", "\"ActorClass\":\"Axe\",\"PreModifierAttackStrength\":3,\"FinalAttackStrength\":5,\"Round\":1"));
+
+        Assert.DoesNotContain(report.Actors.Keys, key => key.ClassId == "Axe");
+        Assert.Equal(0, report.TotalDamageDealt);
     }
 
     [Fact]
@@ -113,7 +160,7 @@ public sealed class ScenarioStatsTests
     public void Measures_the_modifier_before_the_targets_shield_took_its_part()
     {
         // Base 3 and a +2 card is 5; the target's Shield 2 leaves a final of 3. The cards gave +2, not 0.
-        var shielded = Event("SEventAttackModifier", "\"ActorClass\":\"Axe\",\"PreModifierAttackStrength\":3,\"FinalAttackStrength\":3,\"TargetActorShield\":2,\"FinalPierce\":0,\"UsedAttackModifierStrings\":[\"+2\"],\"Round\":1");
+        var shielded = Event("SEventAttackModifier", "\"ActorClass\":\"Axe\",\"ActorType\":\"Player\",\"PreModifierAttackStrength\":3,\"FinalAttackStrength\":3,\"TargetActorShield\":2,\"FinalPierce\":0,\"UsedAttackModifierStrings\":[\"+2\"],\"Round\":1");
 
         Assert.Equal(2, Of(Replay(shielded), "Axe").ModifierTotal);
     }

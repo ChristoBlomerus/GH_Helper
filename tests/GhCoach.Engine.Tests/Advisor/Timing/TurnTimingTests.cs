@@ -26,7 +26,7 @@ public sealed class TurnTimingTests
 
     /// <summary>The knight next to an ooze with too much health to kill, with these round cards.</summary>
     private static string Live(string phase, string round) =>
-        J($"{{'v':1,'kind':'live','phase':'{phase}','round':1,'players':[{{'class':'{Knight}','health':8,'maxHealth':8,'tile':[0,0],'conditions':[],'longResting':false,'hand':[],'round':{round},'discard':[]}}],"
+        J($"{{'v':1,'kind':'live','phase':'{phase}','round':1,'players':[{{'class':'{Knight}','health':8,'maxHealth':8,'tile':[0,0],'conditions':[],'longResting':false,'hand':[],'round':{round},'modifierDeck':{{'available':{{}},'discarded':{{}}}},'discard':[]}}],"
             + "'heroSummons':[],'monsters':[{'faction':'enemy','class':'OozeID','level':1,'tile':[1,0],'conditions':[],'guid':'g-ooze','health':30,'maxHealth':30}]}");
 
     private static string Played(int card) =>

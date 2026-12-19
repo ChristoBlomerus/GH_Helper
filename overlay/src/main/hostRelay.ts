@@ -1,6 +1,12 @@
 import { INITIAL_APP_STATUS, type AppStatus } from '../shared/appStatus'
-import { STATE_CHANNEL, STATUS_CHANNEL } from '../shared/channels'
-import type { AdviceMessage, HostMessage, StateMessage } from '../shared/protocol'
+import { CATALOGUE_CHANNEL, STATE_CHANNEL, STATUS_CHANNEL } from '../shared/channels'
+import type {
+  AdviceMessage,
+  CatalogueMessage,
+  HostMessage,
+  PlanMessage,
+  StateMessage
+} from '../shared/protocol'
 import type { HostRunState } from './hostSupervisor'
 
 export interface RelayDeps {
@@ -10,12 +16,15 @@ export interface RelayDeps {
   onStatusChange?(status: AppStatus): void
   /** The host's answer to an `ask`. It is one answer to one question, so it is not kept or pushed here: whoever asked decides what the page shows. */
   onAdvice?(message: AdviceMessage): void
+  onPlan?(message: PlanMessage): void
 }
 
 export interface HostRelay {
   readonly status: AppStatus
   onMessage(message: HostMessage): void
   onRunState(state: HostRunState): void
+  /** The latest catalogue the host sent, or null; the page asks for it when it starts listening. */
+  readonly catalogue: CatalogueMessage | null
   /** Pushes the latest status and tiles again; used when the page (re)loads, so it never starts blank. */
   sendCurrent(): void
 }
@@ -27,6 +36,7 @@ export interface HostRelay {
 export function createHostRelay(deps: RelayDeps): HostRelay {
   let status: AppStatus = INITIAL_APP_STATUS
   let latestState: StateMessage | null = null
+  let latestCatalogue: CatalogueMessage | null = null
 
   const setStatus = (next: AppStatus): void => {
     status = next
@@ -37,6 +47,10 @@ export function createHostRelay(deps: RelayDeps): HostRelay {
   return {
     get status() {
       return status
+    },
+
+    get catalogue() {
+      return latestCatalogue
     },
 
     onMessage(message) {
@@ -55,6 +69,13 @@ export function createHostRelay(deps: RelayDeps): HostRelay {
           break
         case 'advice':
           deps.onAdvice?.(message)
+          break
+        case 'plan':
+          deps.onPlan?.(message)
+          break
+        case 'catalogue':
+          latestCatalogue = message
+          deps.send(CATALOGUE_CHANNEL, message)
           break
         default: {
           // A new message type in the protocol must be handled here (or ignored on purpose); this makes the compiler insist.
@@ -76,6 +97,8 @@ export function createHostRelay(deps: RelayDeps): HostRelay {
 
     sendCurrent() {
       deps.send(STATUS_CHANNEL, status)
+      // The catalogue first: the state that follows may name its cards.
+      if (latestCatalogue !== null) deps.send(CATALOGUE_CHANNEL, latestCatalogue)
       if (latestState !== null) deps.send(STATE_CHANNEL, latestState)
     }
   }

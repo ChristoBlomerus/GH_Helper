@@ -1,4 +1,5 @@
 using System.Globalization;
+using GhCoach.Engine.Advisor;
 using GhCoach.Engine.Evaluators;
 using GhCoach.Engine.Journal;
 using GhCoach.Engine.RulesData;
@@ -63,10 +64,34 @@ public static class OutlookCommand
     {
         output.WriteLine();
         output.WriteLine($"== scenario {segment.Index}: rounds {segment.StartRound}-{segment.Round}, {segment.Events.Count} events, result: {segment.Result ?? (segment.Finished ? "finished, not recorded" : "none")}");
-        foreach (var (round, point) in ScenarioOutlook.RoundPoints(segment, rules))
-            output.WriteLine($"   round {round,2}  {Chance(point.Outlook.Chance),6}  {Drivers(point)}");
+        var points = ScenarioOutlook.RoundPoints(segment, rules);
+        RoundPoint? previous = null;
+        foreach (var start in points)
+        {
+            output.WriteLine($"   round {start.Round,2}  {Chance(start.Point.Outlook.Chance),6}  {Drivers(start.Point)}");
+            Reasons(output, start.Point, previous, rules);
+            previous = start;
+        }
         if (ScenarioOutlook.Now(segment, rules) is { } now)
+        {
             output.WriteLine($"   latest    {Chance(now.Outlook.Chance),6}  {Drivers(now)}");
+            Reasons(output, now, points.LastOrDefault(start => start.Round < segment.Round), rules);
+        }
+    }
+
+    /// <summary>Why the chance is what it is and what would raise it (docs/phase-4-review-plan.md §4h), as the Win tile shows them.</summary>
+    private static void Reasons(TextWriter output, OutlookPoint point, RoundPoint? earlier, RulesDatabase rules)
+    {
+        string Character(string classId) => ActorNames.OfCharacter(rules, classId);
+        if (WinReasons.Of(point, earlier, OutlookSettings.Default, Character) is { } why)
+        {
+            output.WriteLine($"             why: {why.Need}");
+            output.WriteLine($"                  {why.Ends}");
+            if (why.Change is { } change)
+                output.WriteLine($"                  {change}");
+        }
+        foreach (var lever in WinLevers.Of(point, OutlookSettings.Default, Character, classId => ActorNames.OfMonster(rules, classId)))
+            output.WriteLine($"             +{lever.Gain.ToString("P0", CultureInfo.InvariantCulture)}  {lever.Text}");
     }
 
     private static string Chance(double? chance) => chance is { } value ? value.ToString("P1", CultureInfo.InvariantCulture) : "-";

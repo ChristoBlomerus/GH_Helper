@@ -9,10 +9,15 @@ public static class MonsterCardParser
     public static MonsterAbilityCard Parse(YMapping root)
     {
         ArgumentNullException.ThrowIfNull(root);
+        var data = root.Map("Data");
         return new MonsterAbilityCard(
             Id: root.RequireInt("ID"),
             Initiative: root.RequireInt("Initiative"),
             Shuffle: root.Bool("Shuffle"),
-            Abilities: AbilityParser.ParseAll(root.Map("Data")?.Map("Abilities")));
+            Abilities: AbilityParser.ParseAll(data?.Map("Abilities")))
+        {
+            Consumes = ConsumeParser.ParseAll(data?.Map("Consumes")),
+            Infusions = data?.StrList("Infuse") ?? [],
+        };
     }
 }

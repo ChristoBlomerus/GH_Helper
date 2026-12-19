@@ -12,5 +12,11 @@ public interface IExportSource
     /// </summary>
     IReadOnlyList<string> ListFiles(string relativeDirectory);
 
+    /// <summary>
+    /// The names of the folders directly inside <paramref name="relativeDirectory"/> ("" is the export root), in ordinal order. A source that
+    /// can't list folders says there are none, so only the DLC layers a selection names are read.
+    /// </summary>
+    IReadOnlyList<string> ListDirectories(string relativeDirectory) => [];
+
     string ReadAllText(string relativePath);
 }

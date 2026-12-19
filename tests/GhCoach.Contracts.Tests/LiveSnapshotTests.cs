@@ -10,7 +10,23 @@ public sealed class LiveSnapshotTests
 {
     private const string Secret = "SECRET-VALUE";
 
-    public sealed class LClass { public string ID { get; set; } = ""; }
+    /// <summary>
+    /// Stands in for <c>CClass</c>; a monster's is <c>CMonsterClass</c>, whose <c>RoundAbilityCard</c> getter gives an elite class its normal
+    /// variant's card (<c>CMonsterClass.cs:92-111</c>).
+    /// </summary>
+    public sealed class LClass
+    {
+        private LCard? _roundAbilityCard;
+
+        public string ID { get; set; } = "";
+        public LClass? NonEliteVariant { get; set; }
+
+        public LCard? RoundAbilityCard
+        {
+            get => NonEliteVariant != null ? NonEliteVariant.RoundAbilityCard : _roundAbilityCard;
+            set => _roundAbilityCard = value;
+        }
+    }
 
     public enum LPile { None, Discarded, Round, Hand, Activated, Lost, PermanentlyLost }
 
@@ -20,9 +36,31 @@ public sealed class LiveSnapshotTests
     {
         public int ID { get; set; }
         public int CardInstanceID { get; set; }
+        public int Initiative { get; set; }
         public string ClassID { get; set; } = "";
         public LAction? SelectedAction { get; set; }
         public LAction? LastSelectedAction { get; set; }
+    }
+
+    public enum LSlotState { None, Equipped, Useable, Selected, Locked, Consumed, Spent, Active }
+
+    public sealed class LItem
+    {
+        public int ID { get; set; }
+        public LSlotState SlotState { get; set; }
+        public string ItemGuid { get; set; } = Secret;
+    }
+
+    /// <summary>The slots of <c>CInventory</c> (<c>CInventory.cs:11-23</c>); an empty slot is null.</summary>
+    public sealed class LInventory
+    {
+        public LItem? HeadSlot { get; set; }
+        public LItem? BodySlot { get; set; }
+        public LItem? LegSlot { get; set; }
+        public LItem? TwoHandSlot { get; set; }
+        public LItem?[] OneHandSlots { get; set; } = new LItem?[2];
+        public LItem?[] SmallItemSlots { get; set; } = new LItem?[3];
+        public LItem?[] QuestItemSlots { get; set; } = new LItem?[2];
     }
 
     public sealed class LModifier { public string Name { get; set; } = ""; }
@@ -46,6 +84,9 @@ public sealed class LiveSnapshotTests
         public List<LModifier> AttackModifierCards { get; set; } = [];
         public List<LModifier> DiscardedAttackModifierCards { get; set; } = [];
         public bool LongRest { get; set; }
+        public bool HasShortRested { get; set; }
+        public LCard? InitiativeAbilityCard { get; set; }
+        public int InitiativeBonus { get; set; }
     }
 
     public class LActor
@@ -63,9 +104,18 @@ public sealed class LiveSnapshotTests
     {
         public LCharacterClass CharacterClass { get; set; } = new();
         public string CharacterName { get; set; } = Secret;
+        public LInventory? Inventory { get; set; }
+        public bool IsUnderMyControl { get; set; }
     }
 
-    public sealed class LEnemy : LActor { public bool IsSummon { get; set; } }
+    public sealed class LEnemy : LActor
+    {
+        public bool IsSummon { get; set; }
+        public int StandeeID { get; set; }
+    }
+
+    /// <summary><c>CHeroSummonActor</c>; a plain <see cref="LActor"/> stands for an actor with no standee number to read.</summary>
+    public sealed class LSummon : LActor { public int StandeeID { get; set; } }
 
     public sealed class LScenario
     {
@@ -332,4 +382,244 @@ public sealed class LiveSnapshotTests
     [Fact]
     public void Returns_null_without_a_scenario() =>
         Assert.Null(LiveSnapshot.ToJson(null!, "Action", 1, null, null, null));
+
+    // What the plugin change of docs/phase-4-plan.md §4c adds to the live line: what was shared, and whose each character is.
+
+    private static JsonElement SharedSnapshot(CardSharing? sharing, Func<string, bool>? isYours) =>
+        JsonDocument.Parse(LiveSnapshot.ToJson(
+            new LScenario { PlayerActors = [Axe(), new LPlayer { Class = new LClass { ID = "BearID" } }] },
+            "Action", 3, null, (_, _) => true, null, sharing: sharing, isYours: isYours)!).RootElement;
+
+    [Theory]
+    [InlineData(CardSharing.Yours, "yours")]
+    [InlineData(CardSharing.All, "all")]
+    [InlineData(CardSharing.None, "none")]
+    public void Says_what_is_shared(CardSharing sharing, string expected) =>
+        Assert.Equal(expected, SharedSnapshot(sharing, null).GetProperty("sharing").GetString());
+
+    [Fact]
+    public void Leaves_out_what_is_shared_when_it_is_not_told() =>
+        Assert.False(SharedSnapshot(null, null).TryGetProperty("sharing", out _));
+
+    [Fact]
+    public void Says_whose_each_character_is()
+    {
+        var players = SharedSnapshot(CardSharing.All, classId => classId == "AxeID").GetProperty("players");
+
+        Assert.True(players[0].GetProperty("yours").GetBoolean());
+        Assert.False(players[1].GetProperty("yours").GetBoolean());
+    }
+
+    [Fact]
+    public void Every_character_is_yours_when_the_check_says_so()
+    {
+        var players = SharedSnapshot(CardSharing.Yours, _ => true).GetProperty("players");
+
+        Assert.True(players[0].GetProperty("yours").GetBoolean());
+        Assert.True(players[1].GetProperty("yours").GetBoolean());
+    }
+
+    [Fact]
+    public void Leaves_out_whose_each_character_is_when_it_cant_be_told()
+    {
+        var players = SharedSnapshot(CardSharing.Yours, null).GetProperty("players");
+
+        Assert.False(players[0].TryGetProperty("yours", out _));
+        Assert.False(players[1].TryGetProperty("yours", out _));
+    }
+
+    // What the plugin change of docs/phase-3-completion-plan.md §3m adds to the live line.
+
+    private static JsonElement SnapshotAt(object scenario, string phase, Func<string, bool>? showCardsOf = null) =>
+        JsonDocument.Parse(LiveSnapshot.ToJson(scenario, phase, 3, showCardsOf, (_, _) => true, null)!).RootElement;
+
+    private static LScenario OneMonster(LClass monsterClass) => new() { Enemies = [new LEnemy { Class = monsterClass, StandeeID = 3 }] };
+
+    private static LClass Rat() => new() { ID = "RatID", RoundAbilityCard = new LCard { ID = 587 } };
+
+    [Fact]
+    public void Writes_a_standee_number_for_monsters_and_hero_summons()
+    {
+        var scenario = OneMonster(Rat());
+        scenario.HeroSummons = [new LSummon { Class = new LClass { ID = "BearID" }, StandeeID = 1 }];
+
+        var root = Snapshot(scenario);
+
+        Assert.Equal(3, root.GetProperty("monsters")[0].GetProperty("standee").GetInt32());
+        Assert.Equal(1, root.GetProperty("heroSummons")[0].GetProperty("standee").GetInt32());
+    }
+
+    [Fact]
+    public void Leaves_out_a_standee_number_it_cant_read()
+    {
+        var root = Snapshot(new LScenario { HeroSummons = [new LActor { Class = new LClass { ID = "BearID" } }] });
+
+        Assert.False(root.GetProperty("heroSummons")[0].TryGetProperty("standee", out _));
+    }
+
+    [Theory]
+    [InlineData("CheckForInitiativeAdjustments")]
+    [InlineData("CheckForForgoActionActiveBonuses")]
+    [InlineData("StartTurn")]
+    [InlineData("ActionSelection")]
+    [InlineData("Action")]
+    [InlineData("EndTurnLoot")]
+    [InlineData("EndTurn")]
+    [InlineData("EndRound")]
+    public void Writes_a_monsters_drawn_card_once_the_monsters_have_drawn(string phase)
+    {
+        var monster = SnapshotAt(OneMonster(Rat()), phase).GetProperty("monsters")[0];
+
+        Assert.Equal(587, monster.GetProperty("card").GetInt32());
+    }
+
+    // Before the draw the card is last round's or not drawn yet; StartRoundEffects sorts after EndRound in the game's enum but starts a round.
+    [Theory]
+    [InlineData("SelectAbilityCardsOrLongRest")]
+    [InlineData("StartRoundEffects")]
+    [InlineData("MonsterClassesSelectAbilityCards")]
+    [InlineData("PlayerExhausted")]
+    [InlineData("StartScenarioEffects")]
+    [InlineData("Autosave")]
+    [InlineData("")]
+    public void Leaves_out_a_monsters_card_before_the_draw_and_between_rounds(string phase)
+    {
+        var monster = SnapshotAt(OneMonster(Rat()), phase).GetProperty("monsters")[0];
+
+        Assert.False(monster.TryGetProperty("card", out _));
+    }
+
+    [Fact]
+    public void An_elites_card_is_the_one_its_normal_class_drew()
+    {
+        var elite = new LClass { ID = "RatEliteID", NonEliteVariant = Rat() };
+
+        var monster = SnapshotAt(OneMonster(elite), "StartTurn").GetProperty("monsters")[0];
+
+        Assert.Equal(587, monster.GetProperty("card").GetInt32());
+    }
+
+    [Fact]
+    public void Leaves_out_the_card_of_a_class_that_has_drawn_none()
+    {
+        var monster = SnapshotAt(OneMonster(new LClass { ID = "RatID" }), "StartTurn").GetProperty("monsters")[0];
+
+        Assert.False(monster.TryGetProperty("card", out _));
+    }
+
+    private static LInventory SomeItems() => new()
+    {
+        HeadSlot = new LItem { ID = 6, SlotState = LSlotState.Spent },
+        LegSlot = new LItem { ID = 36, SlotState = LSlotState.Useable },
+        OneHandSlots = [new LItem { ID = 100, SlotState = LSlotState.Equipped }, null],
+        SmallItemSlots = [new LItem { ID = 42, SlotState = LSlotState.Useable }, null, new LItem { ID = 13, SlotState = LSlotState.Consumed }],
+    };
+
+    private static (int Id, string State)[] ItemsOf(JsonElement player) =>
+        player.GetProperty("items").EnumerateArray().Select(item => (item[0].GetInt32(), item[1].GetString()!)).ToArray();
+
+    [Fact]
+    public void Writes_each_filled_item_slot_with_its_state_in_the_games_slot_order()
+    {
+        var axe = Axe();
+        axe.Inventory = SomeItems();
+
+        var player = Snapshot(new LScenario { PlayerActors = [axe] }).GetProperty("players")[0];
+
+        // Head, body, legs, two hands, one hand, small items, quest items (CInventory.AllItems).
+        Assert.Equal([(6, "Spent"), (36, "Useable"), (100, "Equipped"), (42, "Useable"), (13, "Consumed")], ItemsOf(player));
+    }
+
+    [Fact]
+    public void Writes_items_even_when_the_players_cards_are_hidden()
+    {
+        var axe = Axe();
+        axe.Inventory = SomeItems();
+
+        var player = SnapshotAt(new LScenario { PlayerActors = [axe] }, "Action", _ => false).GetProperty("players")[0];
+
+        Assert.Equal(5, ItemsOf(player).Length);
+    }
+
+    [Fact]
+    public void Writes_an_empty_item_list_for_a_character_that_carries_nothing()
+    {
+        var axe = Axe();
+        axe.Inventory = new LInventory();
+
+        var player = Snapshot(new LScenario { PlayerActors = [axe] }).GetProperty("players")[0];
+
+        Assert.Equal(0, player.GetProperty("items").GetArrayLength());
+    }
+
+    [Fact]
+    public void Writes_whether_the_character_has_short_rested_this_round()
+    {
+        var rested = Axe();
+        rested.CharacterClass.HasShortRested = true;
+
+        var players = Snapshot(new LScenario { PlayerActors = [rested, Axe()] }).GetProperty("players");
+
+        Assert.True(players[0].GetProperty("shortRested").GetBoolean());
+        Assert.False(players[1].GetProperty("shortRested").GetBoolean());
+    }
+
+    [Fact]
+    public void Leaves_out_the_new_player_fields_it_cant_read()
+    {
+        var scenario = new { PlayerActors = new object[] { new { Class = new LClass { ID = "BareID" } } } };
+
+        var player = SnapshotAt(scenario, "StartTurn", _ => false).GetProperty("players")[0];
+
+        Assert.False(player.TryGetProperty("items", out _));
+        Assert.False(player.TryGetProperty("shortRested", out _));
+        Assert.False(player.TryGetProperty("initiative", out _));
+    }
+
+    private static JsonElement HiddenPlayer(LPlayer player, string phase = "StartTurn") =>
+        SnapshotAt(new LScenario { PlayerActors = [player] }, phase, _ => false).GetProperty("players")[0];
+
+    private static LPlayer WithInitiativeCard(int initiative, int bonus = 0)
+    {
+        var axe = Axe();
+        axe.CharacterClass.LongRest = false;
+        axe.CharacterClass.InitiativeAbilityCard = new LCard { ID = 99, Initiative = initiative };
+        axe.CharacterClass.InitiativeBonus = bonus;
+        return axe;
+    }
+
+    [Theory]
+    [InlineData(27, 0, 27)]
+    [InlineData(27, -5, 22)]
+    [InlineData(20, -50, 1)] // a bonus never takes it below 1 (CPlayerActor.cs:191-194)
+    public void Writes_a_hidden_players_initiative_once_the_cards_are_revealed(int card, int bonus, int expected)
+    {
+        Assert.Equal(expected, HiddenPlayer(WithInitiativeCard(card, bonus)).GetProperty("initiative").GetInt32());
+    }
+
+    [Fact]
+    public void A_long_resting_hidden_player_acts_at_99()
+    {
+        var axe = Axe();
+        axe.CharacterClass.LongRest = true;
+
+        Assert.Equal(99, HiddenPlayer(axe).GetProperty("initiative").GetInt32());
+    }
+
+    [Theory]
+    [InlineData("SelectAbilityCardsOrLongRest")]
+    [InlineData("StartRoundEffects")]
+    [InlineData("MonsterClassesSelectAbilityCards")]
+    public void Never_writes_a_hidden_players_initiative_before_the_reveal(string phase)
+    {
+        Assert.False(HiddenPlayer(WithInitiativeCard(27), phase).TryGetProperty("initiative", out _));
+    }
+
+    [Fact]
+    public void A_shown_players_line_has_no_separate_initiative()
+    {
+        var player = SnapshotAt(new LScenario { PlayerActors = [WithInitiativeCard(27)] }, "StartTurn").GetProperty("players")[0];
+
+        Assert.False(player.TryGetProperty("initiative", out _));
+    }
 }

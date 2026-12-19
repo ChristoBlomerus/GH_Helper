@@ -27,6 +27,27 @@ public sealed class LiveBoardTests
         Assert.Equal(0, Assert.Single(board.Figures).MaxHealth);
     }
 
+    [Fact]
+    public void Reads_a_monsters_standee_and_drawn_card_and_a_summons_standee()
+    {
+        var board = LiveBoard.From(JournalReader.Read(
+        [
+            "{\"v\":1,\"kind\":\"live\",\"phase\":\"StartTurn\",\"round\":2,\"players\":[],"
+            + "\"monsters\":[{\"faction\":\"enemy\",\"class\":\"OozeID\",\"tile\":[4,2],\"conditions\":[],\"standee\":3,\"card\":587}],"
+            + "\"heroSummons\":[{\"class\":\"BearID\",\"tile\":[1,1],\"conditions\":[],\"standee\":1}]}",
+        ]).Events.Single());
+
+        Assert.Equal([(FigureRole.HeroSummon, (int?)1, (int?)null), (FigureRole.Monster, 3, 587)], board.Figures.Select(figure => (figure.Role, figure.Standee, figure.Card)));
+    }
+
+    [Fact]
+    public void A_line_without_standees_or_cards_gives_none()
+    {
+        var figure = Assert.Single(Read("", "{\"faction\":\"enemy\",\"class\":\"OozeID\",\"tile\":[4,2],\"conditions\":[]}").Figures);
+
+        Assert.Equal(((int?)null, (int?)null), (figure.Standee, figure.Card));
+    }
+
     [Theory]
     [InlineData("", AttackAdvantage.None)]
     [InlineData("\"Strengthen\"", AttackAdvantage.Advantage)]

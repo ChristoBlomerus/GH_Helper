@@ -13,7 +13,12 @@ const play: AdvicePlay = {
   nextRound: 0,
   staminaTurns: 1,
   score: 6.63,
-  why: ''
+  why: '',
+  progress: 0,
+  opensDoor: false,
+  cards: [],
+  lead: null,
+  rest: null
 }
 
 const character: AdviceCharacter = {
@@ -102,6 +107,26 @@ describe('playFigures', () => {
       expect(next(0.04)).toBeUndefined()
       expect(next(-0.04)).toBeUndefined()
     })
+  })
+})
+
+describe('the walk to a goal, a door or loot', () => {
+  test('is shown in hexes, and a door opened in words', () => {
+    const figures = playFigures({ ...play, progress: 3, opensDoor: true })
+
+    expect(figures.filter((figure) => figure.key === 'door' || figure.key === 'progress')).toEqual([
+      { key: 'door', value: 'opens', label: 'the door', tone: 'moss' },
+      { key: 'progress', value: '3', label: 'hexes closer', tone: 'moss' }
+    ])
+  })
+
+  test('is left out when the play gets no nearer', () => {
+    const keys = [0, -2].flatMap((progress) =>
+      playFigures({ ...play, progress }).map((figure) => figure.key)
+    )
+
+    expect(keys).not.toContain('progress')
+    expect(keys).not.toContain('door')
   })
 })
 

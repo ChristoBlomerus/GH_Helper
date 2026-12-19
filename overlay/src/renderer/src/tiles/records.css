@@ -1,0 +1,43 @@
+/*
+ * Records: a brass star beside a figure that has beaten its character's best, and the Records tile's lists. The star takes the colour the Key moments
+ * tile gives the newest line, so one mark means "this is new" everywhere.
+ */
+.t-record {
+  margin-left: 4px;
+  font-size: 11px;
+  color: var(--brass);
+  cursor: help;
+}
+
+.records {
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.record {
+  padding: 3px 0 4px 6px;
+  border-bottom: 1px solid var(--rule);
+  border-left: 2px solid var(--brass);
+}
+
+.record__star {
+  margin-right: 6px;
+  color: var(--brass);
+}
+
+.records-character {
+  margin: 8px 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.records-table td.records-table__beaten {
+  color: var(--brass);
+  font-weight: 600;
+}
+
+.records-table .t-sub {
+  display: inline;
+  margin-left: 4px;
+}
