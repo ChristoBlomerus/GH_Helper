@@ -3,6 +3,7 @@ using GhCoach.Engine.Advisor;
 using GhCoach.Engine.Advisor.Live;
 using GhCoach.Engine.Advisor.Recorded;
 using GhCoach.Engine.Advisor.Review;
+using GhCoach.Engine.Advisor.Rests;
 using GhCoach.Engine.Journal;
 using GhCoach.Engine.RulesData;
 using GhCoach.Engine.RulesData.Model;
@@ -15,6 +16,8 @@ public sealed class ReviewMomentsTests
     private const int Strike = 11;
     private const int Step = 12;
     private const int Bump = 13;
+    private const int Idle = 14;
+    private const int Wait = 15;
     private const string Knight = "KnightID";
 
     private static string J(string text) => text.Replace('\'', '"');
@@ -45,10 +48,14 @@ public sealed class ReviewMomentsTests
 
     private static readonly AbilityCard BumpCard = Card(Bump, 50, Half("Attack", 1), Half("Move", 1));
 
+    private static readonly AbilityCard IdleCard = Card(Idle, 60, Half("Move", 1), Half("Move", 1));
+
+    private static readonly AbilityCard WaitCard = Card(Wait, 70, Half("Move", 1), Half("Move", 1));
+
     private static RulesDatabase Rules() =>
         new(
             Classes: ImmutableDictionary<string, CharacterClass>.Empty,
-            AbilityCards: new[] { StrikeCard, StepCard, BumpCard }.ToImmutableDictionary(card => card.Id),
+            AbilityCards: new[] { StrikeCard, StepCard, BumpCard, IdleCard, WaitCard }.ToImmutableDictionary(card => card.Id),
             SharedCards: ImmutableDictionary<int, SharedCard>.Empty,
             Modifiers: ImmutableDictionary<string, AttackModifierCard>.Empty,
             ModifierDecks: ImmutableDictionary<string, AttackModifierDeck>.Empty,
@@ -122,6 +129,81 @@ public sealed class ReviewMomentsTests
         Assert.Equal(ReviewVerdict.Unweighed, moment.Verdict);
         Assert.Null(moment.Played);
         Assert.Equal((0, 0.0), (moment.Rank, moment.Gap));
+    }
+
+    /// <summary>
+    /// A live line of a knight with a discard pile, for the short rest: the hand holds two cards that do nothing and the discard three, among
+    /// them the Strike that kills the ooze. A short rest may not take the whole discard pile in its pair, so the discard has to be bigger than two.
+    /// </summary>
+    private static string LiveWithDiscard(string phase, string round = "[]", bool? shortRested = null) =>
+        J($"{{'v':1,'kind':'live','phase':'{phase}','round':1,'players':[{{'class':'{Knight}','health':8,'maxHealth':8,'tile':[0,0],'conditions':[],"
+            + $"'longResting':false,'yours':true,'hand':[14,15],'round':{round},'discard':[11,12,13]"
+            + (shortRested is { } rested ? $",'shortRested':{(rested ? "true" : "false")}" : "")
+            + "}],'heroSummons':[],"
+            + "'monsters':[{'faction':'enemy','class':'OozeID','level':1,'tile':[1,0],'conditions':[],'guid':'g1','health':3,'maxHealth':5}]}");
+
+    private static string[] ShortRestSelection(string taken, bool? shortRested) =>
+        [Corridor, LiveWithDiscard("SelectAbilityCardsOrLongRest"), LiveWithDiscard("MonsterClassesSelectAbilityCards", taken, shortRested)];
+
+    /// <summary>The pair the advisor would take after a short rest: it ranks one, the best of the pairs the rest opens.</summary>
+    private static string AdvisedShortRestPair()
+    {
+        var history = History(ShortRestSelection("[14,15]", shortRested: null));
+        var advice = CardSelectionAdvisor.For(Assert.Single(RecordedSelections.Of(history)), Knight, Rules(), history, NoReply);
+        var pair = Assert.Single(advice.Ranked.Rests, rest => rest.Kind == RestKind.Short).Pair!;
+        return $"[{pair.First.Id},{pair.Second.Id}]";
+    }
+
+    [Fact]
+    public void A_short_rest_that_took_the_pair_the_advisor_would_have_is_read_as_the_short_rest_it_was()
+    {
+        var taken = AdvisedShortRestPair();
+        var history = History(ShortRestSelection(taken, shortRested: true));
+        var selection = Assert.Single(RecordedSelections.Of(history));
+
+        var moment = ReviewMoments.Choice(selection, Knight, selection.Chosen[Knight], Rules(), history, monstersReply: NoReply, shortRested: true)!;
+
+        Assert.NotNull(moment.Played);
+        Assert.Equal("short", moment.Played!.Rest);
+        Assert.Contains(Strike, moment.Played.Cards.Select(card => card.CardId));
+        // Weighed like any other choice: ranked among the pairs and rests, with the gap its score leaves to the best.
+        Assert.NotEqual(ReviewVerdict.Unweighed, moment.Verdict);
+        Assert.True(moment.Rank >= 1 && moment.Rank <= moment.Of);
+        Assert.Equal(moment.Advised.Score - moment.Played.Score, moment.Gap, precision: 9);
+    }
+
+    [Fact]
+    public void The_moments_due_carry_a_short_rest_through_to_the_judgement()
+    {
+        var due = Assert.Single(ReviewMoments.Due(History(ShortRestSelection(AdvisedShortRestPair(), shortRested: true)), Rules()));
+
+        var moment = due.Compute(null)!;
+
+        Assert.Equal(new MomentKey(1, Knight, ReviewKind.Choice), due.Key);
+        Assert.Equal("short", moment.Played?.Rest);
+    }
+
+    [Fact]
+    public void A_pair_that_needs_the_discard_pile_without_a_short_rest_is_a_pair_the_hand_never_held()
+    {
+        var due = Assert.Single(ReviewMoments.Due(History(ShortRestSelection(AdvisedShortRestPair(), shortRested: null)), Rules()));
+
+        var moment = due.Compute(null)!;
+
+        Assert.Equal(ReviewVerdict.Unweighed, moment.Verdict);
+        Assert.Null(moment.Played);
+    }
+
+    [Fact]
+    public void A_short_rest_that_took_a_pair_the_advisor_did_not_rank_is_unweighed()
+    {
+        // The advisor ranks the best pair a short rest opens, and no other: a different pair from the same rest is a play it never weighed.
+        var other = AdvisedShortRestPair() == "[11,13]" ? "[12,13]" : "[11,13]";
+        var due = Assert.Single(ReviewMoments.Due(History(ShortRestSelection(other, shortRested: true)), Rules()));
+
+        var moment = due.Compute(null)!;
+
+        Assert.Equal(ReviewVerdict.Unweighed, moment.Verdict);
     }
 
     [Fact]
@@ -222,6 +304,89 @@ public sealed class ReviewMomentsTests
         // Killing the ooze is worth more than two moves, so a turn that only moved was behind, where the advisor weighed it.
         Assert.True(moment.Verdict is ReviewVerdict.Advice or ReviewVerdict.Unweighed);
         Assert.Equal(moment.Verdict == ReviewVerdict.Unweighed, moment.Played is null);
+    }
+
+    private static string Hit(int damage, int health) =>
+        J($"{{'v':1,'kind':'event','data':{{'$type':'SEventActorDamaged','ActorClassID':'OozeID','ActorType':'Enemy','ActorGuid':'g1',"
+            + $"'ActedOnByClassID':'{Knight}','ActedOnType':'Player','DamageTaken':{damage},'Health':{health},'Round':1}}}}");
+
+    /// <summary>A round: the knight takes the two cards, plays both moves, and in the first one kills the ooze (three damage, none left over).</summary>
+    private static string[] ChoiceAndTurn() =>
+    [
+        Corridor, Live("SelectAbilityCardsOrLongRest", "[11,12,13]"), Live("MonsterClassesSelectAbilityCards", "[13]", "[11,12]"),
+        Live("ActionSelection", "[]", "[11,12]"), Started(Strike, "Move"), Hit(3, 0),
+        Live("ActionSelection", "[]", "[11,12]"), Started(Step, "Move"), Live("EndTurn", "[]", "[11,12]"),
+    ];
+
+    [Fact]
+    public void A_turn_is_set_beside_what_the_character_did_from_its_start_and_what_the_advisor_expected_of_the_turn_played()
+    {
+        var history = History(ChoiceAndTurn());
+        var turn = Assert.Single(RecordedTurns.Of(RecordedHalfExtractor.Extract(history)));
+
+        var moment = ReviewMoments.Turn(turn, Rules(), history, monstersReply: NoReply)!;
+
+        Assert.Equal(new ReviewFigures(3, 1, 0, 0), moment.Actual);
+        // What was expected is only given for a turn the advisor weighed.
+        Assert.Equal(moment.Played is not null, moment.Predicted is not null);
+    }
+
+    [Fact]
+    public void A_choice_is_set_beside_what_the_character_did_in_its_turn_of_the_round()
+    {
+        var due = ReviewMoments.Due(History(ChoiceAndTurn()), Rules());
+
+        var moment = due.Single(one => one.Key.Kind == ReviewKind.Choice).Compute(null)!;
+
+        Assert.Equal(new ReviewFigures(3, 1, 0, 0), moment.Actual);
+        Assert.NotNull(moment.Predicted);
+        // The pair taken (Strike and Step) is expected to do something, the Strike's move aside: it has the half that attacks.
+        Assert.True(moment.Predicted!.Damage >= 0);
+    }
+
+    [Fact]
+    public void A_long_rest_has_no_turn_to_count_and_nothing_expected_of_it()
+    {
+        var lines = new[] { Corridor, Live("SelectAbilityCardsOrLongRest", "[11,12,13]"), LongRested() };
+        var history = History(lines);
+        var selection = Assert.Single(RecordedSelections.Of(history));
+
+        var moment = ReviewMoments.Choice(selection, Knight, [], Rules(), history, monstersReply: NoReply)!;
+
+        Assert.Null(moment.Actual);
+        Assert.Null(moment.Predicted);
+    }
+
+    private static string LongRested() =>
+        J($"{{'v':1,'kind':'live','phase':'MonsterClassesSelectAbilityCards','round':1,'players':[{{'class':'{Knight}','health':8,'maxHealth':8,'tile':[0,0],"
+            + "'conditions':[],'longResting':true,'yours':true,'hand':[11,12,13],'round':[]}],'heroSummons':[],"
+            + "'monsters':[{'faction':'enemy','class':'OozeID','level':1,'tile':[1,0],'conditions':[],'guid':'g1','health':3,'maxHealth':5}]}");
+
+    [Fact]
+    public void A_summary_totals_what_the_turns_were_expected_to_do_and_did_over_the_turns_that_have_both()
+    {
+        ReviewMoment Moment(string kind, ReviewFigures? predicted, ReviewFigures? actual) =>
+            ReviewMoments.Judge(new MomentKey(1, Knight, kind), Side(1), Side(1), 1, 1) with { Predicted = predicted, Actual = actual };
+
+        var summary = ReviewMoments.Summarize(
+        [
+            Moment(ReviewKind.Turn, new ReviewFigures(5, 1, 0, 2), new ReviewFigures(7, 1, 1, 3)),
+            Moment(ReviewKind.Turn, new ReviewFigures(2, 0, 3, 1), new ReviewFigures(1, 0, 3, 0)),
+            Moment(ReviewKind.Turn, null, new ReviewFigures(9, 9, 9, 9)), // not weighed: no expectation to set it against
+            Moment(ReviewKind.Choice, new ReviewFigures(5, 1, 0, 2), new ReviewFigures(7, 1, 1, 3)), // the same turn again
+        ]);
+
+        Assert.Equal(new ReviewFigures(7, 1, 3, 3), summary.PlayedPredicted);
+        Assert.Equal(new ReviewFigures(8, 1, 4, 3), summary.PlayedActual);
+    }
+
+    [Fact]
+    public void A_summary_without_a_turn_that_has_both_figures_has_neither_total()
+    {
+        var summary = ReviewMoments.Summarize([ReviewMoments.Judge(new MomentKey(1, Knight, ReviewKind.Choice), Side(1), Side(1), 1, 1)]);
+
+        Assert.Null(summary.PlayedPredicted);
+        Assert.Null(summary.PlayedActual);
     }
 
     [Fact]

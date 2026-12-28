@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using GhCoach.Engine.Advisor.Review;
+using GhCoach.Engine.Advisor.Team;
 using GhCoach.Engine.Evaluators;
 using GhCoach.Engine.Journal;
 using GhCoach.Engine.Metrics;
@@ -152,7 +154,7 @@ public sealed class OverlayStateBuilderTests
     // ---- who gets a row ----
 
     [Fact]
-    public void Lists_party_members_in_the_order_they_first_appear_in_the_events_then_live_only_ones()
+    public void Lists_party_members_in_the_order_they_first_appear_in_the_events_then_live_only_ones_and_a_summon_with_no_known_owner_last()
     {
         var segment = Segment(
             Spawn("ZetaID", "Player"),
@@ -163,8 +165,9 @@ public sealed class OverlayStateBuilderTests
 
         var rows = Build(segment).Tiles.Damage.Rows;
 
-        Assert.Equal(["ZetaID", "PupID", "AxeID", "NewcomerID"], rows.Select(row => row.Id));
-        Assert.Equal([false, true, false, false], rows.Select(row => row.IsSummon));
+        // The Pup has no owner in these rules, so it is not under a character: the summons nobody owns come after the characters (§4n).
+        Assert.Equal(["ZetaID", "AxeID", "NewcomerID", "PupID"], rows.Select(row => row.Id));
+        Assert.Equal([false, false, false, true], rows.Select(row => row.IsSummon));
     }
 
     [Fact]
@@ -282,8 +285,8 @@ public sealed class OverlayStateBuilderTests
     {
         var segment = Segment(Spawn("AxeID", "Player"), Spawn("PupID", "HeroSummon"), Spawn("OtherID", "Player"));
 
-        Assert.Equal(["Axe Thrower", "Loyal Pup", "OtherID"], Build(segment).Tiles.Damage.Rows.Select(row => row.Name));
-        Assert.Equal(["AxeID", "PupID", "OtherID"], Build(segment, withRules: false).Tiles.Damage.Rows.Select(row => row.Name));
+        Assert.Equal(["Axe Thrower", "OtherID", "Loyal Pup"], Build(segment).Tiles.Damage.Rows.Select(row => row.Name));
+        Assert.Equal(["AxeID", "OtherID", "PupID"], Build(segment, withRules: false).Tiles.Damage.Rows.Select(row => row.Name));
     }
 
     [Fact]
@@ -388,6 +391,174 @@ public sealed class OverlayStateBuilderTests
 
         Assert.Equal((1, 0), (rows["DocID"].CleanseAssist, rows["AxeID"].CleanseAssist));
         Assert.Equal((0, 1), (rows["DocID"].Cleanses, rows["AxeID"].Cleanses)); // the character who did it keeps the cleanse
+    }
+
+    [Fact]
+    public void Shows_the_cards_a_character_got_back_and_the_recovery_assist_of_the_character_whose_card_brought_them()
+    {
+        // Doc's card 417 recovers two of Axe's discarded cards (2 and 3): the live lines either side of it show them leaving Axe's discard pile.
+        var segment = Segment(
+            Spawn("AxeID", "Player"),
+            Spawn("DocID", "Player"),
+            Live(1, "Action", [LivePlayer("AxeID", discard: 3), LivePlayer("DocID")]),
+            Event("SEventAbilityTargeting", "\"AbilityType\":\"RecoverDiscardedCards\",\"AbilitySubType\":\"ApplyToActor\",\"CardID\":417,\"CardType\":\"CharacterAbility\",\"ActorClassID\":\"DocID\",\"ActorType\":\"Player\",\"ActedOnByClassID\":\"AxeID\",\"ActedOnType\":\"Player\",\"Strength\":2,\"Round\":1"),
+            Live(1, "Action", [LivePlayer("AxeID", discard: 1), LivePlayer("DocID")]));
+
+        var rows = OverlayStateBuilder.Build(segment, RulesWithOwnedCards(), RulesState.Loaded).Tiles.Support.Rows.ToDictionary(row => row.Id);
+
+        Assert.Equal((2, 0), (rows["AxeID"].CardsRecovered, rows["AxeID"].RecoverAssist));
+        Assert.Equal((0, 2), (rows["DocID"].CardsRecovered, rows["DocID"].RecoverAssist));
+    }
+
+    // ---- the Team synergy tile (docs/phase-4-play-plan.md §4p, part B) ----
+
+    [Fact]
+    public void The_team_tile_has_a_row_for_each_character_with_what_they_did_for_the_others()
+    {
+        var segment = Segment(
+            Spawn("AxeID", "Player"),
+            Spawn("DocID", "Player"),
+            AbilityLine("Heal", "ApplyToActor", 417, "AxeID", "AxeID", 4),
+            Event("SEventActorHealed", "\"ActorClassID\":\"AxeID\",\"ActorType\":\"Player\",\"ActedOnByClassID\":\"AxeID\",\"ActedOnType\":\"Player\",\"HealAmount\":4,\"Round\":1"),
+            Event("SEventActorHealed", "\"ActorClassID\":\"AxeID\",\"ActorType\":\"Player\",\"ActedOnByClassID\":\"DocID\",\"ActedOnType\":\"Player\",\"HealAmount\":3,\"Round\":1"));
+
+        var team = OverlayStateBuilder.Build(segment, RulesWithOwnedCards(), RulesState.Loaded).Tiles.Team;
+
+        Assert.Equal(["AxeID", "DocID"], team.Rows.Select(row => row.Id));
+        Assert.Equal(3, team.Rows[1].Helped.HealingGiven); // Doc healed Axe for 3
+        Assert.Equal(0, team.Rows[0].Helped.HealAssist); // Axe's own heal was made with Doc's card, so the assist is Doc's
+        Assert.Equal(4, team.Rows[1].Helped.HealAssist);
+        Assert.All(team.Rows, row => Assert.Null(row.Teamwork)); // nothing is judged by the journal alone
+        Assert.Null(team.Party);
+        Assert.Equal(0, team.Judged);
+    }
+
+    [Fact]
+    public void The_team_tile_says_when_a_kill_was_followed_by_an_ally_attack_half_that_made_no_attack()
+    {
+        string Ability(string actor, int card) =>
+            Event("SEventAbilityAttack", $"\"AbilityType\":\"Attack\",\"AbilitySubType\":\"AbilityStart\",\"CardID\":{card},\"CardType\":\"CharacterAbility\",\"ActorClassID\":\"{actor}\",\"ActorType\":\"Player\",\"Round\":2");
+        var players = new[] { LivePlayer("AxeID"), LivePlayer("BowID") };
+        var segment = Segment(
+            Spawn("AxeID", "Player"),
+            Spawn("BowID", "Player"),
+            Live(2, "ActionSelection", players),
+            Ability("AxeID", 11),
+            Event("SEventActorDamaged", "\"ActorClassID\":\"WolfID\",\"ActorType\":\"Enemy\",\"ActorGuid\":\"w1\",\"ActedOnByClassID\":\"AxeID\",\"ActedOnType\":\"Player\",\"DamageTaken\":5,\"Health\":0,\"Round\":2"),
+            Live(2, "EndTurn", players),
+            Live(2, "ActionSelection", players),
+            Ability("BowID", 12),
+            Live(2, "EndTurn", players));
+
+        var evidence = Build(segment).Tiles.Team.Evidence;
+
+        var line = Assert.Single(evidence);
+        Assert.Equal(("no-target", 2, "AxeID", "BowID"), (line.Kind, line.Round, line.Actor, line.Other));
+        Assert.Contains("may have been left without a target", line.Text, StringComparison.Ordinal);
+    }
+
+    private static TeamJudgement Judged(int round, string classId, double gain, double possible, double ownGain = 0, double cost = 0, bool selfish = false, bool aimMatched = true) =>
+        new(new MomentKey(round, classId, ReviewKind.Turn), $"{classId} played", $"{classId} best", gain, possible, ownGain, cost, selfish, aimMatched);
+
+    [Fact]
+    public void The_team_tile_gives_each_character_and_the_party_the_share_of_what_their_judged_turns_could_have_given_the_team()
+    {
+        var segment = Segment(Spawn("AxeID", "Player"), Spawn("DocID", "Player"));
+        var team = new TeamSnapshot(
+            [
+                Judged(1, "AxeID", gain: 1, possible: 2),
+                Judged(2, "AxeID", gain: 3, possible: 3),
+                Judged(1, "DocID", gain: 0, possible: 4),
+            ],
+            Pending: 0);
+
+        var tile = OverlayStateBuilder.Build(segment, RulesWithOwnedCards(), RulesState.Loaded, team: team).Tiles.Team;
+
+        var rows = tile.Rows.ToDictionary(row => row.Id);
+        Assert.Equal(4.0 / 5.0, rows["AxeID"].Teamwork!.Value, precision: 9); // the sum of the gains over the sum of the ranges, not the turns' own percentages
+        Assert.Equal(0, rows["DocID"].Teamwork!.Value, precision: 9);
+        Assert.Equal((2, 1), (rows["AxeID"].JudgedTurns, rows["DocID"].JudgedTurns));
+        Assert.Equal(4.0 / 9.0, tile.Party!.Value, precision: 9);
+        Assert.Equal(3, tile.Judged);
+    }
+
+    [Fact]
+    public void A_character_with_no_judged_turn_has_no_teamwork_figure_while_the_others_do()
+    {
+        var segment = Segment(Spawn("AxeID", "Player"), Spawn("DocID", "Player"));
+        var team = new TeamSnapshot([Judged(1, "AxeID", gain: 1, possible: 1)], Pending: 0);
+
+        var tile = OverlayStateBuilder.Build(segment, RulesWithOwnedCards(), RulesState.Loaded, team: team).Tiles.Team;
+
+        Assert.Equal(1.0, tile.Rows.Single(row => row.Id == "AxeID").Teamwork);
+        Assert.Null(tile.Rows.Single(row => row.Id == "DocID").Teamwork);
+        Assert.Equal(1.0, tile.Party);
+    }
+
+    [Fact]
+    public void The_team_tile_counts_selfish_turns_and_words_the_costliest_one_of_each_character()
+    {
+        var segment = Segment(Spawn("AxeID", "Player"), Spawn("DocID", "Player"));
+        var team = new TeamSnapshot(
+            [
+                Judged(2, "AxeID", gain: 0, possible: 2, ownGain: 3, cost: 2, selfish: true),
+                Judged(4, "AxeID", gain: 0, possible: 5, ownGain: 6.3, cost: 3.5, selfish: true),
+                Judged(5, "AxeID", gain: 2, possible: 2),
+                Judged(3, "DocID", gain: 1, possible: 1),
+            ],
+            Pending: 0);
+
+        var rows = OverlayStateBuilder.Build(segment, RulesWithOwnedCards(), RulesState.Loaded, team: team).Tiles.Team.Rows.ToDictionary(row => row.Id);
+
+        Assert.Equal((3, 2), (rows["AxeID"].JudgedTurns, rows["AxeID"].SelfishTurns));
+        Assert.Equal("Round 4: gained 6.3 more for itself, and the team gave up 3.5", rows["AxeID"].WorstSelfish);
+        Assert.Equal((1, 0, null), (rows["DocID"].JudgedTurns, rows["DocID"].SelfishTurns, rows["DocID"].WorstSelfish));
+    }
+
+    [Fact]
+    public void The_team_tile_lists_the_judged_turns_by_round_and_then_in_party_order_with_the_figures_rounded()
+    {
+        var segment = Segment(Spawn("AxeID", "Player"), Spawn("DocID", "Player"));
+        var team = new TeamSnapshot(
+            [
+                Judged(2, "AxeID", gain: 1, possible: 2),
+                Judged(1, "DocID", gain: 1.23456, possible: 2, cost: 0.76544),
+                Judged(1, "AxeID", gain: 1, possible: 2, aimMatched: false),
+            ],
+            Pending: 0);
+
+        var turns = OverlayStateBuilder.Build(segment, RulesWithOwnedCards(), RulesState.Loaded, team: team).Tiles.Team.Turns;
+
+        Assert.Equal([(1, "AxeID"), (1, "DocID"), (2, "AxeID")], turns.Select(turn => (turn.Round, turn.Id)));
+        Assert.Equal((1.23, 0.77), (turns[1].Gain, turns[1].Cost));
+        Assert.False(turns[0].AimMatched);
+        Assert.True(turns[1].AimMatched);
+    }
+
+    [Fact]
+    public void The_team_tile_leaves_out_the_turn_of_a_character_that_is_not_in_the_party_and_says_how_many_turns_are_still_to_be_judged()
+    {
+        var segment = Segment(Spawn("AxeID", "Player"), Spawn("DocID", "Player"));
+        var team = new TeamSnapshot([Judged(1, "AxeID", gain: 1, possible: 1), Judged(1, "GhostID", gain: 0, possible: 9)], Pending: 4);
+
+        var tile = OverlayStateBuilder.Build(segment, RulesWithOwnedCards(), RulesState.Loaded, team: team).Tiles.Team;
+
+        Assert.Equal(1, tile.Judged);
+        Assert.Equal(["AxeID"], tile.Turns.Select(turn => turn.Id));
+        Assert.Equal(1.0, tile.Party);
+        Assert.Equal(4, tile.Pending);
+    }
+
+    [Fact]
+    public void The_team_tile_without_a_snapshot_judges_nothing_and_waits_for_nothing()
+    {
+        var segment = Segment(Spawn("AxeID", "Player"), Spawn("DocID", "Player"));
+
+        var tile = OverlayStateBuilder.Build(segment, RulesWithOwnedCards(), RulesState.Loaded).Tiles.Team;
+
+        Assert.Null(tile.Party);
+        Assert.Empty(tile.Turns);
+        Assert.Equal(0, tile.Pending);
     }
 
     [Fact]

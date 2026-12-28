@@ -14,6 +14,7 @@ import { Note, TileShell } from './parts'
 import { RecordsTile } from './RecordsTile'
 import { ReviewTile } from './ReviewTile'
 import { SupportTile } from './SupportTile'
+import { TeamTile } from './TeamTile'
 import { ThreatTile } from './ThreatTile'
 import { WinTile } from './WinTile'
 
@@ -38,7 +39,8 @@ const TITLES: Record<Exclude<TileId, 'board' | 'ask'>, string> = {
   review: 'Review',
   goal: 'Goal',
   moments: 'Key moments',
-  records: 'Records'
+  records: 'Records',
+  team: 'Team synergy'
 }
 
 /** What goes inside a tile's frame: the tile for its id, or a waiting note until the game has sent a first snapshot. */
@@ -94,5 +96,7 @@ export function TileContent({
       return <MomentsTile tile={state.tiles.moments} records={state.tiles.records} />
     case 'records':
       return <RecordsTile tile={state.tiles.records} />
+    case 'team':
+      return <TeamTile tile={state.tiles.team} />
   }
 }

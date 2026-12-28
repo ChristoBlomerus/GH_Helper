@@ -16,6 +16,8 @@ public sealed class AssistStatsTests
     private const int DocShieldCard = 437;
     private const int AxeCard = 10;
     private const int BardSong = 360;
+    private const int DocShieldAura = 209;
+    private const int BardShieldAura = 353;
 
     private static readonly CardOwnership Cards = new(
         new Dictionary<int, string> { [DocPack] = "Doc", [DocShieldCard] = "Doc", [AxeCard] = "Axe", [BardSong] = "Bard" }.ToImmutableDictionary(),
@@ -36,6 +38,18 @@ public sealed class AssistStatsTests
         Event(
             "SEventActorDamaged",
             $"\"ActorClassID\":\"Boss\",\"ActorType\":\"Enemy\",\"ActorGuid\":\"b{round}\",\"ActedOnByClassID\":\"{attacker}\",\"ActedOnType\":\"{attackerType}\",\"DamageTaken\":{taken},\"CauseOfDamage\":\"EnemyAttack\",\"CardID\":{card},\"CardType\":\"{cardType}\",\"Health\":{health},\"Round\":{round}");
+
+    /// <summary>The Doc's and the Bard's cards that leave a shield aura for the round (a Flamethrower's bottom, a Warding Dagger).</summary>
+    private static readonly CardOwnership WithAuras = new(
+        new Dictionary<int, string> { [DocShieldAura] = "Doc", [BardShieldAura] = "Bard", [AxeCard] = "Axe", [DocShieldCard] = "Doc" }.ToImmutableDictionary(),
+        new[] { "Axe", "Doc", "Bard" }.ToImmutableHashSet())
+    {
+        ShieldAuraCards = [DocShieldAura, BardShieldAura],
+    };
+
+    /// <summary>A hit the shield took part of, with the part that was an item's (the game's Shielded includes it).</summary>
+    private static string ShieldedWithItem(string victim, int shielded, int item) =>
+        Event("SEventActorDamaged", $"\"ActorClassID\":\"{victim}\",\"ActorType\":\"Player\",\"ActedOnByClassID\":\"Boss\",\"ActedOnType\":\"Enemy\",\"DamageTaken\":3,\"Shielded\":{shielded},\"ItemShielded\":{item},\"CauseOfDamage\":\"EnemyAttack\",\"Round\":1");
 
     private static string Shielded(string victim, int shielded) =>
         Event("SEventActorDamaged", $"\"ActorClassID\":\"{victim}\",\"ActorType\":\"Player\",\"ActedOnByClassID\":\"Boss\",\"ActedOnType\":\"Enemy\",\"DamageTaken\":3,\"Shielded\":{shielded},\"CauseOfDamage\":\"EnemyAttack\",\"Round\":1");
@@ -443,6 +457,87 @@ public sealed class AssistStatsTests
         Assert.Equal(1, Of(report, "Doc").ShieldAssist);
     }
 
+    // ---- shield auras (docs/phase-4-play-plan.md §4m M3): the game logs the owner's own shield only, and the aura reaches the allies next to it ----
+
+    [Fact]
+    public void An_aura_shields_an_ally_the_game_logged_no_shield_event_for_and_the_owner_is_credited()
+    {
+        var report = Replay(WithAuras, Ability("Shield", "ApplyToActor", DocShieldAura, "Doc", "Doc", 1), Shielded("Axe", 1));
+
+        Assert.Equal(1, Of(report, "Doc").ShieldAssist);
+        Assert.Equal(1, Of(report, "Axe").DamageShielded); // the shielded character keeps it
+    }
+
+    [Fact]
+    public void An_aura_is_credited_for_what_is_left_after_the_allys_own_shield()
+    {
+        var report = Replay(
+            WithAuras,
+            Ability("Shield", "ApplyToActor", AxeCard, "Axe", "Axe", 1),
+            Ability("Shield", "ApplyToActor", DocShieldAura, "Doc", "Doc", 1),
+            Shielded("Axe", 2));
+
+        Assert.Equal(1, Of(report, "Doc").ShieldAssist);
+    }
+
+    [Fact]
+    public void A_shield_the_allys_own_shield_explains_is_not_an_auras()
+    {
+        var report = Replay(
+            WithAuras,
+            Ability("Shield", "ApplyToActor", AxeCard, "Axe", "Axe", 1),
+            Ability("Shield", "ApplyToActor", DocShieldAura, "Doc", "Doc", 1),
+            Shielded("Axe", 1));
+
+        Assert.Equal(0, Of(report, "Doc").ShieldAssist);
+    }
+
+    [Fact]
+    public void An_items_shield_is_not_an_auras()
+    {
+        var report = Replay(WithAuras, Ability("Shield", "ApplyToActor", DocShieldAura, "Doc", "Doc", 1), ShieldedWithItem("Axe", 2, item: 2));
+
+        Assert.Equal(0, Of(report, "Doc").ShieldAssist);
+    }
+
+    [Fact]
+    public void An_aura_lasts_the_round()
+    {
+        var report = Replay(WithAuras, Ability("Shield", "ApplyToActor", DocShieldAura, "Doc", "Doc", 1), NewRound(), Shielded("Axe", 1));
+
+        Assert.Equal(0, Of(report, "Doc").ShieldAssist);
+    }
+
+    [Fact]
+    public void Two_auras_share_what_is_left_by_strength_and_neither_is_credited_more_than_its_own()
+    {
+        var auras = new[] { Ability("Shield", "ApplyToActor", DocShieldAura, "Doc", "Doc", 1), Ability("Shield", "ApplyToActor", BardShieldAura, "Bard", "Bard", 2) };
+
+        var whole = Replay(WithAuras, [.. auras, Shielded("Axe", 3)]);
+        var more = Replay(WithAuras, [.. auras, Shielded("Axe", 5)]);
+        var less = Replay(WithAuras, [.. auras, Shielded("Axe", 2)]);
+
+        Assert.Equal((1, 2), (Of(whole, "Doc").ShieldAssist, Of(whole, "Bard").ShieldAssist));
+        Assert.Equal((1, 2), (Of(more, "Doc").ShieldAssist, Of(more, "Bard").ShieldAssist)); // the other 2 are nobody's
+        Assert.Equal((1, 1), (Of(less, "Doc").ShieldAssist, Of(less, "Bard").ShieldAssist)); // 2 in all: 2/3 and 4/3, rounded
+    }
+
+    [Fact]
+    public void The_owner_of_an_aura_is_no_assist_to_itself()
+    {
+        var report = Replay(WithAuras, Ability("Shield", "ApplyToActor", DocShieldAura, "Doc", "Doc", 1), Shielded("Doc", 1));
+
+        Assert.Equal(0, Of(report, "Doc").ShieldAssist);
+    }
+
+    [Fact]
+    public void A_shield_card_that_leaves_no_aura_blames_nobody_for_a_shield_it_cannot_explain()
+    {
+        var report = Replay(WithAuras, Ability("Shield", "ApplyToActor", DocShieldCard, "Doc", "Doc", 1), Shielded("Axe", 1));
+
+        Assert.Equal(0, Of(report, "Doc").ShieldAssist);
+    }
+
     [Fact]
     public void Shielding_yourself_is_no_assist_and_unknown_shields_are_not_blamed_on_anyone()
     {
@@ -455,6 +550,113 @@ public sealed class AssistStatsTests
 
         Assert.Equal(0, Of(report, "Axe").ShieldAssist);
         Assert.Equal(1, Of(report, "Doc").ShieldAssist);
+    }
+
+    // ---- a hit the shield absorbed whole: the game logs Shielded as 0 for a player, so the figure comes from the attack's modifier event ----
+
+    /// <summary>The modifier draw of a monster's attack on a party member: the target's shield, and the attack's value before the shield.</summary>
+    private static string AttackOn(string victim, int before, int shield, string cards = "\"+0\"", string turn = "t1") =>
+        Event(
+            "SEventAttackModifier",
+            $"\"ActorClass\":\"Boss\",\"ActorType\":\"Enemy\",\"ActedOnByClass\":\"{victim}\",\"ActedOnType\":\"Player\",\"PreModifierAttackStrength\":{before},\"UsedAttackModifierStrings\":[{cards}],\"TargetActorShield\":{shield},\"FinalAttackStrength\":0,\"CurrentPhaseActorGuid\":\"{turn}\",\"Round\":1");
+
+    /// <summary>The hit that follows it: nothing was taken, nothing was logged as shielded, and the game's shield value is on the event.</summary>
+    private static string Absorbed(string victim, int shield, string turn = "t1", int avoided = 0) =>
+        Event(
+            "SEventActorDamaged",
+            $"\"ActorClassID\":\"{victim}\",\"ActorType\":\"Player\",\"ActedOnByClassID\":\"Boss\",\"ActedOnType\":\"Enemy\",\"DamageTaken\":0,\"Avoided\":{avoided},\"Shield\":{shield},\"CauseOfDamage\":\"EnemyAttack\",\"CurrentPhaseActorGuid\":\"{turn}\",\"Round\":1");
+
+    /// <summary>A hit that got through with some of the shield: the game's Shielded and its shield value both on the event.</summary>
+    private static string GotThrough(string victim, int shielded, int shield) =>
+        Event("SEventActorDamaged", $"\"ActorClassID\":\"{victim}\",\"ActorType\":\"Player\",\"ActedOnByClassID\":\"Boss\",\"ActedOnType\":\"Enemy\",\"DamageTaken\":3,\"Shielded\":{shielded},\"Shield\":{shield},\"CauseOfDamage\":\"EnemyAttack\",\"Round\":1");
+
+    [Fact]
+    public void A_shield_you_gave_that_took_a_whole_hit_is_your_assist_though_the_game_logged_nothing_shielded()
+    {
+        var report = Replay(
+            WithAuras,
+            Ability("Shield", "ApplyToActor", DocShieldCard, "Doc", "Axe", 2),
+            AttackOn("Axe", before: 2, shield: 2),
+            Absorbed("Axe", shield: 2));
+
+        Assert.Equal(2, Of(report, "Doc").ShieldAssist);
+        Assert.Equal(0, Of(report, "Axe").ShieldAssist);
+    }
+
+    [Fact]
+    public void An_aura_that_was_up_for_a_hit_the_ally_own_shield_could_have_taken_alone_shares_it()
+    {
+        // The Brute's own Shield 1 and the Tinkerer's aura: the game says the shield was 2, the attack was 2 (the first line of the play-test of 2026-12-18).
+        var report = Replay(
+            WithAuras,
+            Ability("Shield", "ApplyToActor", AxeCard, "Axe", "Axe", 1),
+            Ability("Shield", "ApplyToActor", DocShieldAura, "Doc", "Doc", 1),
+            AttackOn("Axe", before: 2, shield: 2),
+            Absorbed("Axe", shield: 2));
+
+        Assert.Equal(1, Of(report, "Doc").ShieldAssist);
+    }
+
+    [Fact]
+    public void An_aura_is_no_assist_when_the_game_says_the_shield_was_only_the_one_you_gave_yourself()
+    {
+        // The aura was played but the ally was out of its reach: the hit's shield value is the ally's own 1.
+        var report = Replay(
+            WithAuras,
+            Ability("Shield", "ApplyToActor", AxeCard, "Axe", "Axe", 1),
+            Ability("Shield", "ApplyToActor", DocShieldAura, "Doc", "Doc", 1),
+            GotThrough("Axe", shielded: 1, shield: 1));
+
+        Assert.Equal(0, Of(report, "Doc").ShieldAssist);
+    }
+
+    [Fact]
+    public void A_missed_attack_took_nothing_so_the_shield_gets_no_assist()
+    {
+        var report = Replay(
+            WithAuras,
+            Ability("Shield", "ApplyToActor", DocShieldCard, "Doc", "Axe", 2),
+            AttackOn("Axe", before: 2, shield: 2, cards: "\"x0\""),
+            Absorbed("Axe", shield: 2));
+
+        Assert.Equal(0, Of(report, "Doc").ShieldAssist);
+    }
+
+    [Fact]
+    public void A_modifier_event_of_another_turn_is_not_the_hit()
+    {
+        var report = Replay(
+            WithAuras,
+            Ability("Shield", "ApplyToActor", DocShieldCard, "Doc", "Axe", 2),
+            AttackOn("Axe", before: 2, shield: 2, turn: "t1"),
+            Absorbed("Axe", shield: 2, turn: "t2"));
+
+        Assert.Equal(0, Of(report, "Doc").ShieldAssist);
+    }
+
+    [Fact]
+    public void A_hit_the_player_avoided_by_discarding_cards_is_no_shield_assist()
+    {
+        var report = Replay(
+            WithAuras,
+            Ability("Shield", "ApplyToActor", DocShieldCard, "Doc", "Axe", 2),
+            AttackOn("Axe", before: 2, shield: 2),
+            Absorbed("Axe", shield: 2, avoided: 2));
+
+        Assert.Equal(0, Of(report, "Doc").ShieldAssist);
+    }
+
+    [Fact]
+    public void The_modifier_event_is_used_for_one_hit_only()
+    {
+        var report = Replay(
+            WithAuras,
+            Ability("Shield", "ApplyToActor", DocShieldCard, "Doc", "Axe", 2),
+            AttackOn("Axe", before: 2, shield: 2),
+            Absorbed("Axe", shield: 2),
+            Absorbed("Axe", shield: 2)); // a second hit with no modifier event of its own
+
+        Assert.Equal(2, Of(report, "Doc").ShieldAssist);
     }
 
     // ---- without data ----

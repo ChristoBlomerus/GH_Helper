@@ -1,5 +1,6 @@
 import type { TileSet } from '../../../shared/protocol'
 import { percent } from './format'
+import { groupRowClass } from './groupRows'
 import { Note, ResumedNote, RowName, TileShell } from './parts'
 import { RecordMark } from './RecordMark'
 
@@ -50,7 +51,13 @@ export function SupportTile({
             </th>
             <th
               scope="col"
-              title="Assist: shield, healing and cleanses others got from this character’s cards"
+              title="Recover: cards this character got back, from its own or others’ cards"
+            >
+              Recover
+            </th>
+            <th
+              scope="col"
+              title="Assist: shield, healing, cleanses and cards others got from this character’s cards"
             >
               Assist
             </th>
@@ -67,17 +74,22 @@ export function SupportTile({
         </thead>
         <tbody>
           {tile.rows.map((row) => (
-            <tr key={row.id}>
-              <RowName name={row.name} isSummon={row.isSummon} />
+            <tr key={`${row.id}-${row.kind}`} className={groupRowClass(row)}>
+              <RowName name={row.name} isSummon={row.isSummon} kind={row.kind} />
               <td className="t-num t-big t-steel">
                 {row.damageShielded}
-                <RecordMark records={records} classId={row.id} stat="shielded" />
+                {row.kind === 'character' && (
+                  <RecordMark records={records} classId={row.id} stat="shielded" />
+                )}
               </td>
               <td className="t-num t-big t-moss">
                 {row.healingLanded}
-                <RecordMark records={records} classId={row.id} stat="healing" />
+                {row.kind === 'character' && (
+                  <RecordMark records={records} classId={row.id} stat="healing" />
+                )}
               </td>
               <td className="t-num t-big t-rose t-cleanses">{row.cleanses}</td>
+              <td className="t-num t-big t-lilac t-recovered">{row.cardsRecovered}</td>
               <td className="t-num">
                 <span className={assistClass('t-assist-shield t-steel', row.shieldAssist)}>
                   <span className="t-sr">Shield assist </span>
@@ -90,6 +102,10 @@ export function SupportTile({
                 <span className={assistClass('t-assist-cleanse t-rose', row.cleanseAssist)}>
                   <span className="t-sr">Cleanse assist </span>
                   {row.cleanseAssist}
+                </span>
+                <span className={assistClass('t-assist-recover t-lilac', row.recoverAssist)}>
+                  <span className="t-sr">Recover assist </span>
+                  {row.recoverAssist}
                 </span>
               </td>
               <td className="t-num t-muted t-wasted">{row.wastedHeals}</td>
@@ -106,10 +122,14 @@ export function SupportTile({
         </tbody>
       </table>
       <p className="t-foot t-muted">
-        Cleanse: removed poison or wound. Assist: shield (blue), healing (green) and cleanses (pink)
-        others got from this character’s cards; they keep their own figures too. Wasted: healed at
-        full health. Tank: share of enemy hits taken, and under it the damage they did to this
-        character (health lost, after shields) with its share of the party’s.
+        Cleanse: removed poison or wound. Recover: cards this character got back. Assist: shield
+        (blue), healing (green), cleanses (pink) and recovered cards (violet) others got from this
+        character’s cards; they keep their own figures too, and the first play of a card this
+        character brought back counts for it as well. Wasted: healed at full health. Tank: share of
+        enemy hits taken, and under it the damage they did to this character (health lost, after
+        shields) with its share of the party’s.
+        {tile.rows.some((row) => row.kind === 'total') &&
+          ' Total: a character with its summons added together.'}
       </p>
       <ResumedNote resumedAtRound={resumedAtRound} />
     </TileShell>

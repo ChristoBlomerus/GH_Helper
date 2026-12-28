@@ -86,6 +86,22 @@
   white-space: nowrap;
 }
 
+/* A summon, or a monster a character controlled, sits under its character; the total closes the group (§4n). */
+.t-row--sub .t-name {
+  padding-left: 18px;
+  font-weight: 400;
+}
+
+.t-row--total th,
+.t-row--total td {
+  border-top: 1px solid var(--slate-edge);
+}
+
+.t-row--total .t-name,
+.t-row--total .t-big {
+  font-weight: 700;
+}
+
 .t-tag {
   margin-left: 6px;
   padding: 0 5px;
@@ -118,6 +134,10 @@
 
 .t-rose {
   color: var(--rose);
+}
+
+.t-lilac {
+  color: var(--lilac);
 }
 
 .t-blood {
@@ -304,6 +324,11 @@
   color: var(--blood);
 }
 
+/* The turns the cards pay for if a card that brings lost cards back is played: a possible gain, as the cards coming back are. */
+.t-recover {
+  color: var(--moss);
+}
+
 .t-strip {
   display: flex;
   height: 5px;
@@ -477,14 +502,15 @@
 
 .t-assist-shield,
 .t-assist-heal,
-.t-assist-cleanse {
+.t-assist-cleanse,
+.t-assist-recover {
   display: inline-block;
   min-width: 14px;
   margin-left: 6px;
   font-weight: 600;
 }
 
-/* Three figures in one cell: the first needs no gap of its own, which keeps the column about as narrow as two were. */
+/* Four figures in one cell: the first needs no gap of its own, which keeps the column about as narrow as two were. */
 .t-assist-shield {
   margin-left: 0;
 }

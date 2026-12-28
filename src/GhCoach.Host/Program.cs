@@ -24,6 +24,9 @@ if (args is ["advise", .. var adviseArgs])
 if (args is ["review", .. var reviewArgs])
     return ReviewCommand.Run(reviewArgs, Console.Out, Console.Error);
 
+if (args is ["team", .. var teamArgs])
+    return TeamCommand.Run(teamArgs, Console.Out, Console.Error);
+
 if (args is ["selfplay", .. var selfPlayArgs])
     return SelfPlayCommand.Run(selfPlayArgs, Console.Out, Console.Error);
 

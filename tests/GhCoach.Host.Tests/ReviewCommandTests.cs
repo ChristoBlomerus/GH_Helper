@@ -89,6 +89,26 @@ public sealed class ReviewCommandTests
     }
 
     [Fact]
+    public void A_turns_figures_are_set_against_what_was_expected_of_it_when_that_is_known()
+    {
+        var actual = new ReviewResults(7, 1, 0, 3);
+
+        Assert.Equal(
+            "dealt 7 (expected 5.4); kills 1 (1.2); healed 0 (0); party took 3 (2.1)",
+            ReviewCommand.FiguresText(actual, new ReviewResults(5.4, 1.2, 0, 2.1)));
+        Assert.Equal("dealt 7; kills 1; healed 0; party took 3", ReviewCommand.FiguresText(actual, null));
+    }
+
+    [Fact]
+    public void The_scenarios_line_is_followed_by_what_your_turns_did_against_what_was_expected_of_them()
+    {
+        var line = new ReviewLine(2, 1, 1, 0, 0, 1.5, 1.5, 3, new ReviewResults(9.5, 2, 1, 4), new ReviewResults(12, 2, 0, 5));
+
+        Assert.Equal("Your turns: dealt 12 (expected 9.5); kills 2 (2); healed 0 (1); party took 5 (4)", ReviewCommand.TurnsText(line));
+        Assert.Null(ReviewCommand.TurnsText(new ReviewLine(2, 1, 1, 0, 0, 1.5, 1.5, 3)));
+    }
+
+    [Fact]
     public void The_line_says_only_what_happened()
     {
         Assert.Equal("As advised 5 of 9", ReviewCommand.LineText(new ReviewLine(9, 5, 0, 0, 0, 0, 0, 0)));

@@ -51,6 +51,29 @@ describe('ReviewTile', () => {
     expect(within(choice).queryByTestId('review-rank')).not.toBeInTheDocument()
   })
 
+  test('says what the character did against what was expected, under a turn that has both', () => {
+    render(<ReviewTile tile={tile} />)
+
+    const [turn, choice] = screen.getAllByTestId('review-moment')
+    expect(within(turn).getByTestId('review-figures')).toHaveTextContent(
+      'Did: dealt 7 (expected 5.4) · kills 1 (1.2) · healed 0 (0) · party took 3 (2.1)'
+    )
+    // A moment with no turn behind it has nothing to say.
+    expect(within(choice).queryByTestId('review-figures')).not.toBeInTheDocument()
+  })
+
+  test('adds your turns in the scenario to the foot, once there are figures for them', () => {
+    const { rerender } = render(<ReviewTile tile={tile} />)
+    expect(screen.getByTestId('review-turns')).toHaveTextContent(
+      'Your turns: dealt 7 (expected 5.4) · kills 1 (1.2) · healed 0 (0) · party took 3 (2.1)'
+    )
+
+    rerender(
+      <ReviewTile tile={{ ...tile, line: { ...tile.line!, predicted: null, actual: null } }} />
+    )
+    expect(screen.queryByTestId('review-turns')).not.toBeInTheDocument()
+  })
+
   test('draws the cards of both sides from the catalogue', () => {
     withCatalogue(<ReviewTile tile={tile} />)
 

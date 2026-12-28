@@ -19,6 +19,13 @@ public sealed class MonsterDeckTracker
 {
     private const string MonsterCardType = "MonsterAbility";
 
+    /// <summary>
+    /// The events that show who plays a card: the ability events, whose actor is the monster performing it. A damage event carries the card of
+    /// the attack too, but its actor is the victim (docs/phase-4-play-plan.md §4m M2), so a monster hurt by another class's card, such as a
+    /// Living Bones in a Cultist's death attack, would otherwise count as having drawn that card.
+    /// </summary>
+    private const string AbilityEventPrefix = "SEventAbility";
+
     private readonly ImmutableDictionary<string, MonsterDeckState> _byClass;
 
     private MonsterDeckTracker(ImmutableDictionary<string, MonsterDeckState> byClass, int round)
@@ -79,7 +86,8 @@ public sealed class MonsterDeckTracker
         var draws = new Dictionary<string, SortedDictionary<int, int>>(StringComparer.Ordinal);
         foreach (var entry in events)
         {
-            if (entry.Kind != JournalKind.Event || entry.Str("CardType") != MonsterCardType
+            if (entry.Kind != JournalKind.Event || entry.Type?.StartsWith(AbilityEventPrefix, StringComparison.Ordinal) != true
+                || entry.Str("CardType") != MonsterCardType
                 || entry.Str("ActorClassID") is not { Length: > 0 } classId
                 || !rules.Monsters.TryGetValue(classId, out var monster))
                 continue;

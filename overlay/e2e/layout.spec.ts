@@ -96,7 +96,7 @@ test('a hidden tile stays hidden after a restart, and the edit bar brings it bac
   await expect(first.page.getByTestId('frame-deck')).toHaveCount(0)
   await expect
     .poll(async () => (await savedDisplayLayout(userData)).hidden, { timeout: SAVE_TIMEOUT_MS })
-    .toEqual(['review', 'goal', 'moments', 'records', 'deck']) // the review, the goal, the key moments and the records start hidden (docs/phase-4-plan.md §4f)
+    .toEqual(['review', 'goal', 'moments', 'records', 'team', 'deck']) // the review, the goal, the key moments, the records and the team tile start hidden (docs/phase-4-plan.md §4f)
   await first.app.close()
 
   const second = await launch()
@@ -108,6 +108,21 @@ test('a hidden tile stays hidden after a restart, and the edit bar brings it bac
   await page.getByRole('button', { name: 'Show Deck' }).click()
 
   await expect(page.getByTestId('frame-deck')).toBeVisible()
+})
+
+test('with every tile hidden, the game view says that Home is empty (F9 shows an overlay with nothing on it)', async ({
+  launch
+}) => {
+  const { app, page } = await startEditing(launch)
+  const hide = page.getByRole('button', { name: /^Hide / })
+  while ((await hide.count()) > 0) await hide.first().click()
+  await expect(page.locator('[data-testid^="frame-"][data-testid$="-handle"]')).toHaveCount(0)
+
+  await setMode(app, 'view')
+
+  await expect(page.getByText('No tiles on Home. Shift+F9 to add tiles.')).toBeVisible()
+  await setMode(app, 'edit')
+  await expect(page.getByText('No tiles on Home. Shift+F9 to add tiles.')).toHaveCount(0)
 })
 
 test('reset puts the tiles back where they started, and undo brings the moved layout back', async ({

@@ -33,8 +33,8 @@ async function mount(ui: React.JSX.Element = <App />): Promise<ReturnType<typeof
 test('shows every tile at its default place, with no edit bar or toolbar, in view mode', async () => {
   await mount()
 
-  // Every tile but the review, the goal, the key moments and the records, which start hidden because a tenth tile does not fit a 1080p screen (docs/phase-4-plan.md §4f).
-  const startsHidden = ['review', 'goal', 'moments', 'records']
+  // Every tile but the review, the goal, the key moments, the records and the team tile, which start hidden because a tenth tile does not fit a 1080p screen (docs/phase-4-plan.md §4f).
+  const startsHidden = ['review', 'goal', 'moments', 'records', 'team']
   for (const id of TILE_IDS.filter((tile) => !startsHidden.includes(tile))) {
     expect(screen.getByTestId(`frame-${id}`)).toBeInTheDocument()
   }
@@ -42,6 +42,7 @@ test('shows every tile at its default place, with no edit bar or toolbar, in vie
   expect(screen.queryByTestId('frame-goal')).not.toBeInTheDocument()
   expect(screen.queryByTestId('frame-moments')).not.toBeInTheDocument()
   expect(screen.queryByTestId('frame-records')).not.toBeInTheDocument()
+  expect(screen.queryByTestId('frame-team')).not.toBeInTheDocument()
   expect(screen.queryByRole('complementary', { name: 'Edit layout' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })
@@ -56,7 +57,8 @@ test('the review tile starts hidden, and the edit bar offers it', async () => {
   expect(bridge.saved.at(-1)?.displays[TEST_DISPLAY.key].hidden).toEqual([
     'goal',
     'moments',
-    'records'
+    'records',
+    'team'
   ])
 })
 
@@ -70,7 +72,8 @@ test('the goal tile starts hidden too, and shows its figures once it is shown', 
   expect(bridge.saved.at(-1)?.displays[TEST_DISPLAY.key].hidden).toEqual([
     'review',
     'moments',
-    'records'
+    'records',
+    'team'
   ])
 })
 
@@ -84,6 +87,22 @@ test('the key moments tile starts hidden too, and is offered by the edit bar', a
   expect(bridge.saved.at(-1)?.displays[TEST_DISPLAY.key].hidden).toEqual([
     'review',
     'goal',
+    'records',
+    'team'
+  ])
+})
+
+test('the team tile starts hidden too, and is offered by the edit bar', async () => {
+  await mount()
+  act(() => bridge.pushMode('edit'))
+
+  fireEvent.click(screen.getByRole('button', { name: 'Show Team synergy' }))
+
+  expect(screen.getByTestId('frame-team')).toBeInTheDocument()
+  expect(bridge.saved.at(-1)?.displays[TEST_DISPLAY.key].hidden).toEqual([
+    'review',
+    'goal',
+    'moments',
     'records'
   ])
 })
@@ -98,7 +117,8 @@ test('the records tile starts hidden too, and is offered by the edit bar', async
   expect(bridge.saved.at(-1)?.displays[TEST_DISPLAY.key].hidden).toEqual([
     'review',
     'goal',
-    'moments'
+    'moments',
+    'team'
   ])
 })
 
@@ -264,6 +284,7 @@ test('hiding a tile saves the layout, and the edit bar offers the tile back', as
     'goal',
     'moments',
     'records',
+    'team',
     'damage'
   ])
 
@@ -274,7 +295,8 @@ test('hiding a tile saves the layout, and the edit bar offers the tile back', as
     'review',
     'goal',
     'moments',
-    'records'
+    'records',
+    'team'
   ])
 })
 
@@ -291,6 +313,61 @@ test('starts with the tiles that were hidden last time still hidden', async () =
 
   expect(screen.queryByTestId('frame-deck')).not.toBeInTheDocument()
   expect(screen.getByTestId('frame-board')).toBeInTheDocument()
+})
+
+/** A layout with every tile removed from Home (docs/phase-4-play-plan.md §4m M1). */
+const EMPTY_HOME = TILE_IDS.reduce(hideTile, defaultLayout(TEST_DISPLAY))
+
+async function mountWithEmptyHome(): Promise<void> {
+  removeFakeBridge()
+  bridge = installFakeBridge({ layout: { v: 1, displays: { [TEST_DISPLAY.key]: EMPTY_HOME } } })
+  await mount()
+}
+
+test('says Home is empty, in the game, when every tile has been removed from it', async () => {
+  await mountWithEmptyHome()
+
+  expect(screen.getByRole('status')).toHaveTextContent('No tiles on Home. Shift+F9 to add tiles.')
+})
+
+test('does not say Home is empty while editing, because the edit bar lists the hidden tiles then', async () => {
+  await mountWithEmptyHome()
+
+  act(() => bridge.pushMode('edit'))
+
+  expect(screen.queryByText(/No tiles on Home/)).not.toBeInTheDocument()
+  expect(screen.getByRole('complementary', { name: 'Edit layout' })).toBeInTheDocument()
+})
+
+test('does not say Home is empty while one tile is on it', async () => {
+  const onlyBoard = TILE_IDS.filter((id) => id !== 'board').reduce(
+    hideTile,
+    defaultLayout(TEST_DISPLAY)
+  )
+  removeFakeBridge()
+  bridge = installFakeBridge({ layout: { v: 1, displays: { [TEST_DISPLAY.key]: onlyBoard } } })
+
+  await mount()
+
+  expect(screen.getByTestId('frame-board')).toBeInTheDocument()
+  expect(screen.queryByText(/No tiles on Home/)).not.toBeInTheDocument()
+})
+
+test('does not say Home is empty with the default tiles', async () => {
+  await mount()
+
+  expect(screen.queryByText(/No tiles on Home/)).not.toBeInTheDocument()
+})
+
+test('does not say Home is empty on a tile’s full view in the game', async () => {
+  await mountWithEmptyHome()
+  act(() => bridge.pushMode('edit'))
+  fireEvent.click(screen.getByRole('button', { name: 'Damage' }))
+
+  act(() => bridge.pushMode('view'))
+
+  expect(screen.getByRole('region', { name: 'Damage, full view' })).toBeInTheDocument()
+  expect(screen.queryByText(/No tiles on Home/)).not.toBeInTheDocument()
 })
 
 test('reset puts the hidden tiles back and offers an undo', async () => {

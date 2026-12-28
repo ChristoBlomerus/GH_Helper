@@ -97,6 +97,7 @@ describe('loading', () => {
       'goal',
       'moments',
       'records',
+      'team',
       'deck'
     ])
   })
@@ -144,7 +145,13 @@ describe('before the saved layouts have arrived', () => {
     await ready(hook)
 
     expect(bridge.saved).toHaveLength(0)
-    expect(hook.result.current.layout?.hidden).toEqual(['review', 'goal', 'moments', 'records'])
+    expect(hook.result.current.layout?.hidden).toEqual([
+      'review',
+      'goal',
+      'moments',
+      'records',
+      'team'
+    ])
   })
 })
 
@@ -199,11 +206,18 @@ describe('changes', () => {
       'goal',
       'moments',
       'records',
+      'team',
       'support'
     ])
     act(() => hook.result.current.showTile('support'))
 
-    expect(hook.result.current.layout?.hidden).toEqual(['review', 'goal', 'moments', 'records'])
+    expect(hook.result.current.layout?.hidden).toEqual([
+      'review',
+      'goal',
+      'moments',
+      'records',
+      'team'
+    ])
     expect(tile(hook, 'support')).toEqual(before)
     expect(bridge.saved).toHaveLength(2)
   })
@@ -223,6 +237,7 @@ describe('changes', () => {
       'goal',
       'moments',
       'records',
+      'team',
       'deck'
     ])
   })

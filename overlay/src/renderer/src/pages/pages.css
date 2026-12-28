@@ -178,3 +178,19 @@
 .cards-full__table tbody th {
   font-weight: 600;
 }
+
+/* Home with no tiles on it, in the game: a small note at the top, which the mouse passes through like the tiles. */
+.empty-home {
+  position: absolute;
+  top: var(--page-margin);
+  left: 50%;
+  z-index: 1;
+  margin: 0;
+  padding: 8px 14px;
+  transform: translateX(-50%);
+  border: 1px solid var(--slate-edge);
+  background: var(--slate);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+  font-size: 14px;
+  pointer-events: none;
+}

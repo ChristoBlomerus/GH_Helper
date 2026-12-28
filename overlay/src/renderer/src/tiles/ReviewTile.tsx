@@ -6,10 +6,12 @@ import { PlayCards } from './PlayCards'
 import {
   KIND_LABELS,
   byRound,
+  figuresText,
   latestRound,
   lineText,
   pendingText,
   rankText,
+  turnsText,
   verdictChip,
   type ReviewRow
 } from './reviewText'
@@ -79,6 +81,11 @@ function Moment({ row }: { row: ReviewRow }): React.JSX.Element {
           </>
         )}
       </div>
+      {row.actual !== null && (
+        <p className="review-moment__figures" data-testid="review-figures">
+          Did: {figuresText(row.actual, row.predicted)}
+        </p>
+      )}
     </li>
   )
 }
@@ -137,6 +144,11 @@ export function ReviewTile({ tile, full = false }: ReviewTileProps): React.JSX.E
       {tile.line !== null && (
         <p className="t-foot" data-testid="review-line">
           {lineText(tile.line)}
+        </p>
+      )}
+      {tile.line !== null && turnsText(tile.line) !== null && (
+        <p className="t-foot" data-testid="review-turns">
+          {turnsText(tile.line)}
         </p>
       )}
       {pending !== null && <p className="t-foot t-muted">{pending}</p>}

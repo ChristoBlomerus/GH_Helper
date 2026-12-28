@@ -80,6 +80,13 @@
   color: var(--ash);
 }
 
+/* What the character did against what was expected: a quiet line under the cards, since it is luck and the model's error, not a verdict. */
+.review-moment__figures {
+  margin: 3px 0 0;
+  font-size: 11px;
+  color: var(--ash);
+}
+
 .review-side__none {
   margin: 0;
   font-size: 12px;

@@ -21,7 +21,9 @@ internal sealed class HostSession
     private readonly JournalPipeline _pipeline;
     private readonly StatePublisher _publisher;
     private readonly AdviceService _advice;
+    private readonly PredictionService _predictions;
     private readonly ReviewService _review;
+    private readonly TeamService _team;
     private readonly JournalFollower? _follower;
     private volatile StatusError? _fault;
 
@@ -35,8 +37,11 @@ internal sealed class HostSession
         _pipeline = new JournalPipeline(_rules, new SessionDumper(options.SessionsDirectory, log), time, new RecordsStore(options.RecordsDirectory, log));
         _follower = options.Mode == HostMode.Live ? new JournalFollower(options.JournalDirectory!, time, _pipeline) : null;
         _publisher = new StatePublisher(_pipeline, _rules, () => _fault ?? _follower?.Status.Error, writer, time, log, ex => _fault = new StatusError("host-internal", ex.Message));
-        _advice = new AdviceService(_pipeline, _rules, writer, log);
-        _review = new ReviewService(_pipeline, _rules, log, () => _advice.IsWorking);
+        // F10 comes first, then the answer made ahead of it, then the review and the team judging: each stands aside for F10 and the answer before it.
+        _predictions = new PredictionService(_pipeline, _rules, log, isAdviceWorking: () => _advice!.IsWorking);
+        _advice = new AdviceService(_pipeline, _rules, writer, log, predictions: _predictions);
+        _review = new ReviewService(_pipeline, _rules, log, () => _advice.IsWorking || _predictions.IsWorking);
+        _team = new TeamService(_pipeline, _rules, log, () => _advice.IsWorking || _predictions.IsWorking);
     }
 
     /// <summary>
@@ -88,6 +93,8 @@ internal sealed class HostSession
             GuardAsync(() => RunSourceAsync(stop.Token)),
             GuardAsync(() => _publisher.RunAsync(stop.Token)),
             GuardAsync(() => _review.RunAsync(stop.Token)),
+            GuardAsync(() => _team.RunAsync(stop.Token)),
+            GuardAsync(() => _predictions.RunAsync(stop.Token)),
         };
         try
         {

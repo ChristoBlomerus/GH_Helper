@@ -7,6 +7,7 @@ import { AskTile } from '../tiles/AskTile'
 import { CardsFull } from '../tiles/CardsFull'
 import { DamageTile } from '../tiles/DamageTile'
 import { MomentsTile } from '../tiles/MomentsTile'
+import { TeamTile } from '../tiles/TeamTile'
 import { RecordsTile } from '../tiles/RecordsTile'
 import { ReviewTile } from '../tiles/ReviewTile'
 import { TileContent } from '../tiles/TileContent'
@@ -43,6 +44,8 @@ export function FullPage({ id, state, status, quiet, ask }: FullPageProps): Reac
           <MomentsTile tile={state.tiles.moments} records={state.tiles.records} full />
         ) : id === 'records' && state !== null ? (
           <RecordsTile tile={state.tiles.records} full />
+        ) : id === 'team' && state !== null ? (
+          <TeamTile tile={state.tiles.team} full />
         ) : id === 'damage' && state !== null ? (
           <DamageTile
             tile={state.tiles.damage}

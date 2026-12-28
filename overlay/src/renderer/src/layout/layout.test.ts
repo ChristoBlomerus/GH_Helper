@@ -74,11 +74,12 @@ describe('defaultLayout', () => {
       'review',
       'goal',
       'moments',
-      'records'
+      'records',
+      'team'
     ])
     // The review is read between rounds, the goal's figures are about one objective, the moments are looked back on, the records are for the end
     // of a scenario, and a tenth tile does not fit a 1080p screen: all four start hidden (docs/phase-4-plan.md §4f, docs/phase-4-review-plan.md §4j, §4k and §4l).
-    expect(layout.hidden).toEqual(['review', 'goal', 'moments', 'records'])
+    expect(layout.hidden).toEqual(['review', 'goal', 'moments', 'records', 'team'])
     const firstColumn = layout.tiles.slice(0, 5)
     let expectedY = SCREEN_MARGIN
     for (const tile of firstColumn) {
@@ -224,19 +225,33 @@ describe('hideTile and showTile', () => {
     )
 
     const hidden = hideTile(start, 'support')
-    expect(hidden.hidden).toEqual(['review', 'goal', 'moments', 'records', 'support'])
+    expect(hidden.hidden).toEqual(['review', 'goal', 'moments', 'records', 'team', 'support'])
     expect(visibleTiles(hidden).map((tile) => tile.id)).not.toContain('support')
-    expect(hiddenTileIds(hidden)).toEqual(['review', 'goal', 'moments', 'records', 'support'])
+    expect(hiddenTileIds(hidden)).toEqual([
+      'review',
+      'goal',
+      'moments',
+      'records',
+      'team',
+      'support'
+    ])
 
     const shown = showTile(hidden, 'support', BIG)
-    expect(shown.hidden).toEqual(['review', 'goal', 'moments', 'records'])
+    expect(shown.hidden).toEqual(['review', 'goal', 'moments', 'records', 'team'])
     expect(rectOf(shown, 'support')).toEqual(rectOf(start, 'support'))
   })
 
   it('does not list a tile twice when it is hidden twice, and ignores showing one that is not hidden', () => {
     const once = hideTile(defaultLayout(BIG), 'deck')
 
-    expect(hideTile(once, 'deck').hidden).toEqual(['review', 'goal', 'moments', 'records', 'deck'])
+    expect(hideTile(once, 'deck').hidden).toEqual([
+      'review',
+      'goal',
+      'moments',
+      'records',
+      'team',
+      'deck'
+    ])
     expect(showTile(defaultLayout(BIG), 'deck', BIG)).toEqual(defaultLayout(BIG))
   })
 
@@ -365,6 +380,19 @@ describe('normalizeLayout', () => {
     expect(normalizeLayout(old, BIG).hidden).toEqual(['review', 'goal', 'moments'])
   })
 
+  it('starts the team tile hidden in a layout saved before it existed, with the user’s other tiles as they were', () => {
+    const old: DisplayLayout = {
+      tiles: defaultLayout(BIG).tiles.filter((tile) => tile.id !== 'team'),
+      hidden: ['review', 'goal', 'moments', 'records', 'deck']
+    }
+
+    const result = normalizeLayout(old, BIG)
+
+    expect(result.hidden).toEqual(['review', 'goal', 'moments', 'records', 'deck', 'team'])
+    expect(rectOf(result, 'team')).toBeDefined()
+    expect(rectOf(result, 'deck')).toEqual(rectOf(old, 'deck'))
+  })
+
   it('starts the records hidden in a layout saved before they existed', () => {
     const old: DisplayLayout = {
       tiles: defaultLayout(BIG).tiles.filter((tile) => tile.id !== 'records'),
@@ -439,6 +467,21 @@ describe('a layout saved before tiles followed their content', () => {
     const saved = legacyOf(defaultLayout(BIG))
 
     expect(rectOf(normalizeLayout(saved, BIG), 'support').w).toBe(TILE_SPECS.support.width)
+  })
+
+  it('widens a Support tile still at its old default width, so the Recover column is not cut off, and leaves any other width alone', () => {
+    const withSupportWidth = (w: number): DisplayLayout => ({
+      tiles: defaultLayout(BIG).tiles.map((tile) =>
+        tile.id === 'support' ? { ...tile, w } : tile
+      ),
+      hidden: []
+    })
+
+    expect(rectOf(normalizeLayout(withSupportWidth(560), BIG), 'support').w).toBe(
+      TILE_SPECS.support.width
+    )
+    expect(rectOf(normalizeLayout(withSupportWidth(576), BIG), 'support').w).toBe(576)
+    expect(rectOf(normalizeLayout(withSupportWidth(400), BIG), 'support').w).toBe(400)
   })
 
   it('keeps what a layout with the fields says, whatever the old defaults were', () => {

@@ -1,0 +1,86 @@
+/*
+ * Team synergy: the party's teamwork in one line, a row for each character with what it did for the others, and the lines the journal gave. The
+ * "helped" figures are small and wrap, because each is in its own unit; a line the journal gave is set apart by a rule like a record or a moment.
+ */
+.team-party {
+  margin: 0 0 6px;
+  font-family: var(--font-body);
+}
+
+.team-party__label {
+  font-size: 12px;
+  color: var(--ash);
+}
+
+.team-table th.t-name {
+  white-space: nowrap;
+}
+
+/* A character's costliest selfish turn, under its row and across the table, so the long sentence does not widen a column. */
+.team-worst td {
+  padding-top: 0;
+  font-size: 12px;
+  color: var(--blood);
+}
+
+.team-table thead th.team-helped-head,
+.team-helped-cell {
+  text-align: left;
+}
+
+.team-helped-cell {
+  width: 46%;
+}
+
+.team-helped {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  color: var(--ash);
+}
+
+.team-helped__part {
+  white-space: nowrap;
+}
+
+.team-helped__value {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.team-evidence {
+  margin: 6px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.team-line {
+  display: flex;
+  gap: 8px;
+  padding: 3px 0 4px 6px;
+  border-bottom: 1px solid var(--rule);
+  border-left: 2px solid var(--slate-edge);
+}
+
+.team-line__round {
+  flex: 0 0 26px;
+  font-size: 11px;
+  color: var(--ash);
+}
+
+.team-line__text {
+  font-size: 12px;
+}
+
+.team-turns {
+  margin-top: 8px;
+}
+
+.team-turn--selfish th,
+.team-turn--selfish td {
+  background: rgb(242 133 122 / 0.08);
+}

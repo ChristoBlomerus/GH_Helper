@@ -77,6 +77,31 @@ export function lineText(line: ReviewLine): string {
   return parts.join(' · ')
 }
 
+type Results = NonNullable<ReviewRow['actual']>
+
+/**
+ * What a turn did, with what was expected of it beside each figure when that is known (docs/phase-4-plan.md §4f decision 4): "dealt 7
+ * (expected 5.4) · kills 1 (1.2) · healed 0 (0) · party took 3 (2.1)". Actual less expected is luck plus the model's error, so this is
+ * not a verdict.
+ */
+export function figuresText(actual: Results, expected: Results | null): string {
+  const pair = (label: string, did: number, was: number | undefined, say = ''): string =>
+    was === undefined
+      ? `${label} ${oneDecimal(did)}`
+      : `${label} ${oneDecimal(did)} (${say}${oneDecimal(was)})`
+  return [
+    pair('dealt', actual.damage, expected?.damage, 'expected '),
+    pair('kills', actual.kills, expected?.kills),
+    pair('healed', actual.healing, expected?.healing),
+    pair('party took', actual.taken, expected?.taken)
+  ].join(' · ')
+}
+
+/** Your turns in the scenario in one line, after the scenario's own; null when no turn has both figures. */
+export function turnsText(line: ReviewLine): string | null {
+  return line.actual === null ? null : `Your turns: ${figuresText(line.actual, line.predicted)}`
+}
+
 /** The rows of the latest round the review has reached: what the tile shows, where the full view shows every round. */
 export function latestRound(rows: readonly ReviewRow[]): ReviewRow[] {
   const latest = rows[0]?.round

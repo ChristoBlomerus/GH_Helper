@@ -203,8 +203,59 @@ describe('parseHostLine against the host golden files', () => {
     })
     expect(tiles.damage.rows[1].conversion).toBeNull()
     expect(tiles.damage.byRound).toEqual([29, 0, 12])
-    expect(tiles.support.rows[1].tankShareHits).toBeNull()
+    expect(tiles.support.rows[3].tankShareHits).toBeNull()
+    expect(tiles.damage.rows.map((row) => [row.id, row.kind, row.owner])).toEqual([
+      ['BerserkerID', 'character', null],
+      ['BeastTyrantBearID', 'summon', 'BerserkerID'],
+      ['BerserkerID', 'total', null],
+      ['SawbonesID', 'character', null]
+    ])
+    expect(tiles.support.rows.map((row) => row.kind)).toEqual([
+      'character',
+      'summon',
+      'total',
+      'character'
+    ])
+    expect(tiles.support.rows.map((row) => [row.cardsRecovered, row.recoverAssist])).toEqual([
+      [2, 0],
+      [0, 0],
+      [2, 0],
+      [0, 2]
+    ])
+    expect(tiles.team).toMatchObject({ availability: 'ok', party: 0.8, judged: 5, pending: 2 })
+    expect(
+      tiles.team.rows.map((row) => [row.id, row.teamwork, row.selfishTurns, row.heldBack])
+    ).toEqual([
+      ['BerserkerID', 0.75, 1, 1],
+      ['SawbonesID', null, 0, 0]
+    ])
+    expect(tiles.team.rows[1].helped).toEqual({
+      healingGiven: 12,
+      shieldAssist: 3,
+      damageAssist: 5,
+      healAssist: 6,
+      cleanseAssist: 1,
+      recoverAssist: 2,
+      controlledDamage: 0,
+      killsBeforeAct: 0
+    })
+    expect(tiles.team.evidence[0]).toMatchObject({
+      kind: 'no-target',
+      round: 4,
+      actor: 'BerserkerID',
+      other: 'SawbonesID'
+    })
+    expect(tiles.team.turns[0]).toMatchObject({
+      selfish: true,
+      gain: 1.5,
+      cost: 3,
+      ownGain: 6,
+      aimMatched: false
+    })
+    expect(tiles.team.turns[1]).toMatchObject({ selfish: false, ownGain: 0, aimMatched: true })
     expect(tiles.pace.rows[1]).toMatchObject({ longResting: true, xpPerRound: null })
+    expect(tiles.pace.rows[0].recovery).toEqual({ card: 'Reviving Ether', turns: 21 })
+    expect(tiles.pace.rows[1].recovery).toBeNull()
     expect(tiles.deck.rows[0].odds[0].normal).toEqual({ average: 3.125, chanceOfZero: 0.0625 })
     expect(tiles.deck.rows[1]).toMatchObject({ hidden: true, odds: [] })
   })
@@ -223,9 +274,14 @@ describe('parseHostLine against the host golden files', () => {
       unweighed: 1,
       gap: 1.25,
       largestGap: 1.25,
-      largestRound: 5
+      largestRound: 5,
+      predicted: { damage: 5.4, kills: 1.2, healing: 0, taken: 2.1 },
+      actual: { damage: 7, kills: 1, healing: 0, taken: 3 }
     })
     const [turn, unweighed, rest] = review.rows
+    expect(turn.predicted).toEqual({ damage: 5.4, kills: 1.2, healing: 0, taken: 2.1 })
+    expect(turn.actual).toEqual({ damage: 7, kills: 1, healing: 0, taken: 3 })
+    expect([unweighed.predicted, unweighed.actual]).toEqual([null, null])
     expect(turn).toMatchObject({
       round: 5,
       kind: 'turn',
@@ -242,6 +298,29 @@ describe('parseHostLine against the host golden files', () => {
     expect(unweighed).toMatchObject({ kind: 'choice', verdict: 'unweighed', rank: 0, played: null })
     expect(unweighed.advised.lead).toEqual({ cardId: 41, initiative: 22 })
     expect(rest.advised).toMatchObject({ rest: 'long', cards: [], lead: null })
+  })
+
+  it('reads a review from a host that sends no figures as figures not known', () => {
+    const state = JSON.parse(fixture('state')) as {
+      tiles: { review: { rows: Record<string, unknown>[]; line: Record<string, unknown> } }
+    }
+    for (const row of state.tiles.review.rows) {
+      delete row.predicted
+      delete row.actual
+    }
+    delete state.tiles.review.line.predicted
+    delete state.tiles.review.line.actual
+
+    const parsed = parseHostLine(JSON.stringify(state))
+
+    if (parsed.kind !== 'message' || parsed.message.type !== 'state') throw new Error('not a state')
+    const { review } = parsed.message.tiles
+    expect(review.rows.map((row) => [row.predicted, row.actual])).toEqual([
+      [null, null],
+      [null, null],
+      [null, null]
+    ])
+    expect([review.line?.predicted, review.line?.actual]).toEqual([null, null])
   })
 
   it('reads a state from a host that has no review as nothing judged yet', () => {
@@ -341,6 +420,27 @@ describe('parseHostLine against the host golden files', () => {
     })
     expect(berserker.figures[1]).toMatchObject({ stat: 'kills', bestHere: null, isNew: false })
     expect(berserker.figures[2]).toMatchObject({ stat: 'xp', best: null, bestScenario: null })
+  })
+
+  it('reads a team tile from a host before the judged turns as nothing pending, no own gain and every aim matched', () => {
+    const older = JSON.parse(fixture('state')) as {
+      tiles: { team: { pending?: number; turns: Record<string, unknown>[] } }
+    }
+    delete older.tiles.team.pending
+    for (const turn of older.tiles.team.turns) {
+      delete turn.ownGain
+      delete turn.aimMatched
+    }
+
+    const parsed = parseHostLine(JSON.stringify(older))
+
+    if (parsed.kind !== 'message' || parsed.message.type !== 'state') throw new Error('not a state')
+    const { team } = parsed.message.tiles
+    expect(team.pending).toBe(0)
+    expect(team.turns.map((turn) => [turn.ownGain, turn.aimMatched])).toEqual([
+      [0, true],
+      [0, true]
+    ])
   })
 
   it('reads a state from a host before the sharing fields as sharing unknown and every character yours', () => {

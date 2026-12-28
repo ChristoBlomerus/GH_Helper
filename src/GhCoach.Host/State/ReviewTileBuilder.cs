@@ -11,6 +11,9 @@ internal static class ReviewTileBuilder
 {
     private const int ScoreDigits = 2;
 
+    /// <summary>Damage, kills, healing and damage taken are shown to a tenth: an expected figure of 5.43 is not worth more.</summary>
+    private const int FigureDigits = 1;
+
     public static ReviewTile Build(RulesDatabase? rules, RulesState rulesState, ReviewSnapshot review)
     {
         ArgumentNullException.ThrowIfNull(review);
@@ -38,7 +41,17 @@ internal static class ReviewTileBuilder
         moment.Rank,
         moment.Of,
         Play(moment.Advised),
-        moment.Played is { } played ? Play(played) : null);
+        moment.Played is { } played ? Play(played) : null,
+        Results(moment.Predicted),
+        Results(moment.Actual));
+
+    private static ReviewResults? Results(ReviewFigures? figures) => figures is null
+        ? null
+        : new ReviewResults(
+            Math.Round(figures.Damage, FigureDigits),
+            Math.Round(figures.Kills, FigureDigits),
+            Math.Round(figures.Healing, FigureDigits),
+            Math.Round(figures.Taken, FigureDigits));
 
     private static ReviewPlay Play(ReviewSide side) => new(
         side.Title,
@@ -55,5 +68,7 @@ internal static class ReviewTileBuilder
         summary.Unweighed,
         Math.Round(summary.Gap, ScoreDigits),
         Math.Round(summary.LargestGap, ScoreDigits),
-        summary.LargestRound);
+        summary.LargestRound,
+        Results(summary.PlayedPredicted),
+        Results(summary.PlayedActual));
 }

@@ -94,6 +94,47 @@ public sealed class ReviewTileBuilderTests
     }
 
     [Fact]
+    public void A_row_carries_what_the_play_was_expected_to_do_and_what_the_character_did_to_a_tenth()
+    {
+        var measured = Moment(2, "KnightID", ReviewKind.Turn, 3, 2.5) with
+        {
+            Predicted = new ReviewFigures(5.43, 1.24, 0, 2.06),
+            Actual = new ReviewFigures(7, 1, 2, 3),
+        };
+
+        var tile = ReviewTileBuilder.Build(Rules(), RulesState.Loaded, Snapshot(0, measured));
+
+        var row = Assert.Single(tile.Rows);
+        Assert.Equal(new GhCoach.Host.Protocol.ReviewResults(5.4, 1.2, 0, 2.1), row.Predicted);
+        Assert.Equal(new GhCoach.Host.Protocol.ReviewResults(7, 1, 2, 3), row.Actual);
+    }
+
+    [Fact]
+    public void A_row_without_figures_has_none()
+    {
+        var tile = ReviewTileBuilder.Build(Rules(), RulesState.Loaded, Snapshot(0, Moment(1, "KnightID", ReviewKind.Choice, 2, 1)));
+
+        var row = Assert.Single(tile.Rows);
+        Assert.Null(row.Predicted);
+        Assert.Null(row.Actual);
+    }
+
+    [Fact]
+    public void The_line_totals_the_figures_of_the_turns_that_have_both()
+    {
+        var turn = Moment(1, "KnightID", ReviewKind.Turn, 2, 2) with
+        {
+            Predicted = new ReviewFigures(4.04, 1, 0, 1),
+            Actual = new ReviewFigures(6, 2, 0, 0),
+        };
+
+        var tile = ReviewTileBuilder.Build(Rules(), RulesState.Loaded, Snapshot(0, turn));
+
+        Assert.Equal(new GhCoach.Host.Protocol.ReviewResults(4.0, 1, 0, 1), tile.Line!.Predicted);
+        Assert.Equal(new GhCoach.Host.Protocol.ReviewResults(6, 2, 0, 0), tile.Line.Actual);
+    }
+
+    [Fact]
     public void A_play_the_advisor_never_weighed_has_no_played_side()
     {
         var tile = ReviewTileBuilder.Build(Rules(), RulesState.Loaded, Snapshot(0, Moment(1, "KnightID", ReviewKind.Choice, 2, null)));

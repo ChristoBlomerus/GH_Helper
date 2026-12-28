@@ -44,7 +44,7 @@ public sealed class PartyFollowUp
     private const int CardsInATurn = 2;
 
     /// <summary>The time one character's turn may take to search, in a round played forward.</summary>
-    private static readonly TimeSpan TurnBudget = TimeSpan.FromMilliseconds(100);
+    internal static readonly TimeSpan TurnBudget = TimeSpan.FromMilliseconds(100);
 
     private readonly Func<TimeSpan, CancellationToken, LivePlan?> _plan;
 
@@ -151,7 +151,7 @@ public sealed class PartyFollowUp
     }
 
     /// <summary>What each of the other characters still has to do this round: two cards chosen, or a long rest.</summary>
-    private static Dictionary<string, RoundChoice> Allies(PartyAsk ask, string actor)
+    internal static Dictionary<string, RoundChoice> Allies(PartyAsk ask, string actor)
     {
         var allies = new Dictionary<string, RoundChoice>(StringComparer.Ordinal);
         foreach (var player in ask.Players.Where(player => player.ClassId != actor))
@@ -288,6 +288,13 @@ public sealed class PartyFollowUp
             ? LiveAdvisor.RestPlay(rest, player, ask.Rules)
             : LiveAdvisor.PairPlay(option.Pair!, player, ask.Rules);
 
+    /// <summary>The ability card each monster class drew for the round, for the classes the board shows one for.</summary>
+    internal static Dictionary<string, int> DrawnCards(LiveBoard board) =>
+        board.Figures
+            .Where(figure => figure.Role == FigureRole.Monster && figure.Card is not null)
+            .GroupBy(figure => figure.ClassId, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First().Card!.Value, StringComparer.Ordinal);
+
     private static LivePlan? Turn(
         PartyAsk ask,
         LivePlayer player,
@@ -298,10 +305,7 @@ public sealed class PartyFollowUp
     {
         var clock = Stopwatch.StartNew();
         var playout = new RoundPlayout(new PlayoutRound(ask.Map, ask.Board, ask.Rules, ask.Players, ask.Before), TurnBudget);
-        var cards = ask.Board.Figures
-            .Where(figure => figure.Role == FigureRole.Monster && figure.Card is not null)
-            .GroupBy(figure => figure.ClassId, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.First().Card!.Value, StringComparer.Ordinal);
+        var cards = DrawnCards(ask.Board);
         var candidates = PartyTurn.Candidates(advice.Options, advice.Variants);
         if (candidates.Length < 2)
             return null;

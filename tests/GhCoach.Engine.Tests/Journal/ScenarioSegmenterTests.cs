@@ -368,6 +368,28 @@ public sealed class ScenarioSegmenterTests
     }
 
     [Fact]
+    public void The_lines_are_the_events_live_lines_and_maps_in_order_and_a_round_played_again_leaves_only_its_second_try()
+    {
+        var map = Map(1, width: 8);
+        var tried = Event("SEventTried", 2);
+        var tryLive = Live(2, "Action");
+        var again = Live(2, Select);
+        var kept = Event("SEventKept", 2);
+        var (segmenter, _) = Feed(
+            Start(), Phase(Select, 1), Live(1, Select), map, Event("SEventRound", 1),
+            Phase(Select, 2), Live(2, Select), tried, tryLive,
+            again, kept);
+
+        var lines = segmenter.Current!.Lines;
+
+        // The phase lines are not kept, and nothing of the first try at round 2 is: the replay went back to where the round began.
+        Assert.Equal(["live", "map", "event", "live", "event"], lines.Select(line => line.Kind.ToString().ToLowerInvariant()));
+        Assert.Same(kept, lines[^1]);
+        Assert.DoesNotContain(tried, lines);
+        Assert.DoesNotContain(tryLive, lines);
+    }
+
+    [Fact]
     public void A_round_played_again_gets_back_the_map_and_board_it_started_with()
     {
         var atStart = Map(1, width: 8);

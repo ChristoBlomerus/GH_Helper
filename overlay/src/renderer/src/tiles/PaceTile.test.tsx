@@ -228,6 +228,33 @@ describe('PaceTile', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
+  describe('a card that brings lost cards back', () => {
+    it('shows the turns the cards pay for with it, under the turns, for the character who has one', () => {
+      render(<PaceTile tile={tile} />)
+
+      const berserker = screen.getByRole('row', { name: /Berserker/ })
+      expect(berserker.querySelector('.t-recover')).toHaveTextContent('21 with Reviving Ether')
+      expect(berserker.querySelector('.t-turns')).toHaveTextContent('17')
+    })
+
+    it('shows nothing for a character with no such card to play', () => {
+      render(<PaceTile tile={tile} />)
+
+      expect(screen.getByRole('row', { name: /Sawbones/ }).querySelector('.t-recover')).toBeNull()
+    })
+
+    it('explains the line in the footnote only while it is shown', () => {
+      const none = { rows: tile.rows.map((row) => ({ ...row, recovery: null })) }
+      const { container, rerender } = render(<PaceTile tile={none} />)
+      expect(container.querySelector('.t-foot')).not.toHaveTextContent('With a card')
+
+      rerender(<PaceTile tile={tile} />)
+      expect(container.querySelector('.t-foot')).toHaveTextContent(
+        'With a card: the turns the cards pay for if it is played to bring the lost cards back.'
+      )
+    })
+  })
+
   it('has the test id and title of its tile', () => {
     render(<PaceTile tile={tile} />)
 

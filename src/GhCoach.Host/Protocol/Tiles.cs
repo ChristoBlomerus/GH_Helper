@@ -13,7 +13,7 @@ namespace GhCoach.Host.Protocol;
 public sealed record ScenarioInfo(int Segment, int Round, string? Phase, int? ResumedAtRound, bool Finished, string? Sharing = null);
 
 /// <summary>Everything the overlay's tiles show for one scenario. Also the content of a session dump.</summary>
-public sealed record TileSet(BoardTile Board, DamageTile Damage, SupportTile Support, PaceTile Pace, DeckTile Deck, ThreatTile Threat, WinTile Win, CardsTile Cards, ReviewTile Review, GoalTile Goal, MomentsTile Moments, RecordsTile Records);
+public sealed record TileSet(BoardTile Board, DamageTile Damage, SupportTile Support, PaceTile Pace, DeckTile Deck, ThreatTile Threat, WinTile Win, CardsTile Cards, ReviewTile Review, GoalTile Goal, MomentsTile Moments, RecordsTile Records, TeamTile Team);
 
 /// <summary>The scenario and its tiles at one moment: the same value is sent live and written at the end of a segment.</summary>
 /// <param name="PartyClasses">The classes of the party's characters in order of appearance: whose cards the catalogue carries. Not part of the state message.</param>
@@ -32,6 +32,8 @@ public sealed record FactionGroup(string Faction, int Count, int Health);
 /// <param name="Luck">The attack modifiers drawn minus what the deck held on average, summed over the attacks that could be judged (positive is lucky); null when none could.</param>
 /// <param name="LuckAttacks">How many attacks <paramref name="Luck"/> covers.</param>
 /// <param name="DamageAssist">Effective damage others dealt with this character's cards; the attacker keeps it in their own damage too.</param>
+/// <param name="Owner">The character the row sits under (a summon, or a monster the character controlled); null on a character's own row, on a total and on a summon with no known owner.</param>
+/// <param name="Kind"><c>character</c>, <c>summon</c>, <c>controlled</c> or <c>total</c>: the sum of a character and everything under it, whose id is the character's.</param>
 public sealed record DamageRow(
     string Id,
     string Name,
@@ -45,7 +47,9 @@ public sealed record DamageRow(
     double? Conversion,
     double? Luck,
     int LuckAttacks,
-    int DamageAssist);
+    int DamageAssist,
+    string? Owner = null,
+    string Kind = "character");
 
 /// <param name="FirstRound">The round the first value belongs to.</param>
 /// <param name="ByRound">Effective damage (overkill left out) per round from <paramref name="FirstRound"/> to the latest round with damage; rounds with none are 0.</param>
@@ -74,6 +78,10 @@ public sealed record ConditionDamageRow(string Id, string Name, bool IsSummon, s
 /// <param name="ShieldAssist">Damage that shields this character gave others absorbed; the shielded character keeps it in their own shield figure too.</param>
 /// <param name="HealAssist">Healing others did with this character's cards (a Medical Pack, a song); the healer keeps it in their own healing too.</param>
 /// <param name="CleanseAssist">Poison or wound cures others did with this character's cards; the healer keeps it in their own cleanses too.</param>
+/// <param name="Owner">As on <see cref="DamageRow"/>.</param>
+/// <param name="Kind">As on <see cref="DamageRow"/>.</param>
+/// <param name="CardsRecovered">Cards that came back to this character's hand, from anyone's card or its own potion (docs/phase-4-play-plan.md §4o).</param>
+/// <param name="RecoverAssist">Cards other characters got back with this character's cards. What those cards did on their first play is in the other assists.</param>
 public sealed record SupportRow(
     string Id,
     string Name,
@@ -87,7 +95,11 @@ public sealed record SupportRow(
     int TankDamage,
     int ShieldAssist,
     int HealAssist,
-    int CleanseAssist);
+    int CleanseAssist,
+    string? Owner = null,
+    string Kind = "character",
+    int CardsRecovered = 0,
+    int RecoverAssist = 0);
 
 public sealed record SupportTile(ImmutableArray<SupportRow> Rows);
 
@@ -99,6 +111,7 @@ public sealed record SupportTile(ImmutableArray<SupportRow> Rows);
 /// <param name="ActiveLost">How many of the active cards go to the lost pile when their bonus ends (the rest come back to the discard pile).</param>
 /// <param name="ActiveBack">Turns <paramref name="TurnsLeft"/> will gain when the active cards that return to the discard pile are back there.</param>
 /// <param name="ActiveBurnt">Turns the active cards that will be lost cost: what <paramref name="TurnsLeft"/> would be higher by had they been in the discard pile. Already left out of <paramref name="TurnsLeft"/>.</param>
+/// <param name="Recovery">The turns the cards pay for if a card that brings lost cards back is played for it; null when there is no such card to play, nothing to bring back, or it would add nothing.</param>
 public sealed record PaceRow(
     string Id,
     string Name,
@@ -114,7 +127,12 @@ public sealed record PaceRow(
     int Active,
     int ActiveLost,
     int ActiveBack,
-    int ActiveBurnt);
+    int ActiveBurnt,
+    PaceRecovery? Recovery = null);
+
+/// <param name="Card">The card's name, as the player reads it.</param>
+/// <param name="Turns">The most turns the cards pay for when it is played to bring the lost cards back; always more than the row's <c>TurnsLeft</c>.</param>
+public sealed record PaceRecovery(string Card, int Turns);
 
 public sealed record PaceTile(ImmutableArray<PaceRow> Rows);
 
@@ -269,6 +287,8 @@ public sealed record ReviewPlay(string Title, ImmutableArray<AdviceCard> Cards, 
 /// <param name="Rank">Where the advisor ranked what was played, 1 being the best; 0 when <c>unweighed</c>.</param>
 /// <param name="Of">How many choices or turns the advisor ranked.</param>
 /// <param name="Played">Null when <c>unweighed</c>: the play is then only said to be one the advisor did not rank.</param>
+/// <param name="Predicted">What the play was expected to do (the advisor's own figures); null when <c>unweighed</c>, or a long rest.</param>
+/// <param name="Actual">What the character did from its turn to the end of the round; null when it had no turn. Actual less predicted is luck plus the model's error, so it does not decide the verdict.</param>
 public sealed record ReviewRow(
     int Round,
     string ClassId,
@@ -279,13 +299,30 @@ public sealed record ReviewRow(
     int Rank,
     int Of,
     ReviewPlay Advised,
-    ReviewPlay? Played);
+    ReviewPlay? Played,
+    ReviewResults? Predicted = null,
+    ReviewResults? Actual = null);
+
+/// <summary>What a turn was expected to do, or did (docs/phase-4-plan.md §4f decision 4): effective damage, kills, health healed, and the damage the party took from the monsters after the turn.</summary>
+public sealed record ReviewResults(double Damage, double Kills, double Healing, double Taken);
 
 /// <summary>The scenario so far in one line (docs/phase-4-plan.md §4f decision 5): counts of each verdict and how far ahead the advice was, in health. Not a grade.</summary>
 /// <param name="AsAdvised">Moments where what was played scored the same as the best.</param>
 /// <param name="Gap">What the advice was ahead by in all, summed over the moments it was ahead.</param>
 /// <param name="LargestGap">The biggest gap, and <paramref name="LargestRound"/> its round.</param>
-public sealed record ReviewLine(int Moments, int AsAdvised, int AdviceBetter, int YoursBetter, int Unweighed, double Gap, double LargestGap, int LargestRound);
+/// <param name="Predicted">What your turns were expected to do, summed over the turns that have both figures; null when none has.</param>
+/// <param name="Actual">What those turns did.</param>
+public sealed record ReviewLine(
+    int Moments,
+    int AsAdvised,
+    int AdviceBetter,
+    int YoursBetter,
+    int Unweighed,
+    double Gap,
+    double LargestGap,
+    int LargestRound,
+    ReviewResults? Predicted = null,
+    ReviewResults? Actual = null);
 
 /// <param name="Availability"><c>ok</c>, or the rules state that stops it: <c>loading</c>, <c>missing</c>, <c>failed</c>.</param>
 /// <param name="Rows">Every moment judged so far in the scenario, the latest round first; within a round the characters in order, the choice before the turn.</param>
@@ -359,6 +396,55 @@ public sealed record RecordsTile(string Availability, bool CampaignKnown, int Pl
     /// <summary>A tile with nothing in it.</summary>
     public static RecordsTile None(string availability = "off") => new(availability, false, 0, []);
 }
+
+/// <summary>
+/// How the party played together (docs/phase-4-play-plan.md §4p): what each character did for the others, and what the journal shows one
+/// character may have left another unable to do. It says what was found, not who is at fault.
+/// </summary>
+/// <param name="Availability"><c>ok</c>.</param>
+/// <param name="Party">The party's teamwork, from 0 to 1: how much of the team value of its judged turns the party delivered; null until a turn has been judged.</param>
+/// <param name="Judged">How many turns have been judged.</param>
+/// <param name="Rows">One for each character, in party order.</param>
+/// <param name="Evidence">What the journal shows, in order of round.</param>
+/// <param name="Turns">The judged turns, in order of round; empty until some have been judged.</param>
+/// <param name="Pending">How many turns are known and not judged yet, while the judging is under way.</param>
+public sealed record TeamTile(string Availability, double? Party, int Judged, ImmutableArray<TeamRow> Rows, ImmutableArray<TeamLine> Evidence, ImmutableArray<TeamTurn> Turns, int Pending = 0)
+{
+    /// <summary>A tile with nothing in it.</summary>
+    public static TeamTile None(string availability = "ok") => new(availability, null, 0, [], [], []);
+}
+
+/// <param name="Teamwork">The character's own score, from 0 to 1; null while none of its turns has been judged or it has no choice that was the team's.</param>
+/// <param name="JudgedTurns">Its turns that have been judged.</param>
+/// <param name="SelfishTurns">Of those, the ones that gained its own figures at the team's cost.</param>
+/// <param name="HeldBack">How many times the journal shows it may have left an ally unable to do something.</param>
+/// <param name="WorstSelfish">The sentence for its costliest selfish turn; null when it has none.</param>
+public sealed record TeamRow(string Id, string Name, double? Teamwork, int JudgedTurns, int SelfishTurns, TeamHelped Helped, int HeldBack, string? WorstSelfish);
+
+/// <summary>What a character did for the others, each in its own unit; they are not added together.</summary>
+/// <param name="HealingGiven">Health it restored on others.</param>
+/// <param name="ShieldAssist">Damage its shields on others absorbed.</param>
+/// <param name="DamageAssist">Damage others dealt with its cards.</param>
+/// <param name="HealAssist">Healing others did with its cards.</param>
+/// <param name="CleanseAssist">Cures others made with its cards.</param>
+/// <param name="RecoverAssist">Cards others got back with its cards.</param>
+/// <param name="ControlledDamage">Damage the monsters it controlled did to the others' enemies.</param>
+/// <param name="KillsBeforeAct">Monsters it killed before they acted.</param>
+public sealed record TeamHelped(int HealingGiven, int ShieldAssist, int DamageAssist, int HealAssist, int CleanseAssist, int RecoverAssist, int ControlledDamage, int KillsBeforeAct);
+
+/// <param name="Kind"><c>no-target</c> or <c>element</c>.</param>
+/// <param name="Actor">The class id of the character who did it.</param>
+/// <param name="Other">The class id of the character who acted later and may have been held back.</param>
+/// <param name="Text">The line, with names; it says "may have", because the journal cannot say what a player meant to do.</param>
+public sealed record TeamLine(string Kind, int Round, string Actor, string Other, string Text);
+
+/// <param name="Played">The turn that was played, in a few words.</param>
+/// <param name="BestForTeam">The turn that was best for the team among those weighed.</param>
+/// <param name="Gain">What the turn gave the team above the worst turn weighed, in health.</param>
+/// <param name="Cost">What it gave up against the best one, in health.</param>
+/// <param name="OwnGain">What it gave the character against the team's best turn, in health; below 0 when it gave less.</param>
+/// <param name="AimMatched">The played turn is the one that hit the monsters the journal shows; false when the best turn with its halves stood in.</param>
+public sealed record TeamTurn(int Round, string Id, string Name, string Played, string BestForTeam, double Gain, double Cost, bool Selfish, double OwnGain = 0, bool AimMatched = true);
 
 /// <param name="Figures">One for each stat in the order the page lists them (<c>RecordStat.All</c>).</param>
 public sealed record RecordCharacter(string ClassId, string Name, ImmutableArray<RecordFigure> Figures);

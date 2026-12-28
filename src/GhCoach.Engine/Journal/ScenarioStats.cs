@@ -28,6 +28,8 @@ public readonly record struct ActorKey(string ClassId, string Type);
 /// <param name="ShieldAssist">Damage shields this character gave others absorbed (shared by strength when several shields were up). The shielded character keeps it too.</param>
 /// <param name="HealAssist">Healing others did to themselves or others with this character's cards (a Medical Pack, a song). The healer keeps it too.</param>
 /// <param name="CleanseAssist">Poison or wound cures others did with this character's cards, credited as <paramref name="HealAssist"/> is. The healer keeps the cleanse too.</param>
+/// <param name="CardsRecovered">Cards that came back to this character's hand, from anyone's card or its own potion.</param>
+/// <param name="RecoverAssist">Cards other characters got back with this character's cards. What the recovered cards did on their first play is in the other assists.</param>
 public sealed record ActorStats(
     ActorKey Key,
     int DamageDealt,
@@ -53,10 +55,50 @@ public sealed record ActorStats(
     int DamageAssist = 0,
     int ShieldAssist = 0,
     int HealAssist = 0,
-    int CleanseAssist = 0)
+    int CleanseAssist = 0,
+    int CardsRecovered = 0,
+    int RecoverAssist = 0)
 {
     /// <summary>An actor that has done and suffered nothing yet, for rows that exist before the journal mentions their numbers.</summary>
     public static ActorStats None(ActorKey key) => new(key, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+
+    /// <summary>
+    /// The figures of several actors added up under one key (a character and its summons, for a group total). Every figure is a count, so the sum
+    /// is the count of the group, and the ratios worked out from it (overkill share, conversion, tank share) are the group's, not an average.
+    /// </summary>
+    public static ActorStats Sum(ActorKey key, IEnumerable<ActorStats> parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        var all = parts.ToList();
+        return new ActorStats(
+            key,
+            all.Sum(part => part.DamageDealt),
+            all.Sum(part => part.DamageTaken),
+            all.Sum(part => part.SelfDamage),
+            all.Sum(part => part.DamageShielded),
+            all.Sum(part => part.DamageNegated),
+            all.Sum(part => part.HealingGiven),
+            all.Sum(part => part.HealingSelf),
+            all.Sum(part => part.HealingReceived),
+            all.Sum(part => part.Attacks),
+            all.Sum(part => part.ModifierTotal),
+            all.Sum(part => part.Overkill),
+            all.Sum(part => part.Kills),
+            all.Sum(part => part.KillsBeforeAct),
+            all.Sum(part => part.DamageSettled),
+            all.Sum(part => part.DamageConverted),
+            all.Sum(part => part.WastedHeals),
+            all.Sum(part => part.Cleanses),
+            all.Sum(part => part.EnemyHitsTaken),
+            all.Sum(part => part.EnemyDamageTaken),
+            all.Sum(part => part.Xp),
+            all.Sum(part => part.DamageAssist),
+            all.Sum(part => part.ShieldAssist),
+            all.Sum(part => part.HealAssist),
+            all.Sum(part => part.CleanseAssist),
+            all.Sum(part => part.CardsRecovered),
+            all.Sum(part => part.RecoverAssist));
+    }
 
     /// <summary>Damage it didn't take: shields, item shields, and damage negated by losing a card.</summary>
     public int DamagePrevented => DamageShielded + DamageNegated;
@@ -90,6 +132,12 @@ public sealed record ScenarioReport(
     public int PartyEnemyHitsTaken => Actors.Values.Sum(actor => actor.EnemyHitsTaken);
 
     public int PartyEnemyDamageTaken => Actors.Values.Sum(actor => actor.EnemyDamageTaken);
+
+    /// <summary>
+    /// The monsters a character controlled (an actor of type <see cref="ScenarioStats.ControlledType"/>, one per monster class) and the class of the
+    /// character whose card made them act: their hits are in <see cref="Actors"/> and count as the party's damage (docs/phase-4-play-plan.md §4n).
+    /// </summary>
+    public ImmutableDictionary<ActorKey, string> Controllers { get; init; } = ImmutableDictionary<ActorKey, string>.Empty;
 }
 
 /// <summary>Replays journal events into per-actor stats. Uses only the game's own numbers, so it never guesses.</summary>
@@ -101,6 +149,9 @@ public static class ScenarioStats
     private const string Player = "Player";
     private const string SelfCause = "Self";
     private const string AbilityEventPrefix = "SEventAbility";
+
+    /// <summary>The type of the actor a controlled monster's hits are credited to: it is the monster's own class, which is no party member's.</summary>
+    public const string ControlledType = "Controlled";
 
     /// <param name="events">The journal's entries; only events are read.</param>
     /// <param name="currentRound">How far the scenario has got, for settling conversion. Defaults to the latest round in the events.</param>
@@ -114,7 +165,7 @@ public static class ScenarioStats
     /// The classes that are the party: characters, and hero summons. Only their hits count as the party's damage (docs/phase-4-plan.md §4a). Null counts every
     /// <c>Player</c> or <c>HeroSummon</c> attacker, which is the same thing unless a command made a monster act as a player.
     /// </param>
-    public static ScenarioReport From(IEnumerable<JournalEvent> events, int? currentRound = null, bool finished = false, CardOwnership? cards = null, IReadOnlyList<ActiveCardsStamp>? activeCards = null, IImmutableSet<string>? partyClasses = null)
+    public static ScenarioReport From(IEnumerable<JournalEvent> events, int? currentRound = null, bool finished = false, CardOwnership? cards = null, IReadOnlyList<ActiveCardsStamp>? activeCards = null, IImmutableSet<string>? partyClasses = null, IReadOnlyList<PileStamp>? piles = null)
     {
         ArgumentNullException.ThrowIfNull(events);
         var assists = new Assists(cards, boardKnown: activeCards is not null);
@@ -126,6 +177,7 @@ public static class ScenarioStats
         var effectiveByRound = new SortedDictionary<int, int>();
         var hits = new List<Hit>();
         var deaths = new Dictionary<string, int>();
+        var controllers = new Dictionary<ActorKey, string>();
         var latestRound = 0;
         foreach (var entry in events.Where(e => e.Kind == JournalKind.Event))
         {
@@ -135,12 +187,15 @@ public static class ScenarioStats
             latestRound = Math.Max(latestRound, entry.Round);
             if (entry.Type?.StartsWith(AbilityEventPrefix, StringComparison.Ordinal) == true)
                 assists.Ability(entry);
+            if (CardRecoveries.IsRecovery(entry) && CardRecoveries.Find(entry, eventIndex - 1, piles ?? [], cards) is { } recovered)
+                Recovered(recovered, actors, assists);
             switch (entry.Type)
             {
+                case "SEventPhase" when entry.Str("SubType") == "Action" && entry.Str("SubTypePhase") is "PhaseStart" or "PhaseEnd": assists.EndPlay(); break;
                 case "SEventRound": assists.NewRound(entry.Round); break;
-                case "SEventActorDamaged": Damage(entry, actors, byRound, effectiveByRound, hits, deaths, assists, partyClasses); break;
+                case "SEventActorDamaged": Damage(entry, actors, byRound, effectiveByRound, hits, deaths, controllers, assists, partyClasses); break;
                 case "SEventActorHealed": Heal(entry, actors, assists); break;
-                case "SEventAttackModifier": Modifier(entry, actors); break;
+                case "SEventAttackModifier": Modifier(entry, actors); assists.Attack(entry); break;
                 case "SEventActorEarnedAbilityXP": Experience(entry, actors); break;
             }
         }
@@ -148,14 +203,17 @@ public static class ScenarioStats
         return new ScenarioReport(
             actors.ToImmutableDictionary(pair => pair.Key, pair => pair.Value.Freeze(pair.Key)),
             byRound.ToImmutableSortedDictionary(),
-            effectiveByRound.ToImmutableSortedDictionary());
+            effectiveByRound.ToImmutableSortedDictionary())
+        {
+            Controllers = controllers.ToImmutableDictionary(),
+        };
     }
 
     /// <summary>One hit on a monster by the party, kept until the replay knows whether the monster died soon enough.</summary>
     private readonly record struct Hit(ActorKey Attacker, string Victim, int Round, int Effective);
 
     /// <summary>In a damage event the actor is the victim and "acted on by" is the attacker.</summary>
-    private static void Damage(JournalEvent entry, Dictionary<ActorKey, Totals> actors, SortedDictionary<int, int> byRound, SortedDictionary<int, int> effectiveByRound, List<Hit> hits, Dictionary<string, int> deaths, Assists assists, IImmutableSet<string>? partyClasses)
+    private static void Damage(JournalEvent entry, Dictionary<ActorKey, Totals> actors, SortedDictionary<int, int> byRound, SortedDictionary<int, int> effectiveByRound, List<Hit> hits, Dictionary<string, int> deaths, Dictionary<ActorKey, string> controllers, Assists assists, IImmutableSet<string>? partyClasses)
     {
         if (Key(entry.Str("ActorClassID"), entry.Str("ActorType")) is not { } victimKey)
             return;
@@ -166,7 +224,7 @@ public static class ScenarioStats
         victim.DamageShielded += Count(entry, "Shielded");
         if (victimKey.Type != Enemy)
         {
-            foreach (var (owner, share) in assists.ShieldShares(victimKey.ClassId, Count(entry, "Shielded")))
+            foreach (var (owner, share) in assists.ShieldShares(victimKey.ClassId, assists.ShieldAbsorbed(entry), Count(entry, "Shield")))
                 Get(actors, new ActorKey(owner, Player)).ShieldAssist += share;
         }
         victim.DamageNegated += Count(entry, "Avoided");
@@ -188,7 +246,26 @@ public static class ScenarioStats
             var effective = HitOnMonster(entry, Get(actors, attackerId), attackerId, taken, byRound, effectiveByRound, hits, deaths);
             if (assists.DamageOwner(entry, attackerId.ClassId) is { } owner)
                 Get(actors, new ActorKey(owner, Player)).DamageAssist += effective;
+            if (assists.DamageProvider(entry, attackerId.ClassId) is { } provider)
+                Get(actors, new ActorKey(provider, Player)).DamageAssist += effective;
         }
+        else if (IsHostile(victimKey.Type) && attackerKey is { Type: Enemy } monster && assists.ControllerOf(entry, monster.ClassId, partyClasses) is { } controller)
+        {
+            // A monster a character controls for one action: the hit is the controller's card's, and it is the party's damage like any other.
+            var controlled = new ActorKey(monster.ClassId, ControlledType);
+            HitOnMonster(entry, Get(actors, controlled), controlled, taken, byRound, effectiveByRound, hits, deaths);
+            controllers.TryAdd(controlled, controller);
+        }
+    }
+
+    /// <summary>Cards that came back: the recipient has them, and the provider is credited with the recovery unless it was its own.</summary>
+    private static void Recovered(RecoveredCards recovered, Dictionary<ActorKey, Totals> actors, Assists assists)
+    {
+        Get(actors, new ActorKey(recovered.Recipient, Player)).CardsRecovered += recovered.Amount;
+        if (recovered.Provider == recovered.Recipient)
+            return;
+        Get(actors, new ActorKey(recovered.Provider, Player)).RecoverAssist += recovered.Amount;
+        assists.Pending(recovered);
     }
 
     /// <summary>A monster the party is against: <c>Enemy</c>, or <c>Enemy2</c> (a second hostile faction).</summary>
@@ -268,6 +345,12 @@ public static class ScenarioStats
             Get(actors, healerKey).WastedHeals++;
 
         // Curing Poison restores no health, so a cure earns its assist whatever the amount.
+        if ((amount > 0 || cured) && assists.HealProvider(healerKey.ClassId) is { } provider)
+        {
+            var provided = Get(actors, new ActorKey(provider, Player));
+            provided.HealAssist += amount;
+            provided.CleanseAssist += cured ? 1 : 0;
+        }
         if ((amount > 0 || cured) && assists.HealOwner(healerKey.ClassId) is { } owner)
         {
             var helper = Get(actors, new ActorKey(owner, Player));
@@ -341,6 +424,8 @@ public static class ScenarioStats
         public int DamageAssist;
         public int HealAssist;
         public int CleanseAssist;
+        public int CardsRecovered;
+        public int RecoverAssist;
 
         /// <summary>Shield assists are shares of absorbed damage, so they are summed as fractions and rounded once at the end.</summary>
         public double ShieldAssist;
@@ -348,7 +433,7 @@ public static class ScenarioStats
         public ActorStats Freeze(ActorKey key) =>
             new(key, DamageDealt, DamageTaken, SelfDamage, DamageShielded, DamageNegated, HealingGiven, HealingSelf, HealingReceived, Attacks, ModifierTotal, Overkill,
                 Kills, KillsBeforeAct, DamageSettled, DamageConverted, WastedHeals, Cleanses, EnemyHitsTaken, EnemyDamageTaken, Xp,
-                DamageAssist, (int)Math.Round(ShieldAssist, MidpointRounding.AwayFromZero), HealAssist, CleanseAssist);
+                DamageAssist, (int)Math.Round(ShieldAssist, MidpointRounding.AwayFromZero), HealAssist, CleanseAssist, CardsRecovered, RecoverAssist);
     }
 
     /// <summary>
@@ -360,7 +445,19 @@ public static class ScenarioStats
     {
         private readonly CardOwnership? _cards;
         private readonly Dictionary<string, List<(string Owner, int Strength)>> _shields = [];
-        private (string Performer, string Owner, string Kind)? _last;
+
+        /// <summary>The shield auras up this round (docs/phase-4-play-plan.md §4m M3): the game logs the owner's own shield only, and the aura reaches the allies around it.</summary>
+        private readonly List<(string Owner, int Strength)> _auras = [];
+
+        /// <summary>What the shield took of each attack on a party member, by victim class, from the attack's modifier event, until the hit's damage event comes.</summary>
+        private readonly Dictionary<string, (string Attacker, string Turn, int Absorbed)> _incoming = [];
+        private (string Performer, string Owner, string Kind, string? Provider)? _last;
+
+        /// <summary>The next play of the cards that came back from someone else's card (docs/phase-4-play-plan.md §4o).</summary>
+        private readonly RecoveryWindows _windows = new();
+
+        /// <summary>The shields given by the first play of a recovered card, by holder: the provider of the card shares what they absorbed with the card's owner.</summary>
+        private readonly Dictionary<string, List<(string Provider, int Strength)>> _providedShields = [];
 
         private readonly bool _boardKnown;
 
@@ -404,12 +501,25 @@ public static class ScenarioStats
                 _singer = owner;
             if (entry.Str("ActorClassID") is not { Length: > 0 } performer)
                 return;
-            _last = (performer, owner, kind);
+            var card = entry.Int("CardID");
+            _windows.Played(performer, card);
+            var provider = _windows.ProviderOf(performer, card);
+            if (entry.Str("AbilitySubType") == "AbilityEnded")
+                _windows.Ended(performer, card);
+            _last = (performer, owner, kind, provider);
             if (kind == "Shield" && entry.Str("AbilitySubType") == "ApplyToActor" && entry.Str("ActedOnByClassID") is { Length: > 0 } holder)
             {
                 if (!_shields.TryGetValue(holder, out var grants))
                     _shields[holder] = grants = [];
                 grants.Add((owner, Count(entry, "Strength")));
+                if (provider is not null)
+                {
+                    if (!_providedShields.TryGetValue(holder, out var provided))
+                        _providedShields[holder] = provided = [];
+                    provided.Add((provider, Count(entry, "Strength")));
+                }
+                if (_cards!.ShieldAuraCards.Contains(entry.Int("CardID")) && holder == performer)
+                    _auras.Add((owner, Count(entry, "Strength")));
             }
         }
 
@@ -425,10 +535,10 @@ public static class ScenarioStats
             switch (entry.Str("CardType"))
             {
                 case "None" when StandingHealerFor(performer) is { } healer:
-                    _last = (performer, healer, StandingHealKind);
+                    _last = (performer, healer, StandingHealKind, null);
                     break;
                 case "AttackModifier" when DeckOwnerOf(performer) is { } deckOwner:
-                    _last = (performer, deckOwner, ModifierHealKind);
+                    _last = (performer, deckOwner, ModifierHealKind, null);
                     break;
             }
         }
@@ -458,9 +568,27 @@ public static class ScenarioStats
         {
             _last = null;
             _shields.Clear();
+            _auras.Clear();
+            _incoming.Clear();
+            _providedShields.Clear();
+            _windows.EndPlay();
             if (round <= 1)
                 _singer = null;
         }
+
+        /// <summary>A turn's Action phase starts or ends: the play of a recovered card, if there was one, is over.</summary>
+        public void EndPlay() => _windows.EndPlay();
+
+        /// <summary>Cards that came back from another character's card: their recipient's next play of one is the provider's assist too.</summary>
+        public void Pending(RecoveredCards recovered) => _windows.Pending(recovered);
+
+        /// <summary>The provider of the recovered card a heal was made with, when it is that card's first play; null otherwise.</summary>
+        public string? HealProvider(string healerClass) =>
+            _last is { Kind: "Heal" } last && last.Performer == healerClass ? last.Provider : null;
+
+        /// <summary>The provider of the recovered card an attack was made with, when it is that card's first play; null otherwise.</summary>
+        public string? DamageProvider(JournalEvent hit, string attackerClass) =>
+            hit.Str("CardType") == "CharacterAbility" ? _windows.ProviderOf(attackerClass, hit.Int("CardID")) : null;
 
         /// <summary>The owner of the card a heal came from when someone else played it, or of the song that caused it; null otherwise. A card explains one heal.</summary>
         public string? HealOwner(string healerClass)
@@ -479,21 +607,85 @@ public static class ScenarioStats
             return last.Owner;
         }
 
+        /// <summary>
+        /// The character whose card a monster attacked with: the game types the controlled monster as an enemy in the hit but the card is the
+        /// controller's. Null when the card isn't a party character's, or the attacker is a character.
+        /// </summary>
+        public string? ControllerOf(JournalEvent hit, string attackerClass, IImmutableSet<string>? partyClasses) =>
+            _cards is not null && !_cards.Characters.Contains(attackerClass) && OwnerOf(hit) is { } owner && (partyClasses is null || partyClasses.Contains(owner)) ? owner : null;
+
         /// <summary>The owner of the card an attack was made with when someone else played it; null otherwise.</summary>
         public string? DamageOwner(JournalEvent hit, string attackerClass) =>
             _cards is not null && OwnerOf(hit) is { } owner && owner != attackerClass && _cards.Characters.Contains(attackerClass) ? owner : null;
 
         /// <summary>
-        /// How much of the damage a victim's shields absorbed came from other characters' shields. The shields up that round are shared by
-        /// strength; when the absorbed amount is more than the shields known, the rest isn't blamed on anyone.
+        /// Notes an attack on a party member: what the target's shield took of it is the attack's value after the modifier cards less what got
+        /// through (the event's final strength is already reduced by the shield). The game logs the hit's <c>Shielded</c> only when damage got
+        /// past the shield, so this is the only record of a hit the shield absorbed whole.
         /// </summary>
-        public IEnumerable<(string Owner, double Share)> ShieldShares(string victimClass, int absorbed)
+        public void Attack(JournalEvent entry)
         {
-            if (absorbed <= 0 || !_shields.TryGetValue(victimClass, out var grants))
+            if (entry.Str("ActedOnType") is not { Length: > 0 } type || type == Enemy
+                || entry.Str("ActedOnByClass") is not { Length: > 0 } victim
+                || entry.Str("ActorClass") is not { Length: > 0 } attacker)
+                return;
+            _incoming[victim] = (attacker, entry.Str("CurrentPhaseActorGuid") ?? "", Math.Max(0, AttackDraw.Modified(entry) - Math.Max(0, entry.Int("FinalAttackStrength"))));
+        }
+
+        /// <summary>
+        /// What the victim's shields (not an item's) absorbed of one hit. The game's <c>Shielded</c> includes the items' part and is left at 0 when
+        /// the shield took the whole hit, so then the figure is the one the attack's modifier event gave.
+        /// </summary>
+        public int ShieldAbsorbed(JournalEvent damage)
+        {
+            var victim = damage.Str("ActorClassID") ?? "";
+            var noted = _incoming.Remove(victim, out var attack) && damage.Str("CauseOfDamage") == "EnemyAttack"
+                && attack.Attacker == damage.Str("ActedOnByClassID") && attack.Turn == (damage.Str("CurrentPhaseActorGuid") ?? "")
+                && Count(damage, "Avoided") == 0;
+            return Count(damage, "Shielded") > 0 ? Math.Max(0, Count(damage, "Shielded") - Count(damage, "ItemShielded")) : noted ? attack.Absorbed : 0;
+        }
+
+        /// <summary>
+        /// How much of the damage a victim's shields absorbed came from other characters' shields. The shields up that round are shared by
+        /// strength; when the absorbed amount is more than the shields known, the rest isn't blamed on anyone, except on a shield aura: the game's
+        /// shield value at the hit is more than the shields that were given to the victim (the aura is never logged for its allies), and that
+        /// difference is the other characters' auras, each for no more than its own strength. A shield that was up counts even when another shield
+        /// took the hit too: all of them are shared by strength.
+        /// </summary>
+        /// <param name="absorbed">What the shields (not an item) took of the hit.</param>
+        /// <param name="shieldValue">The victim's shield value at the hit, as the game logged it (0 when it didn't).</param>
+        public IEnumerable<(string Owner, double Share)> ShieldShares(string victimClass, int absorbed, int shieldValue)
+        {
+            var known = 0;
+            IReadOnlyList<(string Owner, int Strength)> grants = [];
+            if (_shields.TryGetValue(victimClass, out var given))
+            {
+                grants = given;
+                known = given.Sum(grant => grant.Strength);
+            }
+
+            var auras = _auras.Where(aura => aura.Owner != victimClass).ToList();
+            var reach = auras.Sum(aura => aura.Strength);
+            var unexplained = Math.Max(0, Math.Max(shieldValue, absorbed) - known);
+            var present = reach > 0 ? Math.Min(1.0, (double)unexplained / reach) : 0.0;
+            if (absorbed <= 0 || (known == 0 && present == 0))
                 yield break;
-            var denominator = Math.Max(grants.Sum(grant => grant.Strength), absorbed);
+
+            var denominator = Math.Max(known + reach * present, absorbed);
             foreach (var group in grants.Where(grant => grant.Owner != victimClass).GroupBy(grant => grant.Owner))
-                yield return (group.Key, (double)absorbed * group.Sum(grant => grant.Strength) / denominator);
+                yield return (group.Key, absorbed * group.Sum(grant => grant.Strength) / denominator);
+
+            // A shield from the first play of a recovered card is its provider's too, for the same share.
+            if (_providedShields.TryGetValue(victimClass, out var provided))
+            {
+                foreach (var (provider, strength) in provided.Where(grant => grant.Provider != victimClass))
+                    yield return (provider, absorbed * strength / denominator);
+            }
+
+            if (present == 0)
+                yield break;
+            foreach (var group in auras.GroupBy(aura => aura.Owner))
+                yield return (group.Key, absorbed * group.Sum(aura => aura.Strength) * present / denominator);
         }
 
         private string? OwnerOf(JournalEvent entry) =>

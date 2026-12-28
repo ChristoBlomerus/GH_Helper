@@ -14,8 +14,8 @@ public sealed class RecordedSelectionsTests
     private static string Live(string phase, int round, params string[] players) =>
         $$"""{"v":1,"kind":"live","phase":"{{phase}}","round":{{round}},"players":[{{string.Join(",", players)}}],"monsters":[],"heroSummons":[]}""";
 
-    private static string Player(string classId, string hand, string chosen = "", bool resting = false) =>
-        $$"""{"class":"{{classId}}","tile":[0,0],"conditions":[],"longResting":{{(resting ? "true" : "false")}},"hand":[{{hand}}],"round":[{{chosen}}]}""";
+    private static string Player(string classId, string hand, string chosen = "", bool resting = false, bool? shortRested = null) =>
+        $$"""{"class":"{{classId}}","tile":[0,0],"conditions":[],"longResting":{{(resting ? "true" : "false")}},"hand":[{{hand}}],"round":[{{chosen}}]{{(shortRested is { } rested ? $",\"shortRested\":{(rested ? "true" : "false")}" : "")}}}""";
 
     private static IReadOnlyList<JournalEvent> Journal(params string[] lines) => JournalReader.Read(lines).Events;
 
@@ -34,6 +34,33 @@ public sealed class RecordedSelectionsTests
         Assert.Equal([4, 2], selection.Chosen["AxeID"]); // the first card chosen is the one whose initiative counts
         Assert.DoesNotContain("BowID", selection.Chosen.Keys);
         Assert.Equal(["BowID"], selection.Rested);
+    }
+
+    [Fact]
+    public void A_character_whose_line_says_it_short_rested_is_listed_as_having_taken_a_short_rest_and_still_has_its_cards()
+    {
+        var events = Journal(
+            Corridor,
+            Live("SelectAbilityCardsOrLongRest", 1, Player("AxeID", "1,2,3,4"), Player("BowID", "5,6,7")),
+            Live("MonsterClassesSelectAbilityCards", 1, Player("AxeID", "1,3", "4,2", shortRested: true), Player("BowID", "5,6,7", "5,6")));
+
+        var selection = Assert.Single(RecordedSelections.Of(events));
+
+        Assert.Equal(["AxeID"], selection.ShortRested);
+        Assert.Equal([4, 2], selection.Chosen["AxeID"]);
+        Assert.Equal([5, 6], selection.Chosen["BowID"]);
+        Assert.Empty(selection.Rested);
+    }
+
+    [Fact]
+    public void A_journal_from_before_the_plugin_said_so_has_no_short_rests()
+    {
+        var events = Journal(
+            Corridor,
+            Live("SelectAbilityCardsOrLongRest", 1, Player("AxeID", "1,2,3,4")),
+            Live("MonsterClassesSelectAbilityCards", 1, Player("AxeID", "1,3", "4,2")));
+
+        Assert.Empty(Assert.Single(RecordedSelections.Of(events)).ShortRested);
     }
 
     [Fact]

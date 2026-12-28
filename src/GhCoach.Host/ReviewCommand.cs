@@ -77,7 +77,11 @@ public static class ReviewCommand
             foreach (var row in tile.Rows.Reverse())
                 PrintRow(output, row);
             if (tile.Line is { } line)
+            {
                 output.WriteLine($"   {LineText(line)}");
+                if (TurnsText(line) is { } turns)
+                    output.WriteLine($"   {turns}");
+            }
         }
     }
 
@@ -107,7 +111,34 @@ public static class ReviewCommand
         output.WriteLine(row.Played is { } played
             ? $"        played: {played.Title} (score {Number(played.Score)})"
             : "        played: not one the advisor ranked (it ran out of time, or the play is not one it can read)");
+        if (row.Actual is { } actual)
+            output.WriteLine($"        did: {FiguresText(actual, row.Predicted)}");
     }
+
+    /// <summary>What a turn did, with what was expected of it beside each figure when that is known: luck and the model's error, not a verdict.</summary>
+    internal static string FiguresText(ReviewResults actual, ReviewResults? expected)
+    {
+        ArgumentNullException.ThrowIfNull(actual);
+
+        // The first figure says what the figure in brackets is; the others follow it.
+        string Pair(string label, double did, double? was, string say = "") =>
+            was is { } value ? $"{label} {Figure(did)} ({say}{Figure(value)})" : $"{label} {Figure(did)}";
+        return string.Join(
+            "; ",
+            Pair("dealt", actual.Damage, expected?.Damage, "expected "),
+            Pair("kills", actual.Kills, expected?.Kills),
+            Pair("healed", actual.Healing, expected?.Healing),
+            Pair("party took", actual.Taken, expected?.Taken));
+    }
+
+    /// <summary>The scenario's turns in one line, after <see cref="LineText"/>; null when no turn has both figures.</summary>
+    internal static string? TurnsText(ReviewLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return line.Actual is { } actual ? $"Your turns: {FiguresText(actual, line.Predicted)}" : null;
+    }
+
+    private static string Figure(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
 
     private static string Verdict(ReviewRow row) => row.Verdict switch
     {

@@ -31,7 +31,8 @@ public sealed class MonsterDeckTrackerTests
             Perks: ImmutableDictionary<string, Perk>.Empty,
             Monsters: ImmutableDictionary<string, MonsterClass>.Empty
                 .Add("OozeID", MonsterParser.Parse(YamlReader.Parse(DeckYaml("OozeID", null)).Root))
-                .Add("OozeEliteID", MonsterParser.Parse(YamlReader.Parse(DeckYaml("OozeEliteID", "OozeID")).Root)),
+                .Add("OozeEliteID", MonsterParser.Parse(YamlReader.Parse(DeckYaml("OozeEliteID", "OozeID")).Root))
+                .Add("RatID", MonsterParser.Parse(YamlReader.Parse(DeckYaml("RatID", null)).Root)),
             MonsterCards: cards.ToImmutableDictionary(card => card.Id),
             Summons: ImmutableDictionary<string, HeroSummon>.Empty,
             Items: ImmutableDictionary<string, ItemCard>.Empty,
@@ -44,6 +45,10 @@ public sealed class MonsterDeckTrackerTests
 
     private static string Draw(string classId, int card, int round) =>
         $"{{\"v\":1,\"kind\":\"event\",\"data\":{{\"$type\":\"SEventAbilityMove\",\"AbilitySubType\":\"AbilityStart\",\"ActorType\":\"Enemy\",\"CardType\":\"MonsterAbility\",\"ActorClassID\":\"{classId}\",\"CardID\":{card},\"Round\":{round}}}}}";
+
+    /// <summary>A hit made with a monster card: in a damage event the actor is the victim, and "acted on by" is the monster that played the card.</summary>
+    private static string Hit(string victimClass, string attackerClass, int card, int round) =>
+        $"{{\"v\":1,\"kind\":\"event\",\"data\":{{\"$type\":\"SEventActorDamaged\",\"ActorType\":\"Enemy\",\"CardType\":\"MonsterAbility\",\"ActorClassID\":\"{victimClass}\",\"ActedOnByClassID\":\"{attackerClass}\",\"ActedOnType\":\"Enemy\",\"DamageTaken\":3,\"CardID\":{card},\"Round\":{round}}}}}";
 
     private static IReadOnlyList<JournalEvent> Journal(params string[] lines) => JournalReader.Read(lines).Events;
 
@@ -162,6 +167,28 @@ public sealed class MonsterDeckTrackerTests
         var state = MonsterDeckTracker.From(Plain, events, round: 5).StateOf("OozeID")!;
 
         Assert.Equal([901, 902, 903, 904], state.Remaining);
+    }
+
+    [Fact]
+    public void A_monster_hurt_by_another_classs_card_has_not_drawn_it()
+    {
+        // The Cultist's death attack, as the game logs it, hurt a Living Bones: the damage event names the victim as its actor, and carries the card.
+        var events = Journal(Draw("OozeID", 902, 1), Hit(victimClass: "RatID", attackerClass: "OozeID", card: 902, round: 1));
+
+        var tracker = MonsterDeckTracker.From(Plain, events, round: 1);
+
+        Assert.Equal(902, tracker.StateOf("OozeID")!.DrawnThisRound);
+        Assert.Null(tracker.StateOf("RatID")!.DrawnThisRound);
+        Assert.Equal([901, 902, 903, 904], tracker.StateOf("RatID")!.Remaining);
+    }
+
+    [Fact]
+    public void A_hit_with_a_card_is_not_a_draw_by_the_class_that_played_it_either()
+    {
+        // The ability events show who played a card; a hit by it adds nothing the draw does not already say, and none of it before the draw.
+        var events = Journal(Hit(victimClass: "RatID", attackerClass: "OozeID", card: 902, round: 1));
+
+        Assert.Null(MonsterDeckTracker.From(Plain, events, round: 1).StateOf("OozeID")!.DrawnThisRound);
     }
 
     [Fact]

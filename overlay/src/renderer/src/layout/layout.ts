@@ -61,12 +61,12 @@ export const TILE_SPECS: Readonly<Record<TileId, TileSpec>> = {
   pace: { id: 'pace', title: 'Pace', width: 512, height: 256, minWidth: 448, minHeight: 128 },
   // 528 px: eight rows (a party of four and four summons) need 517 px for every column (tileFit.spec.ts, 2026-12-18).
   damage: { id: 'damage', title: 'Damage', width: 528, height: 288, minWidth: 384, minHeight: 128 },
-  // 552 px shows every column with a party of four and its summons (measured on the saved journals, 2026-11-25); the rest is room for
-  // bigger figures later in a long scenario.
+  // 608 px shows every column with a party of four and its summons: the content is 599 px with the Recover column (tileFit.spec.ts,
+  // 2026-12-19; 552 px before it, measured on the saved journals 2026-11-25); the rest is room for bigger figures later in a long scenario.
   support: {
     id: 'support',
     title: 'Support',
-    width: 560,
+    width: 608,
     height: 232,
     minWidth: 376,
     minHeight: 120
@@ -105,6 +105,16 @@ export const TILE_SPECS: Readonly<Record<TileId, TileSpec>> = {
     height: 176,
     minWidth: 320,
     minHeight: 112
+  },
+  // Who did what for the others, and what the journal shows one may have left another unable to do (docs/phase-4-play-plan.md §4p). Hidden by
+  // default like the other Phase 4 tiles, so it is shown from the edit bar when it is wanted.
+  team: {
+    id: 'team',
+    title: 'Team synergy',
+    width: 512,
+    height: 240,
+    minWidth: 384,
+    minHeight: 112
   }
 }
 
@@ -115,7 +125,15 @@ export const TILE_SPECS: Readonly<Record<TileId, TileSpec>> = {
  * stars in the Damage and Support tiles say the same while it is played). A layout saved before the tile existed starts it hidden
  * too, so a tile the user arranged is not covered by one it did not ask for. They are shown from the edit bar, or from the toolbar's pages.
  */
-const HIDDEN_BY_DEFAULT: readonly TileId[] = ['review', 'goal', 'moments', 'records']
+const HIDDEN_BY_DEFAULT: readonly TileId[] = ['review', 'goal', 'moments', 'records', 'team']
+
+/**
+ * The widths a tile started at before today's: a saved tile of exactly one of them still has the width it was given, and takes today's.
+ * (Its figures would otherwise be cut off at the right, which nothing on the screen would say.) A user's own width is never one of these.
+ */
+const PREVIOUS_DEFAULT_WIDTHS: Readonly<Partial<Record<TileId, readonly number[]>>> = {
+  support: [560]
+}
 
 /** The sizes tiles had before they followed their content: a saved tile of exactly this size was never resized by its user. */
 const LEGACY_SIZES: Readonly<Record<TileId, { w: number; h: number }>> = {
@@ -131,7 +149,8 @@ const LEGACY_SIZES: Readonly<Record<TileId, { w: number; h: number }>> = {
   review: { w: 640, h: 280 },
   goal: { w: 480, h: 240 },
   moments: { w: 480, h: 224 },
-  records: { w: 416, h: 176 }
+  records: { w: 416, h: 176 },
+  team: { w: 512, h: 240 }
 }
 
 const snap = (value: number): number => Math.round(value / SNAP) * SNAP
@@ -258,7 +277,13 @@ export function normalizeLayout(saved: DisplayLayout | undefined, display: Size)
       found.fit === undefined || found.placed === undefined
         ? migrated(found, legacy.get(id), spec)
         : found
-    return { id, ...fit(known, spec, display), fit: known.fit, placed: known.placed }
+    const width = PREVIOUS_DEFAULT_WIDTHS[id]?.includes(known.w) === true ? spec.width : known.w
+    return {
+      id,
+      ...fit({ ...known, w: width }, spec, display),
+      fit: known.fit,
+      placed: known.placed
+    }
   })
   const unseen = HIDDEN_BY_DEFAULT.filter((id) => !saved.tiles.some((tile) => tile.id === id))
   return { tiles, hidden: [...new Set([...saved.hidden, ...unseen])] }

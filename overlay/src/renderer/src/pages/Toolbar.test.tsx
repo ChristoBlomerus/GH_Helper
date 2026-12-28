@@ -23,7 +23,8 @@ describe('Toolbar', () => {
       'Review',
       'Goal',
       'Key moments',
-      'Records'
+      'Records',
+      'Team synergy'
     ])
   })
 

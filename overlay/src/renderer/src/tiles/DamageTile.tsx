@@ -1,5 +1,6 @@
 import type { TileSet } from '../../../shared/protocol'
 import { oneDecimal, percent, signed } from './format'
+import { groupRowClass } from './groupRows'
 import { Note, ResumedNote, RowName, TileShell } from './parts'
 import { RecordMark } from './RecordMark'
 import { Sparkline } from './Sparkline'
@@ -96,7 +97,10 @@ export function DamageTile({
 }: DamageTileProps): React.JSX.Element {
   const dealt = (row: TileSet['damage']['rows'][number]): number =>
     row.effectiveDamage + row.overkill
-  const widest = Math.max(0, ...tile.rows.map(dealt))
+  // A total adds its group up, so it would dwarf the rows it is made of: the bars are scaled to the rows that are not totals.
+  const widest = Math.max(0, ...tile.rows.filter((row) => row.kind !== 'total').map(dealt))
+
+  const hasTotals = tile.rows.some((row) => row.kind === 'total')
 
   if (widest === 0) {
     return (
@@ -145,30 +149,39 @@ export function DamageTile({
         </thead>
         <tbody>
           {tile.rows.map((row) => (
-            <tr key={row.id}>
+            <tr key={`${row.id}-${row.kind}`} className={groupRowClass(row)}>
               <RowName
                 name={row.name}
                 isSummon={row.isSummon}
-                detail={conditionSummary(tile.conditions, row.id)}
+                kind={row.kind}
+                detail={
+                  row.kind === 'total' ? undefined : conditionSummary(tile.conditions, row.id)
+                }
               />
               <td className="t-num t-col-bar">
                 <span className="t-big t-amber">{row.effectiveDamage}</span>
-                <RecordMark records={records} classId={row.id} stat="damage" />
-                <span className="t-bar" aria-hidden="true">
-                  <span
-                    className="t-bar__fill"
-                    style={{ width: `${(row.effectiveDamage / widest) * 100}%` }}
-                  />
-                  <span
-                    className="t-bar__over"
-                    style={{ width: `${(row.overkill / widest) * 100}%` }}
-                  />
-                </span>
+                {row.kind === 'character' && (
+                  <RecordMark records={records} classId={row.id} stat="damage" />
+                )}
+                {row.kind !== 'total' && (
+                  <span className="t-bar" aria-hidden="true">
+                    <span
+                      className="t-bar__fill"
+                      style={{ width: `${(row.effectiveDamage / widest) * 100}%` }}
+                    />
+                    <span
+                      className="t-bar__over"
+                      style={{ width: `${(row.overkill / widest) * 100}%` }}
+                    />
+                  </span>
+                )}
               </td>
               <td className="t-num t-muted">{percent(row.overkillShare)}</td>
               <td className="t-num t-kills">
                 {row.kills}
-                <RecordMark records={records} classId={row.id} stat="kills" />
+                {row.kind === 'character' && (
+                  <RecordMark records={records} classId={row.id} stat="kills" />
+                )}
               </td>
               <td className="t-num">
                 <span className={row.damageAssist > 0 ? 't-assist t-amber' : 't-assist t-muted'}>
@@ -191,9 +204,12 @@ export function DamageTile({
       </table>
       <p className="t-foot t-muted">
         Over: damage beyond what was needed. Assist: damage others dealt with this character’s
-        cards. Early: kills made before the enemy acted. Conv.: damage on enemies that died by next
-        round. Luck: the modifier cards drawn, in damage above the deck’s average (+) or below it
-        (−), summed over the attacks shown.
+        cards, including the first play of a card it brought back. Early: kills made before the
+        enemy acted. Conv.: damage on enemies that died by next round. Luck: the modifier cards
+        drawn, in damage above the deck’s average (+) or below it (−), summed over the attacks
+        shown.
+        {hasTotals &&
+          ' Total: a character with its summons and controlled monsters added together.'}
       </p>
       <ResumedNote resumedAtRound={resumedAtRound} />
       {full && (

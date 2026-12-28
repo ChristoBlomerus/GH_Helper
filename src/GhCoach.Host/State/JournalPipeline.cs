@@ -38,6 +38,9 @@ public sealed class JournalPipeline(RulesHolder rules, SessionDumper dumper, Tim
     /// <summary>What the review of each scenario has judged so far; <see cref="ReviewService"/> fills it, and every state and session file shows it.</summary>
     public ReviewStore Review { get; } = new();
 
+    /// <summary>The turns judged for the team in each scenario so far; <see cref="TeamService"/> fills it (docs/phase-4-play-plan.md §4p).</summary>
+    public TeamStore Team { get; } = new();
+
     public PipelineStatus Status
     {
         get
@@ -125,7 +128,7 @@ public sealed class JournalPipeline(RulesHolder rules, SessionDumper dumper, Tim
 
             _dirty = false;
             var snapshot = rules.Current;
-            state = OverlayStateBuilder.Build(current, snapshot.Database, snapshot.State, Review.Of(_file, current.Index), RecordsInputOf(_file, current));
+            state = OverlayStateBuilder.Build(current, snapshot.Database, snapshot.State, Review.Of(_file, current.Index), RecordsInputOf(_file, current), Team.Of(_file, current.Index));
             if (_oldestUnpublishedTime is { } stamped)
             {
                 lagMs = Math.Max(0, time.GetUtcNow().ToUnixTimeMilliseconds() - stamped);
@@ -220,7 +223,7 @@ public sealed class JournalPipeline(RulesHolder rules, SessionDumper dumper, Tim
             return;
         }
         _held.RemoveAll(held => held.File == file && held.Segment.Index == segment.Index);
-        dumper.Write(file, OverlayStateBuilder.Build(segment, snapshot.Database, snapshot.State, Review.Of(file, segment.Index), RecordsInputOf(file, segment)));
+        dumper.Write(file, OverlayStateBuilder.Build(segment, snapshot.Database, snapshot.State, Review.Of(file, segment.Index), RecordsInputOf(file, segment), Team.Of(file, segment.Index)));
         KeepRecords(file, segment, snapshot.Database);
     }
 

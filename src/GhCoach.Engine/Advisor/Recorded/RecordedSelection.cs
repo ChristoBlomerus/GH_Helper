@@ -17,7 +17,14 @@ public sealed record RecordedSelection(
     BoardMap? Map,
     int EntriesBefore,
     ImmutableDictionary<string, ImmutableArray<int>> Chosen,
-    ImmutableArray<string> Rested);
+    ImmutableArray<string> Rested)
+{
+    /// <summary>
+    /// The characters among <see cref="Chosen"/> whose line says they short rested before choosing (plugin 0.3.0's <c>shortRested</c>): the pair they
+    /// took was chosen from the hand and the discard pile together, and one discarded card was lost to it. Empty for a journal that does not say.
+    /// </summary>
+    public ImmutableArray<string> ShortRested { get; init; } = [];
+}
 
 /// <summary>
 /// Finds where a journal shows the cards of a round being chosen (docs/phase-3-plan.md, P3-M5). The game writes a live line when the
@@ -66,14 +73,22 @@ public static class RecordedSelections
     {
         var chosen = ImmutableDictionary.CreateBuilder<string, ImmutableArray<int>>();
         var rested = ImmutableArray.CreateBuilder<string>();
+        var shortRested = ImmutableArray.CreateBuilder<string>();
         foreach (var player in LiveState.From(after).Players)
         {
             if (player.LongResting)
                 rested.Add(player.ClassId);
             else if (player.RoundCards.Length >= CardsInATurn)
+            {
                 chosen[player.ClassId] = [.. player.RoundCards.Take(CardsInATurn)];
+                if (player.ShortRested == true)
+                    shortRested.Add(player.ClassId);
+            }
         }
-        return new RecordedSelection(open.Line.Round, open.Line, LiveBoard.From(open.Line), open.Map, open.Index, chosen.ToImmutable(), rested.ToImmutable());
+        return new RecordedSelection(open.Line.Round, open.Line, LiveBoard.From(open.Line), open.Map, open.Index, chosen.ToImmutable(), rested.ToImmutable())
+        {
+            ShortRested = shortRested.ToImmutable(),
+        };
     }
 
     private sealed record Open(JournalEvent Line, int Index, BoardMap? Map);

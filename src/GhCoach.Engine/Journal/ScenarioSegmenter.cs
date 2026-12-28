@@ -19,14 +19,16 @@ public sealed record RoundStart(int Round, int EventCount, JournalEvent Live, Jo
 public sealed class ScenarioSegment
 {
     private readonly List<JournalEvent> _events = [];
+    private readonly List<JournalEvent> _lines = [];
     private readonly List<ModifierDraw> _modifierDraws = [];
     private readonly List<ActiveCardsStamp> _activeCards = [];
+    private readonly List<PileStamp> _piles = [];
     private readonly List<RoundStart> _roundStarts = [];
     private readonly RoundAttempts _attempts = new();
     private Mark? _roundOpened;
 
     /// <summary>How the segment stood when a round's card selection began, which is where a replay of the round goes back to.</summary>
-    private sealed record Mark(int Events, int ModifierDraws, int ActiveCards, JournalEvent? Live, JournalEvent? Map);
+    private sealed record Mark(int Events, int Lines, int ModifierDraws, int ActiveCards, int Piles, JournalEvent? Live, JournalEvent? Map);
 
     internal ScenarioSegment(int index) => Index = index;
 
@@ -48,6 +50,9 @@ public sealed class ScenarioSegment
     /// </summary>
     public IReadOnlyList<ActiveCardsStamp> ActiveCards => _activeCards;
 
+    /// <summary>Every character's discard and lost piles over the scenario, noted each time one changed: how a recovery's cards are found.</summary>
+    public IReadOnlyList<PileStamp> Piles => _piles;
+
     /// <summary>1-based, counted per journal file.</summary>
     public int Index { get; }
 
@@ -56,6 +61,13 @@ public sealed class ScenarioSegment
     /// played again.
     /// </summary>
     public IReadOnlyList<JournalEvent> Events => _events;
+
+    /// <summary>
+    /// The lines the card halves are read from (<see cref="Advisor.Recorded.RecordedHalfExtractor"/>): the game's events, the live lines and the
+    /// map lines, in journal order, without a try at a round that was then played again. A half's position in the extractor's answer is an
+    /// index into this list.
+    /// </summary>
+    public IReadOnlyList<JournalEvent> Lines => _lines;
 
     /// <summary>Every attack-modifier draw in this scenario, each with the live line that was current when it was drawn.</summary>
     public IReadOnlyList<ModifierDraw> ModifierDraws => _modifierDraws;
@@ -101,6 +113,15 @@ public sealed class ScenarioSegment
         _ => null,
     };
 
+    private void NotePiles(JournalEvent live)
+    {
+        var byClass = PileStamp.PilesIn(live);
+        if (byClass.IsEmpty)
+            return;
+        if (_piles.Count == 0 || !_piles[^1].SameAs(byClass))
+            _piles.Add(new PileStamp(_events.Count, live.Round, byClass));
+    }
+
     private void NoteActiveCards(JournalEvent live)
     {
         var cards = ActiveCardsStamp.CardsIn(live);
@@ -131,8 +152,10 @@ public sealed class ScenarioSegment
     private void GoBackTo(Mark mark, int round)
     {
         _events.RemoveRange(mark.Events, _events.Count - mark.Events);
+        _lines.RemoveRange(mark.Lines, _lines.Count - mark.Lines);
         _modifierDraws.RemoveRange(mark.ModifierDraws, _modifierDraws.Count - mark.ModifierDraws);
         _activeCards.RemoveRange(mark.ActiveCards, _activeCards.Count - mark.ActiveCards);
+        _piles.RemoveRange(mark.Piles, _piles.Count - mark.Piles);
         _roundStarts.RemoveAll(start => start.Round >= round);
         Live = mark.Live;
         Map = mark.Map;
@@ -143,7 +166,7 @@ public sealed class ScenarioSegment
         switch (_attempts.See(entry))
         {
             case RoundLine.Opens:
-                _roundOpened = new Mark(_events.Count, _modifierDraws.Count, _activeCards.Count, Live, Map);
+                _roundOpened = new Mark(_events.Count, _lines.Count, _modifierDraws.Count, _activeCards.Count, _piles.Count, Live, Map);
                 break;
             case RoundLine.PlayedAgain when _roundOpened is { } mark:
                 GoBackTo(mark, entry.Round);
@@ -161,6 +184,8 @@ public sealed class ScenarioSegment
             Phase = phase;
             ReachedCardSelection |= entry.Kind == JournalKind.Phase && phase == ScenarioSegmenter.CardSelection;
         }
+        if (entry.Kind is JournalKind.Event or JournalKind.Live or JournalKind.Map)
+            _lines.Add(entry);
         switch (entry.Kind)
         {
             case JournalKind.Event:
@@ -176,6 +201,7 @@ public sealed class ScenarioSegment
             case JournalKind.Live:
                 Live = entry;
                 NoteActiveCards(entry);
+                NotePiles(entry);
                 NoteRoundStart(entry);
                 break;
             case JournalKind.Result:

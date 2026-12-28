@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { fixtureState } from '../../../shared/protocolFixtures'
 import {
   byRound,
+  figuresText,
   latestRound,
   lineText,
   pendingText,
   rankText,
+  turnsText,
   verdictChip,
   type ReviewLine,
   type ReviewRow
@@ -21,7 +23,9 @@ const line: ReviewLine = {
   unweighed: 1,
   gap: 6.2,
   largestGap: 3.4,
-  largestRound: 4
+  largestRound: 4,
+  predicted: null,
+  actual: null
 }
 
 describe('verdictChip', () => {
@@ -88,6 +92,36 @@ describe('lineText', () => {
     expect(lineText({ ...line, adviceBetter: 0, yoursBetter: 4, unweighed: 0 })).toContain(
       'your plays ahead 4 times'
     )
+  })
+})
+
+describe('figuresText', () => {
+  const did = { damage: 7, kills: 1, healing: 0, taken: 3 }
+
+  it('sets each figure beside what was expected of it, saying so once', () => {
+    expect(figuresText(did, { damage: 5.43, kills: 1.24, healing: 0, taken: 2.06 })).toBe(
+      'dealt 7 (expected 5.4) · kills 1 (1.2) · healed 0 (0) · party took 3 (2.1)'
+    )
+  })
+
+  it('gives what was done alone when nothing was expected', () => {
+    expect(figuresText(did, null)).toBe('dealt 7 · kills 1 · healed 0 · party took 3')
+  })
+})
+
+describe('turnsText', () => {
+  it('reads your turns in the scenario against what was expected of them', () => {
+    expect(
+      turnsText({
+        ...line,
+        predicted: { damage: 9.5, kills: 2, healing: 1, taken: 4 },
+        actual: { damage: 12, kills: 2, healing: 0, taken: 5 }
+      })
+    ).toBe('Your turns: dealt 12 (expected 9.5) · kills 2 (2) · healed 0 (1) · party took 5 (4)')
+  })
+
+  it('says nothing when no turn has figures', () => {
+    expect(turnsText(line)).toBeNull()
   })
 })
 

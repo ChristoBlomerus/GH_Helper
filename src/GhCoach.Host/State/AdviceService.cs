@@ -22,8 +22,17 @@ internal sealed class AdviceService(
     ProtocolWriter writer,
     TextWriter log,
     Func<IReadOnlyList<JournalEvent>, RulesDatabase, LiveAnswer>? advisor = null,
-    Func<LiveAnswer, Func<CancellationToken, LivePlan?>?>? planner = null)
+    Func<LiveAnswer, Func<CancellationToken, LivePlan?>?>? planner = null,
+    PredictionService? predictions = null,
+    TimeSpan? predictionWait = null)
 {
+    /// <summary>
+    /// How long a question waits for a prediction still being worked out before it searches for itself: a little over the advisor's own 3 s,
+    /// since the prediction started earlier and runs at the lower priority.
+    /// </summary>
+    public static readonly TimeSpan DefaultPredictionWait = TimeSpan.FromSeconds(5);
+
+    private readonly TimeSpan _predictionWait = predictionWait ?? DefaultPredictionWait;
     private readonly Func<IReadOnlyList<JournalEvent>, RulesDatabase, LiveAnswer> _advisor = advisor ?? ((events, database) => LiveAdvisor.Ask(events, database));
     private readonly Func<LiveAnswer, Func<CancellationToken, LivePlan?>?> _planner = planner
         ?? (answer => answer.FollowUp is { } followUp ? cancel => followUp.Run(cancel: cancel) : null);
@@ -100,11 +109,22 @@ internal sealed class AdviceService(
             return null;
         }
 
-        var answer = _advisor(input, database);
+        var answer = Predicted(input) ?? _advisor(input, database);
         var plan = _planner(answer);
         var body = AdviceBuilder.Build(answer, classId => ActorNames.Of(database, classId, summon: false)) with { PlanFollows = plan is not null };
         Send(id, "answer", null, body);
         return plan is null ? null : new Planned(plan, database);
+    }
+
+    /// <summary>
+    /// The answer made ahead of the question for exactly this input (docs/phase-4-plan.md §4f decision 1), at once when it is done, and after
+    /// the rest of it when it is under way, so that the search is not made twice. Null when none was made, it failed, or it took too long.
+    /// </summary>
+    private LiveAnswer? Predicted(IReadOnlyList<JournalEvent> input)
+    {
+        if (predictions?.Find(input) is not { } prediction)
+            return null;
+        return prediction.Wait(_predictionWait) ? prediction.Result : null;
     }
 
     private static string RulesMessage(RulesState state) => state switch

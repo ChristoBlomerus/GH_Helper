@@ -50,6 +50,7 @@ export function PaceTile({ tile }: PaceTileProps): React.JSX.Element {
   const singleOut = tile.rows.some((row) => row.turnsLeft > fewest)
   const anyReturning = tile.rows.some((row) => returning(row) > 0)
   const anyPending = tile.rows.some((row) => row.activeLost > 0)
+  const anyRecovery = tile.rows.some((row) => row.recovery !== null)
 
   return (
     <TileShell id="pace" title="Pace">
@@ -125,6 +126,11 @@ export function PaceTile({ tile }: PaceTileProps): React.JSX.Element {
                   {row.activeBurnt > 0 && (
                     <span className="t-sub t-burnt">−{row.activeBurnt} burnt</span>
                   )}
+                  {row.recovery !== null && (
+                    <span className="t-sub t-recover">
+                      {row.recovery.turns} with {row.recovery.card}
+                    </span>
+                  )}
                 </td>
                 <td className="t-num t-muted">−{row.lostCardCost}</td>
                 <td className="t-num t-negated">{row.damageNegated}</td>
@@ -145,6 +151,8 @@ export function PaceTile({ tile }: PaceTileProps): React.JSX.Element {
         the discard pile when they end. +n: persistent cards that will be lost when they end. When
         back: the turns you gain when the on-board cards return. Burnt: the turns the +n cards cost;
         Turns already leaves them out.
+        {anyRecovery &&
+          ' With a card: the turns the cards pay for if it is played to bring the lost cards back.'}
       </p>
       <p className="t-legend">
         <span className="t-pile--hand">Hand</span>

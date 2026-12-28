@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { TileId } from '../../../shared/layout'
+import type { RowKind } from '../../../shared/protocol'
 import { allHandsShared, type Sharing } from './sharingText'
 import './tileContent.css'
 
@@ -62,21 +63,25 @@ export function SharingNote({
   )
 }
 
-/** The first cell of a character's row: the name, marked when it is a hero's summon. */
+/** The first cell of a character's row: the name, marked when it is a hero's summon or a monster a character controlled. */
 export function RowName({
   name,
   isSummon = false,
+  kind,
   detail
 }: {
   name: string
   isSummon?: boolean
+  /** A monster a character controlled is tagged by what it is, not as a summon. */
+  kind?: RowKind
   /** A small line under the name. */
   detail?: string
 }): React.JSX.Element {
+  const tag = kind === 'controlled' ? 'controlled' : isSummon ? 'summon' : null
   return (
     <th scope="row" className="t-name">
       {name}
-      {isSummon && <span className="t-tag">summon</span>}
+      {tag !== null && <span className="t-tag">{tag}</span>}
       {detail !== undefined && detail !== '' && <span className="t-sub">{detail}</span>}
     </th>
   )

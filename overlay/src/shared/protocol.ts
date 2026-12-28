@@ -64,6 +64,17 @@ const conditionRowSchema = z.object({
   cured: count
 })
 
+/**
+ * The character a Damage or Support row sits under (a summon, or a monster the character controlled); null on a character's own row, on a
+ * total, and on a summon with no known owner (§4n).
+ */
+const ownerSchema = z.string().nullable().default(null)
+
+/** What a Damage or Support row is: a total is the sum of a character and everything under it, with the character's id. */
+const rowKindSchema = z.enum(['character', 'summon', 'controlled', 'total']).default('character')
+
+export type RowKind = z.infer<typeof rowKindSchema>
+
 const damageTileSchema = z.object({
   rows: z.array(
     z.object({
@@ -79,7 +90,9 @@ const damageTileSchema = z.object({
       conversion: ratio,
       luck: z.number().nullable(),
       luckAttacks: count,
-      damageAssist: count
+      damageAssist: count,
+      owner: ownerSchema,
+      kind: rowKindSchema
     })
   ),
   firstRound: count,
@@ -105,7 +118,12 @@ const supportTileSchema = z.object({
       tankDamage: count,
       shieldAssist: count,
       healAssist: count,
-      cleanseAssist: count
+      cleanseAssist: count,
+      owner: ownerSchema,
+      kind: rowKindSchema,
+      /** Cards that came back to the character's hand (§4o), and cards others got back with its cards. */
+      cardsRecovered: count.default(0),
+      recoverAssist: count.default(0)
     })
   )
 })
@@ -127,7 +145,9 @@ const paceTileSchema = z.object({
       active: count,
       activeLost: count,
       activeBack: count,
-      activeBurnt: count
+      activeBurnt: count,
+      /** The turns the cards pay for if a card that brings lost cards back is played for it; null when there is none to play. */
+      recovery: z.object({ card: z.string(), turns: count }).nullable().default(null)
     })
   )
 })
@@ -312,6 +332,15 @@ export type ReviewKind = (typeof REVIEW_KINDS)[number]
 export const REVIEW_VERDICTS = ['same', 'advice', 'yours', 'unweighed'] as const
 export type ReviewVerdict = (typeof REVIEW_VERDICTS)[number]
 
+/**
+ * What a turn was expected to do, or did (docs/phase-4-plan.md §4f decision 4): effective damage, kills, health healed, and the damage the
+ * party took from the monsters after the turn. A host from before them sends none, and the overlay reads that as not known.
+ */
+const reviewResultsSchema = z
+  .object({ damage: z.number(), kills: z.number(), healing: z.number(), taken: z.number() })
+  .nullish()
+  .transform((results) => results ?? null)
+
 const reviewTileSchema = z.object({
   availability: z.string(),
   /** Every moment judged so far, the latest round first. */
@@ -328,7 +357,11 @@ const reviewTileSchema = z.object({
       rank: count,
       of: count,
       advised: reviewPlaySchema,
-      played: reviewPlaySchema.nullable()
+      played: reviewPlaySchema.nullable(),
+      /** What the play was expected to do; null when it was not weighed, or is a long rest. */
+      predicted: reviewResultsSchema,
+      /** What the character did from its turn to the end of the round; null when it had no turn. */
+      actual: reviewResultsSchema
     })
   ),
   line: z
@@ -340,7 +373,10 @@ const reviewTileSchema = z.object({
       unweighed: count,
       gap: z.number(),
       largestGap: z.number(),
-      largestRound: count
+      largestRound: count,
+      /** What your turns were expected to do, summed over the turns that have both figures, and what they did. */
+      predicted: reviewResultsSchema,
+      actual: reviewResultsSchema
     })
     .nullable(),
   /** Moments the journal has shown that are not judged yet. */
@@ -432,6 +468,68 @@ const recordsTileSchema = z.object({
   )
 })
 
+/** What a character did for the others, each in its own unit (they are not added together). */
+const teamHelpedSchema = z.object({
+  healingGiven: count,
+  shieldAssist: count,
+  damageAssist: count,
+  healAssist: count,
+  cleanseAssist: count,
+  recoverAssist: count,
+  controlledDamage: count,
+  killsBeforeAct: count
+})
+
+const teamRowSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** The character's own score, 0 to 1; null while none of its turns has been judged. */
+  teamwork: ratio,
+  judgedTurns: count,
+  selfishTurns: count,
+  helped: teamHelpedSchema,
+  /** How many times the journal shows it may have left an ally unable to do something. */
+  heldBack: count,
+  /** The sentence for its costliest selfish turn; null when it has none. */
+  worstSelfish: z.string().nullable()
+})
+
+const teamLineSchema = z.object({
+  kind: z.string(),
+  round: count,
+  actor: z.string(),
+  other: z.string(),
+  text: z.string()
+})
+
+const teamTurnSchema = z.object({
+  round: count,
+  id: z.string(),
+  name: z.string(),
+  played: z.string(),
+  bestForTeam: z.string(),
+  gain: z.number(),
+  cost: z.number(),
+  selfish: z.boolean(),
+  /** What the turn gave the character's own figures against the team's best turn, in health; below 0 when it gave less. */
+  ownGain: z.number().default(0),
+  /** False when the turn's aim was not found in the journal, so the best turn with the same cards was judged in its place. */
+  aimMatched: z.boolean().default(true)
+})
+
+/** How the party played together: what each did for the others, and what the journal shows one may have left another unable to do (docs/phase-4-play-plan.md §4p). */
+const teamTileSchema = z.object({
+  availability: z.string(),
+  /** The party's teamwork, 0 to 1; null until a turn has been judged. */
+  party: ratio,
+  judged: count,
+  rows: z.array(teamRowSchema),
+  evidence: z.array(teamLineSchema),
+  turns: z.array(teamTurnSchema),
+  /** How many turns are known and not judged yet. */
+  pending: count.default(0)
+})
+
 const tilesSchema = z.object({
   board: boardTileSchema,
   damage: damageTileSchema,
@@ -459,6 +557,16 @@ const tilesSchema = z.object({
     campaignKnown: false,
     played: 0,
     characters: []
+  }),
+  // A host from before the team tile sends none, and the overlay reads that as nothing found yet.
+  team: teamTileSchema.default({
+    availability: 'ok',
+    party: null,
+    judged: 0,
+    rows: [],
+    evidence: [],
+    turns: [],
+    pending: 0
   })
 })
 

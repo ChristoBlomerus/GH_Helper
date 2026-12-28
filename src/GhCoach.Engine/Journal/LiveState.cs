@@ -119,6 +119,27 @@ public sealed record LiveState(
         };
     }
 
+    /// <summary>
+    /// Only the element columns of a live line, for a caller that looks at them for many lines and needs nothing else: <see cref="From"/> reads
+    /// every player's cards and every monster as well, which costs far more than the few elements.
+    /// </summary>
+    public static ImmutableDictionary<string, string> ElementsOf(JournalEvent live)
+    {
+        ArgumentNullException.ThrowIfNull(live);
+        if (live.Kind != JournalKind.Live)
+            throw new ArgumentException("Not a live line.", nameof(live));
+        return ReadElements(live.Data);
+    }
+
+    /// <summary>Whether any monster that fights the party (faction <c>enemy</c> or <c>enemy2</c>) still has health on the line.</summary>
+    public static bool HostileMonsterAlive(JournalEvent live)
+    {
+        ArgumentNullException.ThrowIfNull(live);
+        if (live.Kind != JournalKind.Live)
+            throw new ArgumentException("Not a live line.", nameof(live));
+        return Objects(live.Data, "monsters").Any(monster => Text(monster, "faction") is "enemy" or "enemy2" && Number(monster, "health") > 0);
+    }
+
     /// <summary>The mode the line names; null when it names none or a word that is not one of the three.</summary>
     private static string? ReadSharing(JsonElement root)
     {

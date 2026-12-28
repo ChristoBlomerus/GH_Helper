@@ -42,10 +42,11 @@ public sealed class RealJournalHostTests : IDisposable
 
     private sealed record Replayed(JsonElement Status, JsonElement[] Dumps);
 
-    private async Task<Replayed> ReplayAsync(string journal, string? recordsDirectory = null)
+    /// <param name="rulesDirectory">The game's export folder; none by default, so the tiles are the ones a host without rules shows.</param>
+    private async Task<Replayed> ReplayAsync(string journal, string? recordsDirectory = null, string? rulesDirectory = null)
     {
         var sessions = Path.Combine(_sessions, Path.GetFileNameWithoutExtension(journal));
-        var options = new HostOptions(HostMode.Replay, null, journal, Instant: true, 0, Path.Combine(_sessions, "no-export"), "campaign", sessions, recordsDirectory);
+        var options = new HostOptions(HostMode.Replay, null, journal, Instant: true, 0, rulesDirectory ?? Path.Combine(_sessions, "no-export"), "campaign", sessions, recordsDirectory);
         using var stdout = new StringWriter { NewLine = "\n" };
 
         var exitCode = await HostApp.RunAsync(options, TextReader.Null, stdout, TextWriter.Null, TimeProvider.System, TestContext.Current.CancellationToken);
@@ -74,8 +75,9 @@ public sealed class RealJournalHostTests : IDisposable
         return results;
     }
 
+    /// <summary>A figure added up over the rows of a tile; a total row adds up other rows (docs/phase-4-play-plan.md §4n), so it is left out.</summary>
     private static int Sum(Replayed replayed, string tile, string field) =>
-        replayed.Dumps.Sum(dump => dump.GetProperty("tiles").GetProperty(tile).GetProperty("rows").EnumerateArray().Sum(row => row.GetProperty(field).GetInt32()));
+        replayed.Dumps.Sum(dump => dump.GetProperty("tiles").GetProperty(tile).GetProperty("rows").EnumerateArray().Where(row => row.GetProperty("kind").GetString() != "total").Sum(row => row.GetProperty(field).GetInt32()));
 
     [Fact]
     public async Task Every_journal_replays_with_no_bad_lines()
@@ -109,7 +111,7 @@ public sealed class RealJournalHostTests : IDisposable
 
                     if (kind != "kill")
                         continue;
-                    var damage = tiles.GetProperty("damage").GetProperty("rows").EnumerateArray().ToDictionary(row => row.GetProperty("id").GetString()!, row => (row.GetProperty("effectiveDamage").GetInt32(), row.GetProperty("kills").GetInt32()));
+                    var damage = tiles.GetProperty("damage").GetProperty("rows").EnumerateArray().Where(row => row.GetProperty("kind").GetString() != "total").ToDictionary(row => row.GetProperty("id").GetString()!, row => (row.GetProperty("effectiveDamage").GetInt32(), row.GetProperty("kills").GetInt32()));
                     foreach (var row in group.GetProperty("rows").EnumerateArray())
                     {
                         var cells = row.GetProperty("cells");
@@ -150,17 +152,61 @@ public sealed class RealJournalHostTests : IDisposable
         Assert.True(kills > 0 && beforeAct > 0 && beforeAct < kills, $"{beforeAct} of {kills} kills came before the monster acted.");
     }
 
+    /// <summary>
+    /// The effective damage of the party over a whole journal, as the stats count it: each scenario as its tiles count it (a round the game went
+    /// back to, by a reload or an undo, is played again, and only the last try stands). A monster a character controlled is the party's damage too
+    /// (docs/phase-4-play-plan.md §4n), and who controlled it comes from the cards' owners, so it is counted only when <paramref name="cards"/> is given.
+    /// </summary>
+    private static int PartyDamage(string journal, CardOwnership? cards)
+    {
+        var segmenter = new ScenarioSegmenter();
+        var segments = new List<ScenarioSegment>();
+        foreach (var entry in JournalReader.Read(File.ReadLines(journal)).Events)
+        {
+            if (segmenter.Add(entry) is { } closed)
+                segments.Add(closed);
+        }
+        if (segmenter.Current is { } open)
+            segments.Add(open);
+        return segments
+            .Select(segment => ScenarioStats.From(segment.Events, cards: cards))
+            .Sum(report => report.Actors.Values.Where(actor => actor.Key.Type is "Player" or "HeroSummon" or ScenarioStats.ControlledType).Sum(actor => actor.EffectiveDamage));
+    }
+
     [Fact]
     public async Task Damage_totals_equal_the_stats_of_the_whole_journal()
     {
+        // This host has no rules, so it cannot know who controlled a monster: the expected figure is worked out without them too.
         foreach (var journal in Journals())
         {
             var replayed = await ReplayAsync(journal);
-            var report = ScenarioStats.From(JournalReader.Read(File.ReadLines(journal)).Events);
-            var expected = report.Actors.Values.Where(actor => actor.Key.Type is "Player" or "HeroSummon").Sum(actor => actor.EffectiveDamage);
+
+            Assert.Equal(PartyDamage(journal, cards: null), Sum(replayed, "damage", "effectiveDamage"));
+        }
+    }
+
+    /// <summary>docs/phase-4-play-plan.md §4n: with the rules a monster a character controlled has a row under that character, and its damage is in the totals.</summary>
+    [Fact]
+    public async Task With_the_rules_the_damage_tile_adds_in_the_monsters_a_character_controlled()
+    {
+        var cards = CardOwnership.From(LoadRules());
+        var export = Environment.GetEnvironmentVariable(ExportVariable)!;
+        var controlled = 0;
+        foreach (var journal in Journals())
+        {
+            var expected = PartyDamage(journal, cards);
+            if (expected == PartyDamage(journal, cards: null))
+                continue; // nobody controlled a monster in this journal: the test above says all there is to say about it
+
+            controlled++;
+            var replayed = await ReplayAsync(journal, rulesDirectory: export);
 
             Assert.Equal(expected, Sum(replayed, "damage", "effectiveDamage"));
+            Assert.Contains(
+                replayed.Dumps.SelectMany(dump => dump.GetProperty("tiles").GetProperty("damage").GetProperty("rows").EnumerateArray()),
+                row => row.GetProperty("kind").GetString() == "controlled" && row.GetProperty("owner").ValueKind == JsonValueKind.String);
         }
+        Assert.SkipWhen(controlled == 0, "None of the saved journals has a monster a character controlled.");
     }
 
     /// <summary>docs/phase-4-review-plan.md §4l, "measured before it ships": the records of the saved journals match their session files' tiles.</summary>
@@ -191,7 +237,7 @@ public sealed class RealJournalHostTests : IDisposable
                 var tiles = dump.GetProperty("tiles");
                 Assert.Equal("ok", tiles.GetProperty("records").GetProperty("availability").GetString());
 
-                foreach (var row in tiles.GetProperty("damage").GetProperty("rows").EnumerateArray().Where(row => !row.GetProperty("isSummon").GetBoolean()))
+                foreach (var row in tiles.GetProperty("damage").GetProperty("rows").EnumerateArray().Where(row => row.GetProperty("kind").GetString() == "character"))
                 {
                     var saved = characters.GetProperty(row.GetProperty("id").GetString()!);
                     Assert.Equal(row.GetProperty("effectiveDamage").GetInt32(), saved.GetProperty("damage").GetInt32());
@@ -199,7 +245,7 @@ public sealed class RealJournalHostTests : IDisposable
                     Assert.Equal(row.GetProperty("killsBeforeAct").GetInt32(), saved.GetProperty("killsBeforeAct").GetInt32());
                     compared++;
                 }
-                foreach (var row in tiles.GetProperty("support").GetProperty("rows").EnumerateArray().Where(row => !row.GetProperty("isSummon").GetBoolean()))
+                foreach (var row in tiles.GetProperty("support").GetProperty("rows").EnumerateArray().Where(row => row.GetProperty("kind").GetString() == "character"))
                 {
                     var saved = characters.GetProperty(row.GetProperty("id").GetString()!);
                     Assert.Equal(row.GetProperty("damageShielded").GetInt32(), saved.GetProperty("shielded").GetInt32());

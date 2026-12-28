@@ -60,6 +60,12 @@ public sealed record RecordedHalf(
     /// <summary>The elements the character used up in the half (docs/phase-3-completion-plan.md §3o), as the game reported each.</summary>
     public ImmutableArray<string> ElementsUsed { get; init; } = [];
 
+    /// <summary>
+    /// How many attacks on monsters the half made: the attack modifier cards drawn for them (docs/phase-4-play-plan.md §4p). A half whose card
+    /// has an attack and made none had nothing to attack, or its player chose not to.
+    /// </summary>
+    public int AttackDraws { get; init; }
+
     /// <summary>The character whose card it is: the figure that started the first ability.</summary>
     public string Actor => Abilities[0].Actor;
 
@@ -148,6 +154,7 @@ public static class RecordedHalfExtractor
         private int? _card;
         private string? _default;
         private int _items;
+        private int _draws;
 
         public BoardMap? Map { get; set; } = map;
 
@@ -183,6 +190,10 @@ public static class RecordedHalfExtractor
 
                 case "SEventActorUsedItem":
                     _items++;
+                    break;
+
+                case "SEventAttackModifier" when entry.Str("ActedOnType") == "Enemy":
+                    _draws++;
                     break;
 
                 case "SEventElement" when entry.Str("ElementSubType") == "Consumed" && entry.Str("ActorType") == "Player"
@@ -238,6 +249,7 @@ public static class RecordedHalfExtractor
                 EntriesBefore = entriesBefore,
                 Shielded = [.. _shielded],
                 ElementsUsed = [.. _used],
+                AttackDraws = _draws,
             };
         }
     }

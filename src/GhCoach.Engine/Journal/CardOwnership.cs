@@ -24,6 +24,12 @@ public sealed record CardOwnership(ImmutableDictionary<int, string> Owners, Immu
     /// </summary>
     public ImmutableHashSet<int> HealingBonusCards { get; init; } = [];
 
+    /// <summary>
+    /// The ability cards that leave a shield aura for the round (see <see cref="ShieldAura"/>). The game logs the owner's shield only, so a hit
+    /// an ally's shield cannot explain is the aura's while one of these has been played this round.
+    /// </summary>
+    public ImmutableHashSet<int> ShieldAuraCards { get; init; } = [];
+
     public static CardOwnership Empty { get; } = new(ImmutableDictionary<int, string>.Empty, ImmutableHashSet<string>.Empty);
 
     public static CardOwnership From(RulesDatabase rules)
@@ -35,6 +41,7 @@ public sealed record CardOwnership(ImmutableDictionary<int, string> Owners, Immu
         {
             Companions = SummonOwners.Of(rules),
             HealingBonusCards = [.. rules.AbilityCards.Values.Where(HealingBonus.Has).Select(card => card.Id)],
+            ShieldAuraCards = [.. rules.AbilityCards.Values.Where(ShieldAura.Has).Select(card => card.Id)],
         };
     }
 }

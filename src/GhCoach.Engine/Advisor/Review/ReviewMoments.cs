@@ -33,6 +33,7 @@ public static class ReviewMoments
         ArgumentNullException.ThrowIfNull(rules);
 
         var due = ImmutableArray.CreateBuilder<DueMoment>();
+        var turns = RecordedTurns.Of(RecordedHalfExtractor.Extract(events));
         foreach (var selection in RecordedSelections.Of(events))
         {
             var players = LiveState.From(selection.Line).Players;
@@ -43,11 +44,14 @@ public static class ReviewMoments
                 if (!players.Any(player => player.ClassId == classId && player.IsMine))
                     continue;
                 var (taken, key) = (selection, new MomentKey(selection.Round, classId, ReviewKind.Choice));
-                due.Add(new DueMoment(key, budget => Choice(taken, classId, chosen, rules, events, budget)));
+                var shortRested = selection.ShortRested.Contains(classId);
+                // The character's turn of the round, if it had one: what it did is counted from there.
+                int? turnFrom = turns.LastOrDefault(turn => turn.Round == taken.Round && turn.Actor == classId)?.Start.EntriesBefore;
+                due.Add(new DueMoment(key, budget => Choice(taken, classId, chosen, rules, events, budget, shortRested: shortRested, turnFrom: turnFrom)));
             }
         }
 
-        foreach (var turn in RecordedTurns.Of(RecordedHalfExtractor.Extract(events)))
+        foreach (var turn in turns)
         {
             if (turn.Halves.Length != CardsInATurn || turn.Start.BeforeLine is not { } line)
                 continue;
@@ -68,6 +72,8 @@ public static class ReviewMoments
 
     /// <summary>A card choice set against the advice for it; null when there was no advice (the hand was not listed, no map line).</summary>
     /// <param name="chosen">The two cards taken, the first being the one whose initiative counts; empty for a long rest.</param>
+    /// <param name="shortRested">The character short rested first, so the pair is looked up among the pairs a short rest opened (from the hand and the discard pile together), not among the hand's.</param>
+    /// <param name="turnFrom">The journal line the character's turn of the round opened on; what it did is counted from there. Null when it had no turn.</param>
     public static ReviewMoment? Choice(
         RecordedSelection selection,
         string classId,
@@ -75,7 +81,9 @@ public static class ReviewMoments
         RulesDatabase rules,
         IReadOnlyList<JournalEvent> events,
         TimeSpan? budget = null,
-        Func<LiveBoard, MonsterReply>? monstersReply = null)
+        Func<LiveBoard, MonsterReply>? monstersReply = null,
+        bool shortRested = false,
+        int? turnFrom = null)
     {
         ArgumentNullException.ThrowIfNull(selection);
         ArgumentNullException.ThrowIfNull(rules);
@@ -89,15 +97,17 @@ public static class ReviewMoments
             return null;
 
         var rested = chosen.IsEmpty;
-        var taken = choices.ToList().FindIndex(choice => rested
-            ? choice.Rest?.Kind == RestKind.Long
-            : choice.Rest is null && choice.Pair is { } pair && IsPair(pair, chosen));
-        return Judge(
+        var taken = choices.ToList().FindIndex(choice => Took(choice, chosen, rested, shortRested));
+        var moment = Judge(
             new MomentKey(selection.Round, classId, ReviewKind.Choice),
             Side(choices[0], player, rules),
             taken < 0 ? null : Side(choices[taken], player, rules),
             taken + 1,
             choices.Length);
+        // A rest plays no halves, so there is nothing to predict for it; a short rest does.
+        var predicted = taken >= 0 && !choices[taken].Best.Halves.IsEmpty ? ReviewActuals.Predicted(choices[taken].Best) : null;
+        var actual = turnFrom is { } from ? ReviewActuals.Of(events, from, selection.Round, classId) : null;
+        return moment with { Predicted = predicted, Actual = actual };
     }
 
     /// <summary>A turn set against the advice for it; null when there was no advice.</summary>
@@ -120,12 +130,17 @@ public static class ReviewMoments
 
         var slots = turn.Halves.Select(half => RecordedHalfCheck.SlotPlayed(half, rules)).ToList();
         var taken = slots.Contains(null) ? -1 : advice.Options.ToList().FindIndex(option => Matches(option, turn, slots));
-        return Judge(
+        var moment = Judge(
             new MomentKey(turn.Round, turn.Actor, ReviewKind.Turn),
             Side(advice.Options[0], advice, player, rules),
             taken < 0 ? null : Side(advice.Options[taken], advice, player, rules),
             taken + 1,
             advice.Options.Length);
+        return moment with
+        {
+            Predicted = taken < 0 ? null : ReviewActuals.Predicted(advice.Options[taken]),
+            Actual = ReviewActuals.Of(events, turn.Start.EntriesBefore, turn.Round, turn.Actor),
+        };
     }
 
     /// <summary>The verdict on a moment, and its gap.</summary>
@@ -149,6 +164,8 @@ public static class ReviewMoments
         var all = moments.ToList();
         var ahead = all.Where(moment => moment.Verdict == ReviewVerdict.Advice).ToList();
         var largest = ahead.MaxBy(moment => moment.Gap);
+        // Only turns, where both figures are known: a choice is the same turn seen from the card choice, and counting it too would count it twice.
+        var measured = all.Where(moment => moment.Key.Kind == ReviewKind.Turn && moment.Predicted is not null && moment.Actual is not null).ToList();
         return new ReviewSummary(
             all.Count,
             all.Count(moment => moment.Verdict == ReviewVerdict.Same),
@@ -157,7 +174,11 @@ public static class ReviewMoments
             all.Count(moment => moment.Verdict == ReviewVerdict.Unweighed),
             ahead.Sum(moment => moment.Gap),
             largest?.Gap ?? 0,
-            largest?.Round ?? 0);
+            largest?.Round ?? 0)
+        {
+            PlayedPredicted = measured.Count == 0 ? null : measured.Select(moment => moment.Predicted!).Aggregate((sum, next) => sum.Plus(next)),
+            PlayedActual = measured.Count == 0 ? null : measured.Select(moment => moment.Actual!).Aggregate((sum, next) => sum.Plus(next)),
+        };
     }
 
     private static ReviewSide Side(CardChoiceOption choice, LivePlayer player, RulesDatabase rules)
@@ -173,11 +194,21 @@ public static class ReviewMoments
         return new ReviewSide(play.Title, play.Cards, play.Lead, play.Rest, option.Score);
     }
 
+    /// <summary>Whether the option is what was done: a long rest, a short rest and the pair it opened, or a pair from the hand.</summary>
+    private static bool Took(CardChoiceOption choice, ImmutableArray<int> chosen, bool longRested, bool shortRested)
+    {
+        if (longRested)
+            return choice.Rest?.Kind == RestKind.Long;
+        if (shortRested)
+            return choice.Rest is { Kind: RestKind.Short, Pair: { } opened } && IsPair(opened, chosen);
+        return choice.Rest is null && choice.Pair is { } pair && IsPair(pair, chosen);
+    }
+
     private static bool IsPair(CardPair pair, ImmutableArray<int> chosen) =>
         chosen.Length == CardsInATurn && new[] { pair.First.Id, pair.Second.Id }.Order().SequenceEqual(chosen.Order());
 
     /// <summary>The option plays the cards the turn played, the halves it played, in the order it played them.</summary>
-    private static bool Matches(TurnOption option, RecordedTurn turn, IReadOnlyList<HalfSlot?> slots) =>
+    internal static bool Matches(TurnOption option, RecordedTurn turn, IReadOnlyList<HalfSlot?> slots) =>
         option.Halves.Length == turn.Halves.Length
         && option.Halves.Select((half, index) => half.CardId == turn.Halves[index].CardId && half.Slot == slots[index]).All(same => same);
 }

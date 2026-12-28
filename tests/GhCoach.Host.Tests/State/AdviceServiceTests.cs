@@ -93,6 +93,119 @@ public sealed class AdviceServiceTests : IDisposable
         Assert.Equal("ActionSelection", Assert.Single(given!).Phase);
     }
 
+    private AdviceService ServiceWithPredictions(
+        PredictionService predictions,
+        Func<IReadOnlyList<JournalEvent>, RulesDatabase, LiveAnswer>? advisor = null,
+        TimeSpan? wait = null) =>
+        new(_pipeline, _rules, new ProtocolWriter(_output), _log, advisor ?? ((_, _) => Answer("asked")), predictions: predictions, predictionWait: wait);
+
+    private PredictionService Predictions(Func<IReadOnlyList<JournalEvent>, RulesDatabase, LiveAnswer> advisor) =>
+        new(_pipeline, _rules, _log, advisor);
+
+    private static string NoteOf(JsonElement message) => message.GetProperty("advice").GetProperty("note").GetString()!;
+
+    [Fact]
+    public async Task An_ask_on_a_line_that_was_predicted_is_answered_from_the_prediction_and_the_advisor_is_not_asked()
+    {
+        await LoadRules();
+        AScenarioIsUnderWay();
+        var predictions = Predictions((_, _) => Answer("predicted"));
+        Assert.True(predictions.Step());
+        var asked = false;
+
+        await ServiceWithPredictions(predictions, (_, _) =>
+        {
+            asked = true;
+            return Answer("asked");
+        }).AskAsync(5);
+
+        Assert.Equal("predicted", NoteOf(Assert.Single(Messages())));
+        Assert.False(asked);
+    }
+
+    [Fact]
+    public async Task An_ask_on_a_line_that_was_not_predicted_asks_the_advisor_as_it_always_did()
+    {
+        await LoadRules();
+        AScenarioIsUnderWay();
+        var predictions = Predictions((_, _) => Answer("predicted"));
+        Assert.True(predictions.Step());
+        // The game wrote something after the line the prediction was made for.
+        _pipeline.LinesRead(["{\"v\":1,\"kind\":\"event\",\"data\":{\"$type\":\"SEventAbilityMove\",\"Round\":2}}"]);
+
+        await ServiceWithPredictions(predictions).AskAsync(5);
+
+        Assert.Equal("asked", NoteOf(Assert.Single(Messages())));
+    }
+
+    [Fact]
+    public async Task An_ask_while_the_prediction_is_still_being_worked_out_waits_for_it_instead_of_searching_again()
+    {
+        await LoadRules();
+        AScenarioIsUnderWay();
+        using var release = new ManualResetEventSlim();
+        using var started = new ManualResetEventSlim();
+        var predictions = Predictions((_, _) =>
+        {
+            started.Set();
+            Assert.True(release.Wait(TimeSpan.FromSeconds(10)));
+            return Answer("predicted late");
+        });
+        var making = Task.Run(predictions.Step, TestContext.Current.CancellationToken);
+        Assert.True(started.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        var asked = false;
+
+        var answering = ServiceWithPredictions(predictions, (_, _) =>
+        {
+            asked = true;
+            return Answer("asked");
+        }).AskAsync(5);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.False(answering.IsCompleted); // it is waiting for the prediction
+        release.Set();
+        await making;
+        await answering;
+
+        Assert.Equal("predicted late", NoteOf(Assert.Single(Messages())));
+        Assert.False(asked);
+    }
+
+    [Fact]
+    public async Task An_ask_that_waited_too_long_for_a_prediction_works_the_answer_out_itself()
+    {
+        await LoadRules();
+        AScenarioIsUnderWay();
+        using var release = new ManualResetEventSlim();
+        using var started = new ManualResetEventSlim();
+        var predictions = Predictions((_, _) =>
+        {
+            started.Set();
+            release.Wait(TimeSpan.FromSeconds(10));
+            return Answer("predicted late");
+        });
+        var making = Task.Run(predictions.Step, TestContext.Current.CancellationToken);
+        Assert.True(started.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+
+        await ServiceWithPredictions(predictions, wait: TimeSpan.FromMilliseconds(30)).AskAsync(5);
+        release.Set();
+        await making;
+
+        Assert.Equal("asked", NoteOf(Assert.Single(Messages())));
+    }
+
+    [Fact]
+    public async Task An_ask_on_a_line_whose_prediction_failed_asks_the_advisor()
+    {
+        await LoadRules();
+        AScenarioIsUnderWay();
+        var predictions = Predictions((_, _) => throw new InvalidOperationException("the search broke"));
+        Assert.True(predictions.Step());
+
+        await ServiceWithPredictions(predictions).AskAsync(5);
+
+        Assert.Equal("asked", NoteOf(Assert.Single(Messages())));
+    }
+
     [Fact]
     public async Task Before_the_rules_have_loaded_there_is_no_answer_and_it_says_so()
     {

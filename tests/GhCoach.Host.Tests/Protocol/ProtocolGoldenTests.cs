@@ -128,7 +128,8 @@ public sealed class ProtocolGoldenTests
             new DamageTile(
                 [
                     new DamageRow("BerserkerID", "Berserker", false, 18, 8, 0.3077, 2, 2, 1.0, 1.0, 1.5, 4, 0),
-                    new DamageRow("BeastTyrantBearID", "Bear", true, 1, 2, 0.6667, 1, 0, 0.0, null, null, 0, 0),
+                    new DamageRow("BeastTyrantBearID", "Bear", true, 1, 2, 0.6667, 1, 0, 0.0, null, null, 0, 0, "BerserkerID", "summon"),
+                    new DamageRow("BerserkerID", "Berserker total", false, 19, 10, 0.3448, 3, 2, 0.6667, 1.0, 1.5, 4, 0, null, "total"),
                     new DamageRow("SawbonesID", "Sawbones", false, 0, 0, null, 0, 0, null, null, -2.0, 2, 5),
                 ],
                 3,
@@ -141,8 +142,8 @@ public sealed class ProtocolGoldenTests
                 ],
                 Taken = [new ConditionDamageRow("HoundEliteID", "Hound Elite", false, "Poison", 3, 4, 2, 0.5, 2)],
             },
-            new SupportTile([new SupportRow("BerserkerID", "Berserker", false, 4, 25, 1, 2, 0.75, 0.6667, 8, 0, 0, 0), new SupportRow("SawbonesID", "Sawbones", false, 0, 5, 0, 0, null, null, 0, 3, 6, 1)]),
-            new PaceTile([new PaceRow("BerserkerID", "Berserker", 3, 6, 1, 17, 4, false, 2, 3, 1.0, 3, 1, 9, 4), new PaceRow("SawbonesID", "Sawbones", 3, 7, 0, 21, 4, true, 0, 1, null, 0, 0, 0, 0)]),
+            new SupportTile([new SupportRow("BerserkerID", "Berserker", false, 4, 25, 1, 2, 0.75, 0.6667, 8, 0, 0, 0, null, "character", 2, 0), new SupportRow("BeastTyrantBearID", "Bear", true, 0, 0, 0, 0, 0.0, 0.0, 0, 0, 0, 0, "BerserkerID", "summon"), new SupportRow("BerserkerID", "Berserker total", false, 4, 25, 1, 2, 0.75, 0.6667, 8, 0, 0, 0, null, "total", 2, 0), new SupportRow("SawbonesID", "Sawbones", false, 0, 5, 0, 0, null, null, 0, 3, 6, 1, null, "character", 0, 2)]),
+            new PaceTile([new PaceRow("BerserkerID", "Berserker", 3, 6, 1, 17, 4, false, 2, 3, 1.0, 3, 1, 9, 4, new PaceRecovery("Reviving Ether", 21)), new PaceRow("SawbonesID", "Sawbones", 3, 7, 0, 21, 4, true, 0, 1, null, 0, 0, 0, 0)]),
             new DeckTile(
                 "ok",
                 "SelectAbilityCardsOrLongRest",
@@ -213,7 +214,9 @@ public sealed class ProtocolGoldenTests
                         3,
                         6,
                         new ReviewPlay("Reckless Offensive top, then Blood Pact bottom", [new AdviceCard(41, "top", 1, false, false, null), new AdviceCard(42, "bottom", 2, false, true, null)], null, null, 4.9),
-                        new ReviewPlay("Blood Pact top, then Reckless Offensive bottom", [new AdviceCard(42, "top", 1, false, false, null), new AdviceCard(41, "bottom", 2, false, false, null)], null, null, 3.65)),
+                        new ReviewPlay("Blood Pact top, then Reckless Offensive bottom", [new AdviceCard(42, "top", 1, false, false, null), new AdviceCard(41, "bottom", 2, false, false, null)], null, null, 3.65),
+                        new ReviewResults(5.4, 1.2, 0, 2.1),
+                        new ReviewResults(7, 1, 0, 3)),
                     new ReviewRow(
                         5,
                         "BerserkerID",
@@ -227,7 +230,7 @@ public sealed class ProtocolGoldenTests
                         null),
                     new ReviewRow(4, "BerserkerID", "Berserker", "choice", "same", 0, 1, 36, new ReviewPlay("Long rest", [], null, "long", 2.0), new ReviewPlay("Long rest", [], null, "long", 2.0)),
                 ],
-                new ReviewLine(3, 1, 1, 0, 1, 1.25, 1.25, 5),
+                new ReviewLine(3, 1, 1, 0, 1, 1.25, 1.25, 5, new ReviewResults(5.4, 1.2, 0, 2.1), new ReviewResults(7, 1, 0, 3)),
                 1),
             new GoalTile(
                 "ok",
@@ -269,7 +272,21 @@ public sealed class ProtocolGoldenTests
                         "BerserkerID",
                         "Berserker",
                         [new RecordFigure("damage", 21, 18, "scenario-3", 15, true), new RecordFigure("kills", 3, 5, "scenario-1", null, false), new RecordFigure("xp", 0, null, null, null, false)]),
-                ]));
+                ]),
+            new TeamTile(
+                "ok",
+                0.8,
+                5,
+                [
+                    new TeamRow("BerserkerID", "Berserker", 0.75, 4, 1, new TeamHelped(0, 0, 0, 0, 0, 0, 3, 2), 1, "Round 4: dealt 6 more for itself, and the team gave up 3"),
+                    new TeamRow("SawbonesID", "Sawbones", null, 0, 0, new TeamHelped(12, 3, 5, 6, 1, 2, 0, 0), 0, null),
+                ],
+                [new TeamLine("no-target", 4, "BerserkerID", "SawbonesID", "Berserker killed the Hound, and then Sawbones's attack was not made: Sawbones may have been left without a target")],
+                [
+                    new TeamTurn(4, "BerserkerID", "Berserker", "Reckless Offensive top, then Blood Pact bottom", "Blood Pact top, then Reckless Offensive bottom", 1.5, 3.0, true, 6.0, false),
+                    new TeamTurn(5, "SawbonesID", "Sawbones", "Mending Touch top, then Lay Low bottom", "Mending Touch top, then Lay Low bottom", 2.0, 0.0, false),
+                ],
+                2));
 
         Matches(
             "state.json",
@@ -291,7 +308,8 @@ public sealed class ProtocolGoldenTests
             ReviewTile.None(),
             GoalTile.None(),
             MomentsTile.None(),
-            RecordsTile.None());
+            RecordsTile.None(),
+            TeamTile.None());
 
         Matches(
             "state-empty.json",

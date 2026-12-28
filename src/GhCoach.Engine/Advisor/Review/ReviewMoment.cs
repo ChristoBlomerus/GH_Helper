@@ -52,10 +52,23 @@ public sealed record ReviewMoment(MomentKey Key, ReviewSide Advised, ReviewSide?
     public int Round => Key.Round;
 
     public string ClassId => Key.ClassId;
+
+    /// <summary>What the play was expected to do, from the advisor's own figures for it; null when it was not weighed, or is a rest with no turn.</summary>
+    public ReviewFigures? Predicted { get; init; }
+
+    /// <summary>What the character actually did from its turn to the end of the round; null when it had no turn (a long rest, or the character fell first).</summary>
+    public ReviewFigures? Actual { get; init; }
 }
 
 /// <summary>A scenario's moments in one line (docs/phase-4-plan.md §4f decision 5): not a grade, since the score is in health, not win chance.</summary>
 /// <param name="AsAdvised">Moments where the play scored the same as the best.</param>
 /// <param name="Gap">What the advice was ahead by in all, summed over the moments it was ahead.</param>
 /// <param name="LargestGap">The biggest gap, and <paramref name="LargestRound"/> its round.</param>
-public sealed record ReviewSummary(int Moments, int AsAdvised, int AdviceBetter, int YoursBetter, int Unweighed, double Gap, double LargestGap, int LargestRound);
+public sealed record ReviewSummary(int Moments, int AsAdvised, int AdviceBetter, int YoursBetter, int Unweighed, double Gap, double LargestGap, int LargestRound)
+{
+    /// <summary>What your turns were expected to do, summed over the turns that have both figures; null when none has.</summary>
+    public ReviewFigures? PlayedPredicted { get; init; }
+
+    /// <summary>What your turns actually did, over the same turns.</summary>
+    public ReviewFigures? PlayedActual { get; init; }
+}

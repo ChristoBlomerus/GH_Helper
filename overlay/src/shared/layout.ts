@@ -14,7 +14,8 @@ export const TILE_IDS = [
   'review',
   'goal',
   'moments',
-  'records'
+  'records',
+  'team'
 ] as const
 export type TileId = (typeof TILE_IDS)[number]
 

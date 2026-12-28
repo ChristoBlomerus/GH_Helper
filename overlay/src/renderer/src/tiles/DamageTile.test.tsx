@@ -10,7 +10,7 @@ describe('DamageTile', () => {
   it('shows each character’s damage, overkill share, kills, early kills and conversion', () => {
     render(<DamageTile tile={tile} />)
 
-    const row = screen.getByRole('row', { name: /Berserker/ })
+    const row = screen.getByRole('row', { name: /^Berserker(?! total)/ })
     expect(within(row).getByText('18')).toBeInTheDocument()
     expect(within(row).getByText('31%')).toBeInTheDocument() // overkill share 0.3077
     expect(within(row).getByText('2', { selector: '.t-kills' })).toBeInTheDocument()
@@ -31,7 +31,7 @@ describe('DamageTile', () => {
     const sawbones = within(screen.getByRole('row', { name: /Sawbones/ }))
     expect(sawbones.getByText('5', { selector: '.t-assist' })).toBeInTheDocument()
     expect(sawbones.getByText('5', { selector: '.t-assist' })).toHaveClass('t-amber')
-    const berserker = within(screen.getByRole('row', { name: /Berserker/ }))
+    const berserker = within(screen.getByRole('row', { name: /^Berserker(?! total)/ }))
     expect(berserker.getByText('0', { selector: '.t-assist' })).not.toHaveClass('t-amber')
     expect(screen.getByText(/Assist: /)).toHaveTextContent(
       /others dealt with this character’s cards/
@@ -56,13 +56,13 @@ describe('DamageTile', () => {
   it('shows luck with its sign and how many attacks it covers, in the colour of good or bad', () => {
     const { container } = render(<DamageTile tile={tile} />)
 
-    const lucky = within(screen.getByRole('row', { name: /Berserker/ }))
+    const lucky = within(screen.getByRole('row', { name: /^Berserker(?! total)/ }))
     expect(lucky.getByText('+1.5')).toHaveClass('t-moss')
     expect(lucky.getByText('4 attacks')).toBeInTheDocument()
     const unlucky = within(screen.getByRole('row', { name: /Sawbones/ }))
     expect(unlucky.getByText('−2')).toHaveClass('t-blood')
     expect(unlucky.getByText('2 attacks')).toBeInTheDocument()
-    expect(container.querySelectorAll('.t-luck')).toHaveLength(3)
+    expect(container.querySelectorAll('.t-luck')).toHaveLength(4) // the total row has luck too
   })
 
   it('shows a dash for luck when no attack could be judged, and says "1 attack" for one', () => {
@@ -73,7 +73,7 @@ describe('DamageTile', () => {
 
     const bear = within(screen.getByRole('row', { name: /Bear/ }))
     expect(bear.getByText('—', { selector: '.t-luck' })).toBeInTheDocument()
-    const berserker = within(screen.getByRole('row', { name: /Berserker/ }))
+    const berserker = within(screen.getByRole('row', { name: /^Berserker(?! total)/ }))
     expect(berserker.getByText('0', { selector: '.t-luck' })).toBeInTheDocument()
     expect(berserker.getByText('1 attack')).toBeInTheDocument()
   })
@@ -95,7 +95,7 @@ describe('DamageTile', () => {
   it('draws the damage bar to scale: the widest row is full, with the overkill as a striped tail', () => {
     const { container } = render(<DamageTile tile={tile} />)
 
-    const berserker = screen.getByRole('row', { name: /Berserker/ })
+    const berserker = screen.getByRole('row', { name: /^Berserker(?! total)/ })
     const fill = berserker.querySelector<HTMLElement>('.t-bar__fill')
     const over = berserker.querySelector<HTMLElement>('.t-bar__over')
     expect(parseFloat(fill?.style.width ?? '')).toBeCloseTo((18 / 26) * 100, 2)
@@ -140,7 +140,7 @@ describe('DamageTile', () => {
     it('gives the applier’s row a second line of what its Poison and Wound did', () => {
       render(<DamageTile tile={withConditions} />)
 
-      const berserker = within(screen.getByRole('row', { name: /Berserker/ }))
+      const berserker = within(screen.getByRole('row', { name: /^Berserker(?! total)/ }))
       expect(berserker.getByText('of which Poison 23 · Wound 6')).toBeInTheDocument()
     })
 
@@ -228,7 +228,7 @@ describe('DamageTile', () => {
 
       const star = screen.getByTestId('record-BerserkerID-damage')
       expect(star).toHaveAttribute('title', 'New record: 21 (was 18)')
-      expect(within(screen.getByRole('row', { name: /Berserker/ })).getByText('★')).toBe(
+      expect(within(screen.getByRole('row', { name: /^Berserker(?! total)/ })).getByText('★')).toBe(
         star.firstElementChild
       )
     })
@@ -252,6 +252,100 @@ describe('DamageTile', () => {
       rerender(<DamageTile tile={tile} />)
 
       expect(screen.queryByTestId(/^record-/)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('summons and controlled monsters under their character (§4n)', () => {
+    const grouped = {
+      ...tile,
+      rows: [
+        ...tile.rows.slice(0, 2),
+        {
+          ...tile.rows[1],
+          id: 'LivingBonesID',
+          name: 'Living Bones',
+          kind: 'controlled' as const,
+          owner: 'BerserkerID'
+        },
+        ...tile.rows.slice(2)
+      ]
+    }
+
+    it('indents a summon or a controlled monster under its character and tags what it is', () => {
+      render(<DamageTile tile={grouped} />)
+
+      const bear = screen.getByRole('row', { name: /^Bear/ })
+      const bones = screen.getByRole('row', { name: /^Living Bones/ })
+      expect(bear).toHaveClass('t-row--sub')
+      expect(bear.querySelector('.t-tag')).toHaveTextContent('summon')
+      expect(bones).toHaveClass('t-row--sub')
+      expect(bones.querySelector('.t-tag')).toHaveTextContent('controlled')
+      expect(screen.getByRole('row', { name: /^Berserker(?! total)/ })).not.toHaveClass(
+        't-row--sub'
+      )
+    })
+
+    it('closes a group with a total row, bold and ruled, with no bar', () => {
+      render(<DamageTile tile={grouped} />)
+
+      const total = screen.getByRole('row', { name: /^Berserker total/ })
+      expect(total).toHaveClass('t-row--total')
+      expect(within(total).getByText('19')).toBeInTheDocument()
+      expect(total.querySelector('.t-bar')).toBeNull()
+      expect(total.querySelector('.t-tag')).toBeNull()
+    })
+
+    it('scales the bars to the rows that are not totals, so a total does not shrink them', () => {
+      render(<DamageTile tile={grouped} />)
+
+      const bar = screen.getByRole('row', { name: /^Berserker(?! total)/ }).querySelector('.t-bar')
+      const share = (part: string): number =>
+        parseFloat(bar?.querySelector<HTMLElement>(part)?.style.width ?? '0')
+      // The widest row: what removed health and the overkill together fill the bar.
+      expect(share('.t-bar__fill') + share('.t-bar__over')).toBeCloseTo(100, 3)
+    })
+
+    it('keeps the stars on the character’s own row, not on its total', () => {
+      const records = {
+        availability: 'ok',
+        campaignKnown: true,
+        played: 3,
+        characters: [
+          {
+            classId: 'BerserkerID',
+            name: 'Berserker',
+            figures: [
+              {
+                stat: 'damage',
+                now: 21,
+                best: 18,
+                bestScenario: 'scenario-3',
+                bestHere: 15,
+                isNew: true
+              }
+            ]
+          }
+        ]
+      } as const
+      render(<DamageTile tile={grouped} records={records as never} />)
+
+      const total = screen.getByRole('row', { name: /^Berserker total/ })
+      expect(total.querySelector('[data-testid^="record-"]')).toBeNull()
+      expect(
+        screen
+          .getByRole('row', { name: /^Berserker(?! total)/ })
+          .querySelector('[data-testid^="record-"]')
+      ).not.toBeNull()
+    })
+
+    it('explains the total in the footnote only while there is one', () => {
+      const { container, rerender } = render(<DamageTile tile={tile} />)
+      expect(container.querySelector('.t-foot')).toHaveTextContent('Total: a character with')
+
+      rerender(
+        <DamageTile tile={{ ...tile, rows: tile.rows.filter((row) => row.kind !== 'total') }} />
+      )
+      expect(container.querySelector('.t-foot')).not.toHaveTextContent('Total: a character with')
     })
   })
 

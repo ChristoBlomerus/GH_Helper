@@ -8,6 +8,7 @@ import { useMemo } from 'react'
 import { TILE_SPECS, effectiveLayout, hiddenTileIds, visibleTiles } from './layout/layout'
 import { useLayout } from './layout/useLayout'
 import { useTileHeights } from './layout/useTileHeights'
+import { EmptyHome } from './pages/EmptyHome'
 import { FullPage } from './pages/FullPage'
 import { Toolbar } from './pages/Toolbar'
 import { usePage } from './pages/usePage'
@@ -38,6 +39,8 @@ function App(): React.JSX.Element {
     [layout.layout, layout.display, tileHeights.heights]
   )
   const editing = mode === 'edit'
+  // In the game with nothing on Home, say so: the overlay is up, but the mouse passes through and there is nothing to see.
+  const homeIsEmpty = shown !== null && visibleTiles(shown).length === 0
   // The overlay takes the mouse only while editing; Windows may drop a click's button-down then (input/lostPress.ts).
   useLostPressRecovery(editing)
 
@@ -61,6 +64,7 @@ function App(): React.JSX.Element {
               <TileContent id={rect.id} state={state} status={status} quiet={quiet} ask={ask} />
             </TileFrame>
           ))}
+        {mode === 'view' && page === 'home' && homeIsEmpty && <EmptyHome />}
         {editing && page === 'home' && layout.layout !== null && (
           <EditBar
             hidden={hiddenTileIds(layout.layout)}

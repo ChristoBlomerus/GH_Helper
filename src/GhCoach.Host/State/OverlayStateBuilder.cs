@@ -30,15 +30,16 @@ public static class OverlayStateBuilder
     /// <param name="rulesState">Why <paramref name="rules"/> is null, for the Deck tile.</param>
     /// <param name="review">The moments of the scenario judged so far (docs/phase-4-plan.md §4f); none when the caller has no review to show.</param>
     /// <param name="records">The campaign's records and which attempt this scenario is (docs/phase-4-review-plan.md §4l); null when records are off.</param>
-    public static OverlayState Build(ScenarioSegment segment, RulesDatabase? rules, RulesState rulesState, ReviewSnapshot? review = null, RecordsInput? records = null)
+    /// <param name="team">The turns judged for the team so far (docs/phase-4-play-plan.md §4p); none when the caller has none to show.</param>
+    public static OverlayState Build(ScenarioSegment segment, RulesDatabase? rules, RulesState rulesState, ReviewSnapshot? review = null, RecordsInput? records = null, TeamSnapshot? team = null)
     {
         ArgumentNullException.ThrowIfNull(segment);
         var (live, party, report, conditions) = Analyse(segment, rules);
         var luck = rules is null ? ImmutableDictionary<ActorKey, LuckResult>.Empty : LuckIndex.From(segment.ModifierDraws, rules.Modifiers);
-        var context = new Context(segment, live, report, rules, rulesState, party.Rows, luck, conditions);
+        var context = new Context(segment, live, report, rules, rulesState, party.Rows, luck, conditions, team);
 
         var scenario = new ScenarioInfo(segment.Index, segment.Round, segment.Phase, segment.ResumedAtRound, segment.Finished, live?.Sharing);
-        var tiles = new TileSet(Board(live), Damage(context), Support(context), Pace(context), Deck(context), Threat(context), Win(context), Cards(context), ReviewTileBuilder.Build(rules, rulesState, review ?? ReviewSnapshot.Empty), GoalTileBuilder.Build(segment, report, party.Rows, context.NameOf), Moments(context), Records(context, records));
+        var tiles = new TileSet(Board(live), Damage(context), Support(context), Pace(context), Deck(context), Threat(context), Win(context), Cards(context), ReviewTileBuilder.Build(rules, rulesState, review ?? ReviewSnapshot.Empty), GoalTileBuilder.Build(segment, report, party.Rows, context.NameOf), Moments(context), Records(context, records), Team(context));
         return new OverlayState(scenario, tiles, CharactersOf(party.Rows));
     }
 
@@ -58,7 +59,7 @@ public static class OverlayStateBuilder
         var live = segment.Live is { } line ? LiveState.From(line) : null;
         var cards = rules is null ? null : CardOwnership.From(rules);
         var party = PartyMembers.Of(segment.Events, live, rules);
-        var report = ScenarioStats.From(segment.Events, segment.Round > 0 ? segment.Round : null, segment.Finished, cards, segment.ActiveCards, party.Classes);
+        var report = ScenarioStats.From(segment.Events, segment.Round > 0 ? segment.Round : null, segment.Finished, cards, segment.ActiveCards, party.Classes, segment.Piles);
         return (live, party, report, ConditionLedger.From(segment));
     }
 
@@ -66,11 +67,26 @@ public static class OverlayStateBuilder
     private static ImmutableArray<string> CharactersOf(ImmutableArray<ActorKey> members) =>
         [.. members.Where(key => key.Type == PlayerType).Select(key => key.ClassId).Distinct(StringComparer.Ordinal)];
 
-    private sealed record Context(ScenarioSegment Segment, LiveState? Live, ScenarioReport Report, RulesDatabase? Rules, RulesState RulesState, ImmutableArray<ActorKey> Members, ImmutableDictionary<ActorKey, LuckResult> Luck, ConditionReport Conditions)
+    private sealed record Context(ScenarioSegment Segment, LiveState? Live, ScenarioReport Report, RulesDatabase? Rules, RulesState RulesState, ImmutableArray<ActorKey> Members, ImmutableDictionary<ActorKey, LuckResult> Luck, ConditionReport Conditions, TeamSnapshot? Team = null)
     {
         public ActorStats StatsOf(ActorKey key) => Report.Actors.TryGetValue(key, out var stats) ? stats : ActorStats.None(key);
 
         public string NameOf(ActorKey key) => ActorNames.Of(Rules, key.ClassId, key.Type == SummonType);
+
+        /// <summary>The rows of a tile in groups (<see cref="RowGroups"/>). <paramref name="hasRow"/> says which sub-rows have anything to show.</summary>
+        public ImmutableArray<RowSlot> Slots(Func<ActorKey, bool> hasRow) =>
+            RowGroups.Arrange(Members, Rules is { } rules ? SummonOwners.Of(rules) : ImmutableDictionary<string, string>.Empty, Report.Controllers, hasRow);
+
+        /// <summary>A row's figures: the actor's own, or for a total the sum of its group.</summary>
+        public ActorStats StatsOf(RowSlot slot) =>
+            slot.Kind == RowKind.Total ? ActorStats.Sum(slot.Key, slot.Group.Select(StatsOf)) : StatsOf(slot.Key);
+
+        public string NameOf(RowSlot slot) => slot.Kind switch
+        {
+            RowKind.Controlled => GhCoach.Engine.Advisor.ActorNames.OfMonster(Rules, slot.Key.ClassId),
+            RowKind.Total => $"{NameOf(slot.Key)} total",
+            _ => NameOf(slot.Key),
+        };
     }
 
     // ---- tiles ----
@@ -92,13 +108,14 @@ public static class OverlayStateBuilder
 
     private static DamageTile Damage(Context context)
     {
-        var rows = context.Members.Select(key =>
+        var rows = context.Slots(_ => true).Select(slot =>
         {
-            var stats = context.StatsOf(key);
+            var stats = context.StatsOf(slot);
+            var judged = slot.Keys.Where(context.Luck.ContainsKey).Select(key => context.Luck[key]).ToList();
             return new DamageRow(
-                key.ClassId,
-                context.NameOf(key),
-                key.Type == SummonType,
+                slot.Key.ClassId,
+                context.NameOf(slot),
+                slot.Kind is RowKind.Summon or RowKind.Controlled,
                 stats.EffectiveDamage,
                 stats.Overkill,
                 Ratio(stats.Overkill, stats.DamageDealt),
@@ -106,9 +123,11 @@ public static class OverlayStateBuilder
                 stats.KillsBeforeAct,
                 Ratio(stats.KillsBeforeAct, stats.Kills),
                 Round(stats.Conversion),
-                context.Luck.TryGetValue(key, out var luck) ? Math.Round(luck.Luck, LuckDigits) : null,
-                context.Luck.TryGetValue(key, out var judged) ? judged.Attacks : 0,
-                stats.DamageAssist);
+                judged.Count > 0 ? Math.Round(judged.Sum(result => result.Luck), LuckDigits) : null,
+                judged.Sum(result => result.Attacks),
+                stats.DamageAssist,
+                slot.Owner,
+                RowGroups.Wire(slot.Kind));
         });
         var (first, byRound) = RoundSeries(context.Report.EffectiveDamageByRound);
         return new DamageTile([.. rows], first, byRound)
@@ -145,6 +164,16 @@ public static class OverlayStateBuilder
             context.RulesState,
             classId => MemberName(context, classId),
             classId => GhCoach.Engine.Advisor.ActorNames.OfMonster(context.Rules, classId));
+
+    private static TeamTile Team(Context context) =>
+        TeamTileBuilder.Build(
+            context.Segment,
+            context.Report,
+            context.Rules,
+            CharactersOf(context.Members),
+            classId => MemberName(context, classId),
+            classId => GhCoach.Engine.Advisor.ActorNames.OfMonster(context.Rules, classId),
+            context.Team);
 
     private static RecordsTile Records(Context context, RecordsInput? records)
     {
@@ -188,13 +217,13 @@ public static class OverlayStateBuilder
     {
         var hits = context.Members.Sum(key => context.StatsOf(key).EnemyHitsTaken);
         var damage = context.Members.Sum(key => context.StatsOf(key).EnemyDamageTaken);
-        var rows = context.Members.Select(key =>
+        var rows = context.Slots(key => key.Type != ScenarioStats.ControlledType || ShowsInSupport(context.StatsOf(key))).Select(slot =>
         {
-            var stats = context.StatsOf(key);
+            var stats = context.StatsOf(slot);
             return new SupportRow(
-                key.ClassId,
-                context.NameOf(key),
-                key.Type == SummonType,
+                slot.Key.ClassId,
+                context.NameOf(slot),
+                slot.Kind is RowKind.Summon or RowKind.Controlled,
                 stats.DamageShielded,
                 stats.HealingGiven + stats.HealingSelf,
                 stats.WastedHeals,
@@ -204,10 +233,19 @@ public static class OverlayStateBuilder
                 stats.EnemyDamageTaken,
                 stats.ShieldAssist,
                 stats.HealAssist,
-                stats.CleanseAssist);
+                stats.CleanseAssist,
+                slot.Owner,
+                RowGroups.Wire(slot.Kind),
+                stats.CardsRecovered,
+                stats.RecoverAssist);
         });
         return new SupportTile([.. rows]);
     }
+
+    /// <summary>A monster a character controlled has a row in Support only when it did something there: it is not a member, so it has no row of its own to keep.</summary>
+    private static bool ShowsInSupport(ActorStats stats) =>
+        stats.DamageShielded + stats.HealingGiven + stats.HealingSelf + stats.WastedHeals + stats.Cleanses + stats.EnemyDamageTaken + stats.EnemyHitsTaken
+        + stats.ShieldAssist + stats.HealAssist + stats.CleanseAssist + stats.CardsRecovered + stats.RecoverAssist > 0;
 
     private static PaceTile Pace(Context context)
     {
@@ -236,7 +274,8 @@ public static class OverlayStateBuilder
                 active,
                 activeLost,
                 StaminaMath.TurnsLeft(hand, discard + active - activeLost, player.LongResting) - turnsLeft,
-                StaminaMath.TurnsLeft(hand, discard + activeLost, player.LongResting) - turnsLeft);
+                StaminaMath.TurnsLeft(hand, discard + activeLost, player.LongResting) - turnsLeft,
+                PaceRecoveryBuilder.Of(context.Rules, player, hand, discard, turnsLeft));
         });
         return new PaceTile([.. rows]);
     }
